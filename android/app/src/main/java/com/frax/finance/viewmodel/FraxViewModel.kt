@@ -1,0 +1,288 @@
+package com.frax.finance.viewmodel
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.frax.finance.model.*
+import com.frax.finance.services.FraxParsers
+import com.frax.finance.services.FraxRealtimeBus
+import com.frax.finance.services.FraxVaultService
+import com.frax.finance.services.ParsedMutasi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Calendar
+
+data class FraxUiState(
+    val user: FraxUserSession? = null,
+    val isBiometricUnlocked: Boolean = true,
+    val accounts: List<WalletAccount> = emptyList(),
+    val transactions: List<FinanceTransaction> = emptyList(),
+    val subscriptions: List<SubscriptionItem> = emptyList(),
+    val hideBalances: Boolean = false,
+    val faceIdEnabled: Boolean = false,
+    val autoDetectEnabled: Boolean = true,
+    val syncStatus: String? = null
+) {
+    val totalBalance: Double get() = accounts.sumOf { it.balance }
+    val totalIncome: Double get() = transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
+    val totalExpense: Double get() = transactions.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
+    val monthlySubTotal: Double get() = subscriptions.sumOf { it.amount }
+    val dailySafeToSpend: Double get() {
+        val rem = (totalBalance - monthlySubTotal).coerceAtLeast(0.0)
+        val daysLeft = (31 - Calendar.getInstance().get(Calendar.DAY_OF_MONTH) + 1).coerceAtLeast(1)
+        return rem / daysLeft
+    }
+}
+
+class FraxViewModel(application: Application) : AndroidViewModel(application) {
+    val vault = FraxVaultService(application)
+    private val _state = MutableStateFlow(FraxUiState())
+    val state = _state.asStateFlow()
+
+    init {
+        val user = vault.currentSession()
+        _state.value = _state.value.copy(user = user)
+        if (user != null) loadVault(user.email)
+
+        viewModelScope.launch {
+            FraxRealtimeBus.events.collect { (parsed, raw) ->
+                if (_state.value.autoDetectEnabled) ingestParsedMutasi(parsed, raw, TransactionSource.AUTO_DETECT)
+            }
+        }
+    }
+
+    fun register(email: String, name: String, password: String) {
+        val session = vault.register(email, name, password)
+        _state.value = _state.value.copy(user = session, isBiometricUnlocked = true)
+        loadVault(session.email)
+        persistVault()
+    }
+
+    fun login(email: String, password: String): Boolean {
+        val session = vault.login(email, password) ?: return false
+        _state.value = _state.value.copy(user = session, isBiometricUnlocked = true)
+        loadVault(session.email)
+        return true
+    }
+
+    fun logout() {
+        vault.logout()
+        _state.value = FraxUiState(user = null)
+    }
+
+    fun unlockBiometric() {
+        _state.value = _state.value.copy(isBiometricUnlocked = true)
+    }
+
+    fun toggleHideBalances() {
+        _state.value = _state.value.copy(hideBalances = !_state.value.hideBalances)
+        persistVault()
+    }
+
+    fun setAutoDetect(enabled: Boolean) {
+        _state.value = _state.value.copy(autoDetectEnabled = enabled)
+        persistVault()
+    }
+
+    fun setFaceIdEnabled(enabled: Boolean) {
+        _state.value = _state.value.copy(faceIdEnabled = enabled)
+        persistVault()
+    }
+
+    fun addAccount(name: String, institution: String, type: AccountType, finish: CardFinish, last4: String, balance: Double, startHex: Long, endHex: Long) {
+        val acc = WalletAccount(name = name, institution = institution, type = type, finish = finish, last4 = last4, balance = balance, startHex = startHex, endHex = endHex)
+        _state.value = _state.value.copy(accounts = _state.value.accounts + acc)
+        persistVault()
+    }
+
+    fun updateCardStyle(accountId: String, finish: CardFinish?, imageBase64: String?) {
+        val updated = _state.value.accounts.map {
+            if (it.id == accountId) it.copy(finish = finish ?: it.finish, customImageBase64 = imageBase64) else it
+        }
+        _state.value = _state.value.copy(accounts = updated)
+        persistVault()
+    }
+
+    fun transferFunds(fromId: String, toId: String, amount: Double) {
+        if (fromId == toId || amount <= 0) return
+        val fromAcc = _state.value.accounts.find { it.id == fromId } ?: return
+        val toAcc = _state.value.accounts.find { it.id == toId } ?: return
+        val updated = _state.value.accounts.map {
+            when (it.id) {
+                fromId -> it.copy(balance = (it.balance - amount).coerceAtLeast(0.0))
+                toId -> it.copy(balance = it.balance + amount)
+                else -> it
+            }
+        }
+        val outTx = FinanceTransaction(accountId = fromId, title = "Transfer ke ${toAcc.institution}", merchant = toAcc.institution, amount = amount, type = TransactionType.EXPENSE, category = "Transfer", source = TransactionSource.MANUAL)
+        val inTx = FinanceTransaction(accountId = toId, title = "Transfer dari ${fromAcc.institution}", merchant = fromAcc.institution, amount = amount, type = TransactionType.INCOME, category = "Transfer", source = TransactionSource.MANUAL)
+        _state.value = _state.value.copy(accounts = updated, transactions = listOf(outTx, inTx) + _state.value.transactions)
+        persistVault()
+    }
+
+    fun addTransaction(accountId: String, merchant: String, amount: Double, type: TransactionType, category: String, source: TransactionSource, note: String? = null) {
+        val tx = FinanceTransaction(accountId = accountId, title = merchant, merchant = merchant, amount = amount, type = type, category = category, source = source, rawNotification = note)
+        val delta = if (type == TransactionType.INCOME) amount else -amount
+        val updated = _state.value.accounts.map {
+            if (it.id == accountId) it.copy(balance = (it.balance + delta).coerceAtLeast(0.0)) else it
+        }
+        _state.value = _state.value.copy(accounts = updated, transactions = listOf(tx) + _state.value.transactions)
+        persistVault()
+    }
+
+    fun updateTransaction(txId: String, newTitle: String, newAmount: Double) {
+        val old = _state.value.transactions.find { it.id == txId } ?: return
+        val updatedAccounts = _state.value.accounts.map {
+            if (it.id == old.accountId) {
+                val rev = if (old.type == TransactionType.INCOME) -old.amount else old.amount
+                val app = if (old.type == TransactionType.INCOME) newAmount else -newAmount
+                it.copy(balance = (it.balance + rev + app).coerceAtLeast(0.0))
+            } else it
+        }
+        val updatedTxs = _state.value.transactions.map {
+            if (it.id == txId) it.copy(title = newTitle, merchant = newTitle, amount = newAmount) else it
+        }
+        _state.value = _state.value.copy(accounts = updatedAccounts, transactions = updatedTxs)
+        persistVault()
+    }
+
+    fun deleteTransaction(txId: String) {
+        val old = _state.value.transactions.find { it.id == txId } ?: return
+        val updatedAccounts = _state.value.accounts.map {
+            if (it.id == old.accountId) {
+                val rev = if (old.type == TransactionType.INCOME) -old.amount else old.amount
+                it.copy(balance = (it.balance + rev).coerceAtLeast(0.0))
+            } else it
+        }
+        _state.value = _state.value.copy(accounts = updatedAccounts, transactions = _state.value.transactions.filterNot { it.id == txId })
+        persistVault()
+    }
+
+    fun ingestParsedMutasi(parsed: ParsedMutasi, raw: String, source: TransactionSource) {
+        val accounts = _state.value.accounts
+        if (accounts.isEmpty()) return
+        val cleanParsed = parsed.institution.replace(" ", "").lowercase()
+        val target = accounts.firstOrNull {
+            val cleanAcc = it.institution.replace(" ", "").lowercase()
+            cleanAcc.contains(cleanParsed) || cleanParsed.contains(cleanAcc)
+        } ?: accounts.first()
+        addTransaction(target.id, parsed.merchant, parsed.amount, parsed.type, parsed.category, source, raw)
+    }
+
+    fun addSubscription(name: String, provider: String, category: SubscriptionCategory, amount: Double, billingDay: Int, accountId: String, isAutoRenew: Boolean) {
+        val hex = when (category) {
+            SubscriptionCategory.AI -> 0xFF121316
+            SubscriptionCategory.UTILITIES -> if (name.lowercase().contains("air") || name.lowercase().contains("pdam")) 0xFF0284C7 else 0xFFC9A24D
+            SubscriptionCategory.INTERNET -> 0xFF1E293B
+            SubscriptionCategory.STREAMING -> 0xFF991B1B
+        }
+        val sub = SubscriptionItem(name = name, provider = provider, category = category, amount = amount, billingDay = billingDay, accountId = accountId, isAutoRenew = isAutoRenew, accentHex = hex)
+        _state.value = _state.value.copy(subscriptions = _state.value.subscriptions + sub)
+        persistVault()
+    }
+
+    fun syncApiNow() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val items = vault.syncApiBlocking()
+            launch(Dispatchers.Main) {
+                items.forEach { ingestParsedMutasi(it, "API Sync: ${it.institution}", TransactionSource.API_SYNC) }
+                _state.value = _state.value.copy(syncStatus = if (items.isEmpty()) "Terhubung, belum ada mutasi baru." else "Tersinkron ${items.size} transaksi real-time.")
+            }
+        }
+    }
+
+    fun askFraxAI(question: String): String {
+        val s = _state.value
+        val q = question.lowercase()
+        if (q.contains("aman") || q.contains("jajan")) {
+            return "Safe-to-Spend harianmu saat ini ${formatIDR(s.dailySafeToSpend)} setelah menyisihkan tagihan ${formatIDR(s.monthlySubTotal)}."
+        }
+        if (q.contains("tagihan") || q.contains("langganan")) {
+            val next = s.subscriptions.minByOrNull { it.billingDay }
+            return if (next != null) "Total tagihan ${formatIDR(s.monthlySubTotal)}/bln. Terdekat: ${next.name} tgl ${next.billingDay}." else "Belum ada langganan tercatat."
+        }
+        return "Total saldo Frax ${formatIDR(s.totalBalance)} di ${s.accounts.size} kartu. Pemasukan ${formatIDR(s.totalIncome)}, pengeluaran ${formatIDR(s.totalExpense)}."
+    }
+
+    fun exportVaultToken(passphrase: String): String? {
+        val email = _state.value.user?.email ?: return null
+        val json = vault.loadVaultJson(email) ?: serializeVault()
+        return vault.exportEncryptedToken(json, passphrase)
+    }
+
+    fun restoreVaultToken(token: String, passphrase: String): Boolean {
+        val json = vault.importEncryptedToken(token, passphrase) ?: return false
+        applyVaultJson(json)
+        persistVault()
+        return true
+    }
+
+    fun resetAllData() {
+        _state.value = _state.value.copy(accounts = emptyList(), transactions = emptyList(), subscriptions = emptyList())
+        persistVault()
+    }
+
+    private fun serializeVault(): String {
+        val s = _state.value
+        val root = JSONObject()
+        root.put("hideBalances", s.hideBalances)
+        root.put("faceIdEnabled", s.faceIdEnabled)
+        root.put("autoDetectEnabled", s.autoDetectEnabled)
+        root.put("accounts", JSONArray().apply {
+            s.accounts.forEach { a ->
+                put(JSONObject().put("id", a.id).put("name", a.name).put("institution", a.institution).put("type", a.type.name).put("finish", a.finish.name).put("last4", a.last4).put("balance", a.balance).put("startHex", a.startHex).put("endHex", a.endHex).put("img", a.customImageBase64 ?: ""))
+            }
+        })
+        root.put("transactions", JSONArray().apply {
+            s.transactions.forEach { t ->
+                put(JSONObject().put("id", t.id).put("accountId", t.accountId).put("title", t.title).put("merchant", t.merchant).put("amount", t.amount).put("type", t.type.name).put("category", t.category).put("ts", t.timestampMillis).put("source", t.source.name))
+            }
+        })
+        root.put("subscriptions", JSONArray().apply {
+            s.subscriptions.forEach { sub ->
+                put(JSONObject().put("id", sub.id).put("name", sub.name).put("provider", sub.provider).put("category", sub.category.name).put("amount", sub.amount).put("day", sub.billingDay).put("accountId", sub.accountId).put("auto", sub.isAutoRenew).put("hex", sub.accentHex))
+            }
+        })
+        return root.toString()
+    }
+
+    private fun persistVault() {
+        val email = _state.value.user?.email ?: return
+        vault.saveVaultJson(email, serializeVault())
+    }
+
+    private fun loadVault(email: String) {
+        val json = vault.loadVaultJson(email) ?: return
+        applyVaultJson(json)
+    }
+
+    private fun applyVaultJson(json: String) {
+        try {
+            val root = JSONObject(json)
+            val accs = mutableListOf<WalletAccount>()
+            val accArr = root.optJSONArray("accounts") ?: JSONArray()
+            for (i in 0 until accArr.length()) {
+                val o = accArr.getJSONObject(i)
+                accs.add(WalletAccount(o.getString("id"), o.getString("name"), o.getString("institution"), AccountType.valueOf(o.getString("type")), CardFinish.valueOf(o.optString("finish", "BRAND")), o.optString("last4", "0000"), o.getDouble("balance"), o.getLong("startHex"), o.getLong("endHex"), o.optString("img", "").takeIf { it.isNotEmpty() }))
+            }
+            val txs = mutableListOf<FinanceTransaction>()
+            val txArr = root.optJSONArray("transactions") ?: JSONArray()
+            for (i in 0 until txArr.length()) {
+                val o = txArr.getJSONObject(i)
+                txs.add(FinanceTransaction(o.getString("id"), o.getString("accountId"), o.getString("title"), o.getString("merchant"), o.getDouble("amount"), TransactionType.valueOf(o.getString("type")), o.getString("category"), o.getLong("ts"), TransactionSource.valueOf(o.getString("source"))))
+            }
+            val subs = mutableListOf<SubscriptionItem>()
+            val subArr = root.optJSONArray("subscriptions") ?: JSONArray()
+            for (i in 0 until subArr.length()) {
+                val o = subArr.getJSONObject(i)
+                subs.add(SubscriptionItem(o.getString("id"), o.getString("name"), o.getString("provider"), SubscriptionCategory.valueOf(o.getString("category")), o.getDouble("amount"), o.getInt("day"), o.getString("accountId"), o.optBoolean("auto", true), o.getLong("hex")))
+            }
+            val faceId = root.optBoolean("faceIdEnabled", false)
+            _state.value = _state.value.copy(accounts = accs, transactions = txs, subscriptions = subs, hideBalances = root.optBoolean("hideBalances", false), faceIdEnabled = faceId, isBiometricUnlocked = !faceId, autoDetectEnabled = root.optBoolean("autoDetectEnabled", true))
+        } catch (_: Exception) {}
+    }
+}

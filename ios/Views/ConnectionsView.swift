@@ -1,0 +1,112 @@
+import SwiftUI
+
+struct ConnectionsView: View {
+    @EnvironmentObject var store: FraxStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var apiEndpoint = ""
+    @State private var apiToken = ""
+    @State private var hmacSecret = ""
+    @State private var syncStatusMessage: String?
+    @State private var isSyncing = false
+
+    @State private var cloudUrl = ""
+    @State private var cloudApiKey = ""
+    @State private var vaultPassphrase = ""
+    @State private var exportedToken = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let user = store.currentUser {
+                    Section("Akun & Brankas Frax") {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(user.displayName).font(.headline)
+                                Text(user.email).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Keluar", role: .destructive) {
+                                store.logout()
+                                dismiss()
+                            }
+                        }
+                    }
+                }
+
+                Section("Pindah HP & Cloud Sync (iOS ↔ Android)") {
+                    TextField("URL Cloud Sync HTTPS (opsional)", text: $cloudUrl)
+                        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    SecureField("API Key Cloud (Supabase / Custom)", text: $cloudApiKey)
+                    Button("Simpan Cloud Sync") {
+                        AuthSyncService.shared.saveCloudConfig(url: cloudUrl, apiKey: cloudApiKey)
+                        cloudApiKey = ""
+                        syncStatusMessage = "Cloud Sync tersimpan di Keychain."
+                    }
+
+                    SecureField("Passphrase Backup Terenkripsi (AES-GCM)", text: $vaultPassphrase)
+                    Button("Buat Token Pindah HP (FRAX1)") {
+                        if !vaultPassphrase.isEmpty, let tok = store.exportVaultToken(passphrase: vaultPassphrase) {
+                            exportedToken = tok
+                            UIPasteboard.general.string = tok
+                            syncStatusMessage = "Token FRAX1 disalin ke clipboard!"
+                        }
+                    }
+                    if !exportedToken.isEmpty {
+                        Text(exportedToken).font(.caption2).textSelection(.enabled)
+                    }
+                }
+
+                Section("Koneksi API Bank & E-Wallet (HTTPS + HMAC-SHA256)") {
+                    HStack {
+                        Text("Auto-Detect iOS Shortcuts")
+                        Spacer()
+                        FraxLiquidToggle(isOn: $store.autoDetectEnabled)
+                    }
+                    TextField("Endpoint API Mutasi (HTTPS)", text: $apiEndpoint)
+                        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    SecureField(BankAPIConnector.shared.hasAPIToken ? "•••••••• (Tersimpan)" : "Bearer Token", text: $apiToken)
+                    SecureField("HMAC-SHA256 Secret", text: $hmacSecret)
+
+                    HStack {
+                        Button("Simpan API") {
+                            BankAPIConnector.shared.saveCredentials(endpoint: apiEndpoint, bearerToken: apiToken, hmacSecret: hmacSecret)
+                            apiToken = ""; hmacSecret = ""
+                            syncStatusMessage = "API Keychain tersimpan."
+                        }
+                        Spacer()
+                        Button(isSyncing ? "Menyinkronkan..." : "Sync Sekarang") {
+                            isSyncing = true
+                            Task {
+                                let res = await BankAPIConnector.shared.syncNow(store: store)
+                                syncStatusMessage = res.message
+                                isSyncing = false
+                            }
+                        }.disabled(apiEndpoint.isEmpty || isSyncing)
+                    }
+                    if let syncStatusMessage {
+                        Text(syncStatusMessage).font(.caption).foregroundStyle(FraxTheme.gold)
+                    }
+                }
+
+                Section("Keamanan Biometrik") {
+                    HStack {
+                        Text("Kunci dengan Face ID")
+                        Spacer()
+                        FraxLiquidToggle(isOn: Binding(get: { store.faceIDEnabled }, set: { store.setFaceIDEnabled($0) }))
+                    }
+                    Button("Hapus Semua Data Lokal", role: .destructive) { store.resetAllData() }
+                }
+            }
+            .navigationTitle("Koneksi & Vault")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Selesai") { dismiss() } }
+            }
+            .onAppear {
+                apiEndpoint = BankAPIConnector.shared.savedEndpoint
+                cloudUrl = AuthSyncService.shared.savedCloudURL
+            }
+        }
+    }
+}

@@ -1,0 +1,39 @@
+name: Build Frax iOS IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate Xcode Project
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build & Package Unsigned IPA
+        working-directory: ios
+        run: |
+          mkdir -p build/Payload
+          xcodebuild \
+            -project Frax.xcodeproj \
+            -scheme Frax \
+            -sdk iphoneos \
+            -configuration Release \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            SYMROOT=$(pwd)/build
+          cp -r build/Release-iphoneos/Frax.app build/Payload/
+          cd build && zip -r Frax-iOS.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Frax-iOS-ipa
+          path: ios/build/Frax-iOS.ipa
