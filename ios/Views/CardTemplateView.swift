@@ -1,5 +1,40 @@
 import SwiftUI
 
+/// Realistic 3D EMV Gold Chip with metallic bevel and contact grid
+struct EMVGoldChipView: View {
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [Color(hex: "F9E69E"), Color(hex: "C9A24D"), Color(hex: "8F6A1A")],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .frame(width: 38, height: 28)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .stroke(Color.white.opacity(0.5), lineWidth: 0.8)
+                )
+
+            // Contact pin lines
+            VStack(spacing: 5) {
+                Rectangle().fill(Color(hex: "5E4211").opacity(0.5)).frame(height: 0.8)
+                Rectangle().fill(Color(hex: "5E4211").opacity(0.5)).frame(height: 0.8)
+            }
+            .padding(.horizontal, 3)
+
+            HStack(spacing: 12) {
+                Rectangle().fill(Color(hex: "5E4211").opacity(0.5)).frame(width: 0.8)
+                Rectangle().fill(Color(hex: "5E4211").opacity(0.5)).frame(width: 0.8)
+            }
+            .padding(.vertical, 3)
+        }
+        .shadow(color: .black.opacity(0.35), radius: 2, x: 0, y: 1)
+    }
+}
+
 struct CardTemplateView: View {
     let institution: String
     let label: String
@@ -9,168 +44,162 @@ struct CardTemplateView: View {
     let balance: Double
     let startHex: String
     let endHex: String
+    let networkBadge: String
+    let pattern: CardPattern
+    let hasEmvChip: Bool
     let customImageData: Data?
     let masked: Bool
     var onCustomize: (() -> Void)? = nil
 
-    private var isPearlFinish: Bool { finish == .pearl || (finish == .brand && institution.lowercased() == "tunai") }
-    private var isGoldFinish: Bool { finish == .gold }
-    private var isObsidianFinish: Bool { finish == .obsidian }
-
     private var gradientColors: [Color] {
         switch finish {
-        case .obsidian: return [Color(hex: "121316"), Color(hex: "272A33")]
-        case .gold: return [Color(hex: "9A7222"), Color(hex: "E6C775")]
-        case .pearl: return [Color(hex: "F8F7F4"), Color(hex: "E4DFD3")]
+        case .obsidian: return [Color(hex: "101114"), Color(hex: "252831")]
+        case .gold: return [Color(hex: "785515"), Color(hex: "D9B25F")]
+        case .pearl: return [Color(hex: "2A2D34"), Color(hex: "4B515E")] // Slate pearl so white text stays crisp!
         case .brand: return [Color(hex: startHex), Color(hex: endHex)]
         }
-    }
-
-    private var textColor: Color {
-        isPearlFinish ? FraxTheme.obsidian : (isGoldFinish ? FraxTheme.obsidian : .white)
     }
 
     var body: some View {
         ZStack {
             if let data = customImageData, let uiImage = UIImage(data: data) {
                 Image(uiImage: uiImage).resizable().scaledToFill()
-                Color.black.opacity(0.24)
             } else {
                 LinearGradient(colors: gradientColors, startPoint: .topLeading, endPoint: .bottomTrailing)
                 patternLayer
             }
 
-            if type == .emoney && customImageData == nil {
-                Text(emoneyCenterTitle)
-                    .font(.system(size: 30, weight: .black, design: .rounded))
-                    .foregroundStyle(textColor.opacity(0.85))
-            }
+            // Guaranteed contrast scrim so white/gold typography ALWAYS pops cleanly
+            LinearGradient(
+                colors: [Color.black.opacity(0.32), Color.black.opacity(0.06), Color.black.opacity(0.42)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
 
-            VStack(alignment: .leading) {
+            VStack(alignment: .leading, spacing: 0) {
+                // Top Row: Brand Name + Balance
                 HStack(alignment: .center) {
                     brandHeader
                     Spacer()
                     Text(formatIDR(balance, masked: masked))
-                        .font(.headline.weight(.bold))
+                        .font(.system(size: 18, weight: .bold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundStyle(textColor)
+                        .foregroundStyle(.white)
                 }
 
                 Spacer()
 
+                // Middle Row: Realistic EMV Gold Chip + NFC Contactless + Network Badge
+                HStack(alignment: .center) {
+                    if hasEmvChip {
+                        EMVGoldChipView()
+                        Image(systemName: "wave.3.right")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.8))
+                            .padding(.leading, 6)
+                    } else {
+                        Text("VAULT CASH")
+                            .font(.caption2.weight(.black))
+                            .tracking(1.4)
+                            .foregroundStyle(FraxTheme.goldLight)
+                    }
+                    Spacer()
+                    Text(networkBadge)
+                        .font(.system(size: 11, weight: .black, design: .rounded))
+                        .tracking(1.0)
+                        .foregroundStyle(.white.opacity(0.92))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+
+                Spacer()
+
+                // Bottom Row: Label + Masked Card Digits + Style Button
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(label)
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(textColor.opacity(0.8))
-                        if last4 != "0000" && type != .cash {
-                            Text("•••• \(last4)")
-                                .font(.caption2.weight(.semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(textColor.opacity(0.75))
-                        }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.9))
+                        Text(last4 == "0000" ? type.rawValue.uppercased() : "•••• •••• •••• \(last4)")
+                            .font(.caption2.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(.white.opacity(0.78))
                     }
 
                     Spacer()
 
                     if let onCustomize {
                         Button(action: onCustomize) {
-                            Image(systemName: "paintbrush.fill")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(textColor)
-                                .padding(8)
-                                .background(.ultraThinMaterial, in: Circle())
+                            HStack(spacing: 4) {
+                                Image(systemName: "paintbrush.fill")
+                                Text("Style")
+                            }
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(FraxTheme.obsidian)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(FraxTheme.goldLight, in: Capsule())
                         }
                     }
                 }
             }
             .padding(18)
         }
-        .frame(height: 178)
+        .frame(height: 186)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .stroke(
-                    isObsidianFinish ? FraxTheme.gold.opacity(0.6) : Color.white.opacity(0.25),
-                    lineWidth: isObsidianFinish ? 1.5 : 1
+                    LinearGradient(
+                        colors: [FraxTheme.goldLight.opacity(0.65), Color.white.opacity(0.22)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1.2
                 )
         )
-        .shadow(color: FraxTheme.obsidian.opacity(0.22), radius: 14, x: 0, y: 8)
+        .shadow(color: FraxTheme.obsidian.opacity(0.28), radius: 14, x: 0, y: 8)
     }
 
-    @ViewBuilder
     private var brandHeader: some View {
-        let lower = institution.lowercased()
-        if lower.contains("bca") && !lower.contains("blu") {
-            HStack(spacing: 8) {
-                Image(systemName: "leaf.circle.fill").font(.title2)
-                Text("BCA").font(.title2.weight(.black)).italic()
-            }.foregroundStyle(textColor)
-        } else if lower == "gopay" {
-            HStack(spacing: 8) {
-                Image(systemName: "wallet.bifold.fill").font(.subheadline).padding(6).background(.white.opacity(0.22), in: Circle())
-                Text("gopay").font(.title2.weight(.bold))
-            }.foregroundStyle(textColor)
-        } else if lower == "tunai" {
-            HStack(spacing: 8) {
-                Image(systemName: "banknote.fill").font(.subheadline)
-                Text("Tunai").font(.title2.weight(.bold))
-            }.foregroundStyle(Color(hex: "0F5B48"))
-        } else if lower == "bri" {
-            HStack(spacing: 8) {
-                Text("B").font(.headline.weight(.black)).foregroundStyle(Color(hex: "003B8E")).frame(width: 28, height: 28).background(.white, in: RoundedRectangle(cornerRadius: 6))
-                Text("BRI").font(.title2.weight(.bold)).foregroundStyle(textColor)
-            }
-        } else if lower.contains("mandiri") {
-            VStack(alignment: .leading, spacing: -2) {
-                Image(systemName: "water.waves").font(.caption.weight(.bold)).padding(.leading, 22)
-                Text("mandırı").font(.title3.weight(.bold))
-            }.foregroundStyle(textColor)
-        } else if lower.contains("shopee") {
-            HStack(spacing: 8) {
-                Text("S").font(.headline.weight(.black)).foregroundStyle(Color(hex: "EE4D2D")).frame(width: 28, height: 28).background(.white, in: RoundedRectangle(cornerRadius: 7))
-                VStack(alignment: .leading, spacing: -2) {
-                    Text("Shopee").font(.caption2.weight(.semibold))
-                    Text("Pay").font(.headline.weight(.bold))
-                }.foregroundStyle(textColor)
-            }
-        } else {
-            HStack(spacing: 8) {
-                Text(institution.prefix(3).uppercased())
-                    .font(.caption2.weight(.black))
-                    .foregroundStyle(textColor)
-                    .frame(width: 28, height: 28)
-                    .background(textColor.opacity(0.18), in: Circle())
-                Text(institution).font(.headline.weight(.bold)).foregroundStyle(textColor)
-            }
+        HStack(spacing: 8) {
+            Text(institution.prefix(3).uppercased())
+                .font(.system(size: 10, weight: .black, design: .rounded))
+                .foregroundStyle(FraxTheme.obsidian)
+                .frame(width: 28, height: 28)
+                .background(FraxTheme.goldLight, in: Circle())
+            Text(institution)
+                .font(.system(size: 18, weight: .bold, design: .serif))
+                .foregroundStyle(.white)
+                .lineLimit(1)
         }
     }
 
     @ViewBuilder
     private var patternLayer: some View {
-        let lower = institution.lowercased()
-        if isObsidianFinish || isGoldFinish {
-            Circle().stroke(FraxTheme.gold.opacity(0.28), lineWidth: 1.5).frame(width: 220, height: 220).offset(x: 115, y: 35)
-            Circle().stroke(FraxTheme.gold.opacity(0.18), lineWidth: 1).frame(width: 150, height: 150).offset(x: 115, y: 35)
-        } else if lower == "bri" {
-            HStack(spacing: 28) {
-                ForEach(0..<8, id: \.self) { _ in
-                    Rectangle().fill(.white.opacity(0.08)).frame(width: 2, height: 260).rotationEffect(.degrees(32))
+        switch pattern {
+        case .stripes:
+            HStack(spacing: 24) {
+                ForEach(0..<10, id: \.self) { _ in
+                    Rectangle().fill(.white.opacity(0.08)).frame(width: 2, height: 260).rotationEffect(.degrees(30))
                 }
-            }.offset(x: 40)
-        } else if lower.contains("shopee") {
-            Image(systemName: "bag.fill").font(.system(size: 135)).foregroundStyle(.white.opacity(0.12)).offset(x: 110, y: 24)
-        } else {
-            Circle().fill(textColor.opacity(0.09)).frame(width: 220, height: 220).offset(x: 115, y: 35)
+            }.offset(x: 36)
+        case .guilloche:
+            ZStack {
+                Circle().stroke(FraxTheme.goldLight.opacity(0.26), lineWidth: 1.5).frame(width: 230, height: 230).offset(x: 110, y: 35)
+                Circle().stroke(FraxTheme.goldLight.opacity(0.18), lineWidth: 1).frame(width: 170, height: 170).offset(x: 110, y: 35)
+                Circle().stroke(Color.white.opacity(0.14), lineWidth: 1).frame(width: 110, height: 110).offset(x: 110, y: 35)
+            }
+        case .bag:
+            Image(systemName: "bag.fill").font(.system(size: 140)).foregroundStyle(.white.opacity(0.11)).offset(x: 112, y: 20)
+        case .heritage:
+            Image(systemName: "seal.fill").font(.system(size: 150)).foregroundStyle(FraxTheme.goldLight.opacity(0.12)).offset(x: 110, y: 18)
+        case .rings, .waves:
+            ZStack {
+                Circle().fill(.white.opacity(0.08)).frame(width: 220, height: 220).offset(x: 115, y: 35)
+                Circle().fill(.white.opacity(0.05)).frame(width: 150, height: 150).offset(x: 140, y: -20)
+            }
         }
-    }
-
-    private var emoneyCenterTitle: String {
-        let l = institution.lowercased()
-        if l.contains("e-money") { return "e-money" }
-        if l.contains("flazz") { return "Flazz" }
-        if l.contains("brizzi") { return "BRIZZI" }
-        if l.contains("tapcash") { return "TapCash" }
-        return institution
     }
 }

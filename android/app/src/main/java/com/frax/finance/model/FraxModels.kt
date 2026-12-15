@@ -7,7 +7,7 @@ import java.util.UUID
 enum class AccountType(val label: String) {
     BANK("Bank"),
     EWALLET("E-Wallet"),
-    EMONEY("Kartu Elektronik"),
+    EMONEY("e-Money"),
     CASH("Tunai")
 }
 
@@ -17,6 +17,8 @@ enum class CardFinish(val label: String) {
     GOLD("24K Gold"),
     PEARL("Pearl Titanium")
 }
+
+enum class CardPattern { WAVES, STRIPES, GUILLOCHE, RINGS, BAG, HERITAGE }
 
 data class WalletAccount(
     val id: String = UUID.randomUUID().toString(),
@@ -28,6 +30,9 @@ data class WalletAccount(
     val balance: Double = 0.0,
     val startHex: Long,
     val endHex: Long,
+    val networkBadge: String = "GPN",
+    val pattern: CardPattern = CardPattern.WAVES,
+    val hasEmvChip: Boolean = true,
     val customImageBase64: String? = null,
     val isConnected: Boolean = true
 )
@@ -87,30 +92,49 @@ data class BankBrandPreset(
     val startHex: Long,
     val endHex: Long,
     val badgeHex: Long,
-    val shortCode: String
+    val shortCode: String,
+    val networkBadge: String,
+    val pattern: CardPattern,
+    val hasEmvChip: Boolean
 )
 
 val ALL_ACCOUNT_PRESETS = listOf(
-    BankBrandPreset("BCA", AccountType.BANK, 0xFF0052A3, 0xFF0A74DA, 0xFF0060AF, "BCA"),
-    BankBrandPreset("Mandiri", AccountType.BANK, 0xFFD9480F, 0xFFF59F00, 0xFF003D79, "MDR"),
-    BankBrandPreset("BRI", AccountType.BANK, 0xFF00357A, 0xFF0062CC, 0xFF00529C, "BRI"),
-    BankBrandPreset("BNI", AccountType.BANK, 0xFFD84315, 0xFFFF6F00, 0xFFF15A23, "BNI"),
-    BankBrandPreset("BSI", AccountType.BANK, 0xFF00796B, 0xFF26A69A, 0xFF00A39D, "BSI"),
-    BankBrandPreset("Jago", AccountType.BANK, 0xFFB45309, 0xFFF59E0B, 0xFFF7B500, "JGO"),
-    BankBrandPreset("SeaBank", AccountType.BANK, 0xFFEA580C, 0xFFFB923C, 0xFFF97316, "SEA"),
-    BankBrandPreset("blu by BCA", AccountType.BANK, 0xFF0369A1, 0xFF38BDF8, 0xFF0EA5E9, "blu"),
-    BankBrandPreset("CIMB Niaga", AccountType.BANK, 0xFF7F1D1D, 0xFFB91C1C, 0xFF991B1B, "CIMB"),
-    BankBrandPreset("gopay", AccountType.EWALLET, 0xFF0088D1, 0xFF00B8F4, 0xFF00AED6, "gp"),
-    BankBrandPreset("OVO", AccountType.EWALLET, 0xFF3B1E6D, 0xFF6D28D9, 0xFF4C3494, "OVO"),
-    BankBrandPreset("DANA", AccountType.EWALLET, 0xFF0284C7, 0xFF2563EB, 0xFF118EEA, "DANA"),
-    BankBrandPreset("Shopee Pay", AccountType.EWALLET, 0xFFD92B2B, 0xFFF97316, 0xFFEE4D2D, "S"),
-    BankBrandPreset("LinkAja", AccountType.EWALLET, 0xFFB91C1C, 0xFFEF4444, 0xFFDC2626, "LA"),
-    BankBrandPreset("Mandiri e-money", AccountType.EMONEY, 0xFFA8320D, 0xFFF59F00, 0xFF1E3A8A, "e-money"),
-    BankBrandPreset("BCA Flazz", AccountType.EMONEY, 0xFF0052A3, 0xFF0284C7, 0xFF0060AF, "Flazz"),
-    BankBrandPreset("BRI Brizzi", AccountType.EMONEY, 0xFF003B8E, 0xFF2563EB, 0xFF1D4ED8, "BRIZZI"),
-    BankBrandPreset("BNI TapCash", AccountType.EMONEY, 0xFF00695C, 0xFF26A69A, 0xFF00897B, "TapCash"),
-    BankBrandPreset("JakCard", AccountType.EMONEY, 0xFF991B1B, 0xFFEA580C, 0xFFDC2626, "JakCard"),
-    BankBrandPreset("Tunai", AccountType.CASH, 0xFFDFC99B, 0xFFF5E6C4, 0xFF0F5B48, "Tunai")
+    // Bank (18)
+    BankBrandPreset("BCA Tahapan", AccountType.BANK, 0xFF082454, 0xFF0A67C2, 0xFF0052A3, "BCA", "GPN", CardPattern.WAVES, true),
+    BankBrandPreset("BCA Prioritas", AccountType.BANK, 0xFF0F1218, 0xFF1F2937, 0xFF121316, "BCA*", "VISA", CardPattern.GUILLOCHE, true),
+    BankBrandPreset("BCA Xpresi", AccountType.BANK, 0xFF0D4F8B, 0xFF06B6D4, 0xFF0284C7, "XPR", "MC", CardPattern.RINGS, true),
+    BankBrandPreset("Mandiri Livin' Gold", AccountType.BANK, 0xFF7C2D12, 0xFFEA8A1A, 0xFFC2410C, "MDR", "VISA", CardPattern.WAVES, true),
+    BankBrandPreset("Mandiri Platinum", AccountType.BANK, 0xFF111827, 0xFF374151, 0xFF1F2937, "MDR+", "VISA", CardPattern.GUILLOCHE, true),
+    BankBrandPreset("BRI BritAma", AccountType.BANK, 0xFF00296B, 0xFF0056B3, 0xFF003B8E, "BRI", "GPN", CardPattern.STRIPES, true),
+    BankBrandPreset("BRI Simpedes", AccountType.BANK, 0xFF0C4A6E, 0xFF0284C7, 0xFF0369A1, "SMP", "GPN", CardPattern.WAVES, true),
+    BankBrandPreset("BNI Taplus", AccountType.BANK, 0xFF005B52, 0xFF0D9488, 0xFF0F766E, "BNI", "MC", CardPattern.WAVES, true),
+    BankBrandPreset("BNI Emerald", AccountType.BANK, 0xFF090D16, 0xFF115E59, 0xFF134E4A, "EMR", "VISA", CardPattern.GUILLOCHE, true),
+    BankBrandPreset("BSI Hasanah", AccountType.BANK, 0xFF065F46, 0xFF14B8A6, 0xFF047857, "BSI", "GPN", CardPattern.HERITAGE, true),
+    BankBrandPreset("Bank Jago", AccountType.BANK, 0xFF92400E, 0xFFF59E0B, 0xFFD97706, "JGO", "VISA", CardPattern.RINGS, true),
+    BankBrandPreset("Jago Syariah", AccountType.BANK, 0xFF1E1B4B, 0xFF6D28D9, 0xFF5B21B6, "JGS", "GPN", CardPattern.HERITAGE, true),
+    BankBrandPreset("SeaBank", AccountType.BANK, 0xFF9A3412, 0xFFFB923C, 0xFFEA580C, "SEA", "QRIS", CardPattern.WAVES, true),
+    BankBrandPreset("blu by BCA", AccountType.BANK, 0xFF0369A1, 0xFF38BDF8, 0xFF0284C7, "blu", "MC", CardPattern.RINGS, true),
+    BankBrandPreset("CIMB Niaga OCTO", AccountType.BANK, 0xFF690B0B, 0xFFB91C1C, 0xFF991B1B, "CIMB", "MC", CardPattern.STRIPES, true),
+    BankBrandPreset("Jenius m-Card", AccountType.BANK, 0xFF1D4ED8, 0xFF06B6D4, 0xFF2563EB, "JNS", "VISA", CardPattern.GUILLOCHE, true),
+    BankBrandPreset("OCBC Nyala", AccountType.BANK, 0xFF1F2937, 0xFF991B1B, 0xFFB91C1C, "OCBC", "VISA", CardPattern.STRIPES, true),
+    BankBrandPreset("PermataME", AccountType.BANK, 0xFF312E81, 0xFF4F46E5, 0xFF4338CA, "PRM", "VISA", CardPattern.RINGS, true),
+    // E-Wallet (6)
+    BankBrandPreset("gopay Plus", AccountType.EWALLET, 0xFF026AA7, 0xFF00B8F4, 0xFF0088D1, "gp", "QRIS", CardPattern.WAVES, true),
+    BankBrandPreset("OVO Premier", AccountType.EWALLET, 0xFF2E1065, 0xFF6D28D9, 0xFF4C1D95, "OVO", "QRIS", CardPattern.RINGS, true),
+    BankBrandPreset("DANA Premium", AccountType.EWALLET, 0xFF0369A1, 0xFF2563EB, 0xFF0284C7, "DANA", "QRIS", CardPattern.WAVES, true),
+    BankBrandPreset("Shopee Pay", AccountType.EWALLET, 0xFF991B1B, 0xFFF97316, 0xFFEA580C, "SPay", "QRIS", CardPattern.BAG, true),
+    BankBrandPreset("LinkAja", AccountType.EWALLET, 0xFF7F1D1D, 0xFFEF4444, 0xFFDC2626, "LA", "QRIS", CardPattern.STRIPES, true),
+    BankBrandPreset("AstraPay", AccountType.EWALLET, 0xFF1E3A8A, 0xFF3B82F6, 0xFF1D4ED8, "AST", "QRIS", CardPattern.GUILLOCHE, true),
+    // Kartu Elektronik (5)
+    BankBrandPreset("Mandiri e-money", AccountType.EMONEY, 0xFF7C2D12, 0xFFD97706, 0xFF1E3A8A, "e-mny", "NFC", CardPattern.WAVES, true),
+    BankBrandPreset("BCA Flazz", AccountType.EMONEY, 0xFF004080, 0xFF0284C7, 0xFF0052A3, "Flazz", "NFC", CardPattern.RINGS, true),
+    BankBrandPreset("BRI Brizzi", AccountType.EMONEY, 0xFF00296B, 0xFF2563EB, 0xFF1D4ED8, "BRIZ", "NFC", CardPattern.STRIPES, true),
+    BankBrandPreset("BNI TapCash", AccountType.EMONEY, 0xFF004D40, 0xFF0D9488, 0xFF0F766E, "TapC", "NFC", CardPattern.GUILLOCHE, true),
+    BankBrandPreset("JakCard", AccountType.EMONEY, 0xFF7F1D1D, 0xFFEA580C, 0xFFDC2626, "JakC", "NFC", CardPattern.HERITAGE, true),
+    // Tunai & Luxury Editions (3)
+    BankBrandPreset("Tunai Heritage", AccountType.CASH, 0xFF3D301A, 0xFF8A6D3B, 0xFF0F5B48, "Tunai", "CASH", CardPattern.HERITAGE, false),
+    BankBrandPreset("Frax 24K Bullion", AccountType.CASH, 0xFF5E4211, 0xFFC9A24D, 0xFF9A7222, "FRAX", "PRIV", CardPattern.GUILLOCHE, true),
+    BankBrandPreset("Frax Obsidian Black", AccountType.CASH, 0xFF0C0D10, 0xFF272A33, 0xFF121316, "BLK", "PRIV", CardPattern.GUILLOCHE, true)
 )
 
 fun formatIDR(amount: Double, masked: Boolean = false): String {

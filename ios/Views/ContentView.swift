@@ -90,6 +90,13 @@ struct ContentView: View {
                 .sheet(item: $activeQuickEntry) { item in
                     QuickEntrySheet(mode: item.mode)
                 }
+                .onAppear {
+                    if ProcessInfo.processInfo.arguments.contains("-UITestWalletTab") {
+                        selectedTab = 1
+                    } else if ProcessInfo.processInfo.arguments.contains("-UITestAnalyticsTab") {
+                        selectedTab = 3
+                    }
+                }
             }
         }
     }

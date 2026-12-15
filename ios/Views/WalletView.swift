@@ -15,14 +15,13 @@ struct WalletView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    // Header Saldo + 3 Action Squircle Buttons
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Total Saldo Kartu")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(FraxTheme.mutedInk)
                             Text(formatIDR(store.totalBalance, masked: store.hideBalances))
-                                .font(.system(size: 30, weight: .bold, design: .rounded))
+                                .font(.system(size: 30, weight: .bold, design: .serif))
                                 .monospacedDigit()
                                 .foregroundStyle(FraxTheme.obsidian)
                         }
@@ -33,21 +32,19 @@ struct WalletView: View {
                                 store.toggleHideBalances()
                             } label: {
                                 Image(systemName: store.hideBalances ? "eye.slash" : "eye")
+                                    .foregroundStyle(FraxTheme.obsidian)
                                     .frame(width: 40, height: 40)
                                     .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             }.buttonStyle(.plain)
 
-                            Button {
-                                showTransferSheet = true
-                            } label: {
+                            Button { showTransferSheet = true } label: {
                                 Image(systemName: "arrow.left.arrow.right")
+                                    .foregroundStyle(FraxTheme.obsidian)
                                     .frame(width: 40, height: 40)
                                     .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             }.buttonStyle(.plain).disabled(store.accounts.count < 2)
 
-                            Button {
-                                showAddAccount = true
-                            } label: {
+                            Button { showAddAccount = true } label: {
                                 Image(systemName: "plus")
                                     .foregroundStyle(FraxTheme.obsidian)
                                     .frame(width: 40, height: 40)
@@ -65,7 +62,7 @@ struct WalletView: View {
                             Button { onNavigateToCalendar() } label: {
                                 Text("\(formatIDR(store.monthlySubscriptionTotal, masked: store.hideBalances))/bln ›")
                                     .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(FraxTheme.mutedInk)
                             }.buttonStyle(.plain)
                         }.padding(.horizontal)
 
@@ -74,7 +71,7 @@ struct WalletView: View {
                                 HStack {
                                     Image(systemName: "calendar.badge.plus").foregroundStyle(FraxTheme.gold)
                                     Text("Tambah tagihan AI, Listrik PLN, Air PDAM, atau WiFi")
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .font(.caption).foregroundStyle(FraxTheme.mutedInk)
                                     Spacer()
                                 }
                                 .padding(14)
@@ -89,7 +86,7 @@ struct WalletView: View {
                                             Text(sub.name).font(.subheadline.weight(.bold)).foregroundStyle(.white).lineLimit(1)
                                             Spacer()
                                             Text(formatIDR(sub.amount, masked: store.hideBalances)).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(.white)
-                                            Text("Tgl \(sub.billingDay)").font(.caption2).foregroundStyle(.white.opacity(0.8))
+                                            Text("Tgl \(sub.billingDay)").font(.caption2).foregroundStyle(.white.opacity(0.82))
                                         }
                                         .padding(14)
                                         .frame(width: 142, height: 94, alignment: .leading)
@@ -100,7 +97,7 @@ struct WalletView: View {
                         }
                     }
 
-                    // Stacked Cards
+                    // Stacked EMV Cards
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Kartu Terkoneksi").font(.headline.weight(.bold)).foregroundStyle(FraxTheme.obsidian).padding(.horizontal)
 
@@ -108,11 +105,11 @@ struct WalletView: View {
                             VStack(spacing: 14) {
                                 Image(systemName: "wallet.pass.fill").font(.system(size: 44)).foregroundStyle(FraxTheme.gold)
                                 Text("Belum Ada Kartu").font(.headline).foregroundStyle(FraxTheme.obsidian)
-                                Text("Pilih template resmi BCA, gopay, Tunai, BRI, mandiri, ShopeePay, e-money, atau styling Obsidian/24K Gold & foto asli.")
-                                    .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                                Text("Tersedia 32 template kartu realistis dengan chip emas EMV & NFC, plus upload foto kartu asli.")
+                                    .font(.caption).foregroundStyle(FraxTheme.mutedInk).multilineTextAlignment(.center)
                                 Button { showAddAccount = true } label: {
                                     Text("Tambah Kartu Pertama")
-                                        .font(.subheadline.weight(.semibold))
+                                        .font(.subheadline.weight(.bold))
                                         .foregroundStyle(FraxTheme.obsidian)
                                         .padding(.horizontal, 22).padding(.vertical, 12)
                                         .background(FraxTheme.goldLight, in: Capsule())
@@ -137,6 +134,9 @@ struct WalletView: View {
                                         balance: account.balance,
                                         startHex: account.startHex,
                                         endHex: account.endHex,
+                                        networkBadge: account.networkBadge,
+                                        pattern: account.pattern,
+                                        hasEmvChip: account.hasEmvChip,
                                         customImageData: account.customImageData,
                                         masked: store.hideBalances,
                                         onCustomize: { customizingAccount = account }
@@ -168,13 +168,13 @@ struct WalletView: View {
 
     private var stackHeight: CGFloat {
         let count = CGFloat(store.accounts.count)
-        return selectedCardId != nil ? 210 + count * 52 + 60 : 182 + max(0, count - 1) * 52
+        return selectedCardId != nil ? 215 + count * 56 + 60 : 192 + max(0, count - 1) * 56
     }
 
     private func cardOffset(index: Int, isSelected: Bool, hasSelection: Bool) -> CGFloat {
-        let base = CGFloat(index) * 52
+        let base = CGFloat(index) * 56
         if isSelected { return 0 }
-        if hasSelection { return base + 135 }
+        if hasSelection { return base + 142 }
         return base
     }
 }

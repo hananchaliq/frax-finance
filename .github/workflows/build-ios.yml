@@ -1,4 +1,4 @@
-name: Build Frax iOS IPA
+name: Build Frax iOS IPA & Live Simulator Screenshots
 
 on:
   push:
@@ -33,7 +33,45 @@ jobs:
           cp -r build/Release-iphoneos/Frax.app build/Payload/
           cd build && zip -r Frax-iOS.ipa Payload
 
+      - name: Build for iOS Simulator & Capture Real Screenshots
+        working-directory: ios
+        run: |
+          mkdir -p screenshots
+          UDID=$(xcrun simctl list devices available iPhone -j | python3 -c "import sys,json; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d.keys(), reverse=True) for x in d[k] if x.get('isAvailable')))")
+          echo "Booting simulator $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcodebuild \
+            -project Frax.xcodeproj \
+            -scheme Frax \
+            -destination "id=$UDID" \
+            -configuration Debug \
+            SYMROOT=$(pwd)/simbuild
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" simbuild/Debug-iphonesimulator/Frax.app
+
+          # 1. Clean Auth Launch
+          xcrun simctl launch "$UDID" com.frax.finance
+          sleep 3
+          xcrun simctl io "$UDID" screenshot screenshots/ios-auth.png
+          xcrun simctl terminate "$UDID" com.frax.finance || true
+
+          # 2. Home Vault Showcase
+          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase
+          sleep 3
+          xcrun simctl io "$UDID" screenshot screenshots/ios-home.png
+          xcrun simctl terminate "$UDID" com.frax.finance || true
+
+          # 3. Stacked EMV Gold-Chip Cards Showcase
+          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestWalletTab
+          sleep 3
+          xcrun simctl io "$UDID" screenshot screenshots/ios-wallet.png
+
       - uses: actions/upload-artifact@v4
         with:
           name: Frax-iOS-ipa
           path: ios/build/Frax-iOS.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Frax-iOS-screenshots
+          path: ios/screenshots/*.png

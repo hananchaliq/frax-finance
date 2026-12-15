@@ -47,7 +47,6 @@ class FraxViewModel(application: Application) : AndroidViewModel(application) {
         val user = vault.currentSession()
         _state.value = _state.value.copy(user = user)
         if (user != null) loadVault(user.email)
-
         viewModelScope.launch {
             FraxRealtimeBus.events.collect { (parsed, raw) ->
                 if (_state.value.autoDetectEnabled) ingestParsedMutasi(parsed, raw, TransactionSource.AUTO_DETECT)
@@ -58,43 +57,27 @@ class FraxViewModel(application: Application) : AndroidViewModel(application) {
     fun register(email: String, name: String, password: String) {
         val session = vault.register(email, name, password)
         _state.value = _state.value.copy(user = session, isBiometricUnlocked = true)
-        loadVault(session.email)
-        persistVault()
+        loadVault(session.email); persistVault()
     }
 
     fun login(email: String, password: String): Boolean {
         val session = vault.login(email, password) ?: return false
         _state.value = _state.value.copy(user = session, isBiometricUnlocked = true)
-        loadVault(session.email)
-        return true
+        loadVault(session.email); return true
     }
 
-    fun logout() {
-        vault.logout()
-        _state.value = FraxUiState(user = null)
-    }
+    fun logout() { vault.logout(); _state.value = FraxUiState(user = null) }
+    fun unlockBiometric() { _state.value = _state.value.copy(isBiometricUnlocked = true) }
+    fun toggleHideBalances() { _state.value = _state.value.copy(hideBalances = !_state.value.hideBalances); persistVault() }
+    fun setAutoDetect(enabled: Boolean) { _state.value = _state.value.copy(autoDetectEnabled = enabled); persistVault() }
+    fun setFaceIdEnabled(enabled: Boolean) { _state.value = _state.value.copy(faceIdEnabled = enabled); persistVault() }
 
-    fun unlockBiometric() {
-        _state.value = _state.value.copy(isBiometricUnlocked = true)
-    }
-
-    fun toggleHideBalances() {
-        _state.value = _state.value.copy(hideBalances = !_state.value.hideBalances)
-        persistVault()
-    }
-
-    fun setAutoDetect(enabled: Boolean) {
-        _state.value = _state.value.copy(autoDetectEnabled = enabled)
-        persistVault()
-    }
-
-    fun setFaceIdEnabled(enabled: Boolean) {
-        _state.value = _state.value.copy(faceIdEnabled = enabled)
-        persistVault()
-    }
-
-    fun addAccount(name: String, institution: String, type: AccountType, finish: CardFinish, last4: String, balance: Double, startHex: Long, endHex: Long) {
-        val acc = WalletAccount(name = name, institution = institution, type = type, finish = finish, last4 = last4, balance = balance, startHex = startHex, endHex = endHex)
+    fun addAccount(name: String, preset: BankBrandPreset, finish: CardFinish, last4: String, balance: Double) {
+        val acc = WalletAccount(
+            name = name, institution = preset.name, type = preset.type, finish = finish,
+            last4 = last4, balance = balance, startHex = preset.startHex, endHex = preset.endHex,
+            networkBadge = preset.networkBadge, pattern = preset.pattern, hasEmvChip = preset.hasEmvChip
+        )
         _state.value = _state.value.copy(accounts = _state.value.accounts + acc)
         persistVault()
     }
@@ -103,8 +86,7 @@ class FraxViewModel(application: Application) : AndroidViewModel(application) {
         val updated = _state.value.accounts.map {
             if (it.id == accountId) it.copy(finish = finish ?: it.finish, customImageBase64 = imageBase64) else it
         }
-        _state.value = _state.value.copy(accounts = updated)
-        persistVault()
+        _state.value = _state.value.copy(accounts = updated); persistVault()
     }
 
     fun transferFunds(fromId: String, toId: String, amount: Double) {
@@ -127,11 +109,8 @@ class FraxViewModel(application: Application) : AndroidViewModel(application) {
     fun addTransaction(accountId: String, merchant: String, amount: Double, type: TransactionType, category: String, source: TransactionSource, note: String? = null) {
         val tx = FinanceTransaction(accountId = accountId, title = merchant, merchant = merchant, amount = amount, type = type, category = category, source = source, rawNotification = note)
         val delta = if (type == TransactionType.INCOME) amount else -amount
-        val updated = _state.value.accounts.map {
-            if (it.id == accountId) it.copy(balance = (it.balance + delta).coerceAtLeast(0.0)) else it
-        }
-        _state.value = _state.value.copy(accounts = updated, transactions = listOf(tx) + _state.value.transactions)
-        persistVault()
+        val updated = _state.value.accounts.map { if (it.id == accountId) it.copy(balance = (it.balance + delta).coerceAtLeast(0.0)) else it }
+        _state.value = _state.value.copy(accounts = updated, transactions = listOf(tx) + _state.value.transactions); persistVault()
     }
 
     fun updateTransaction(txId: String, newTitle: String, newAmount: Double) {
@@ -143,11 +122,8 @@ class FraxViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(balance = (it.balance + rev + app).coerceAtLeast(0.0))
             } else it
         }
-        val updatedTxs = _state.value.transactions.map {
-            if (it.id == txId) it.copy(title = newTitle, merchant = newTitle, amount = newAmount) else it
-        }
-        _state.value = _state.value.copy(accounts = updatedAccounts, transactions = updatedTxs)
-        persistVault()
+        val updatedTxs = _state.value.transactions.map { if (it.id == txId) it.copy(title = newTitle, merchant = newTitle, amount = newAmount) else it }
+        _state.value = _state.value.copy(accounts = updatedAccounts, transactions = updatedTxs); persistVault()
     }
 
     fun deleteTransaction(txId: String) {
@@ -158,31 +134,19 @@ class FraxViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(balance = (it.balance + rev).coerceAtLeast(0.0))
             } else it
         }
-        _state.value = _state.value.copy(accounts = updatedAccounts, transactions = _state.value.transactions.filterNot { it.id == txId })
-        persistVault()
+        _state.value = _state.value.copy(accounts = updatedAccounts, transactions = _state.value.transactions.filterNot { it.id == txId }); persistVault()
     }
 
     fun ingestParsedMutasi(parsed: ParsedMutasi, raw: String, source: TransactionSource) {
-        val accounts = _state.value.accounts
-        if (accounts.isEmpty()) return
+        val accounts = _state.value.accounts; if (accounts.isEmpty()) return
         val cleanParsed = parsed.institution.replace(" ", "").lowercase()
-        val target = accounts.firstOrNull {
-            val cleanAcc = it.institution.replace(" ", "").lowercase()
-            cleanAcc.contains(cleanParsed) || cleanParsed.contains(cleanAcc)
-        } ?: accounts.first()
+        val target = accounts.firstOrNull { val cleanAcc = it.institution.replace(" ", "").lowercase(); cleanAcc.contains(cleanParsed) || cleanParsed.contains(cleanAcc) } ?: accounts.first()
         addTransaction(target.id, parsed.merchant, parsed.amount, parsed.type, parsed.category, source, raw)
     }
 
     fun addSubscription(name: String, provider: String, category: SubscriptionCategory, amount: Double, billingDay: Int, accountId: String, isAutoRenew: Boolean) {
-        val hex = when (category) {
-            SubscriptionCategory.AI -> 0xFF121316
-            SubscriptionCategory.UTILITIES -> if (name.lowercase().contains("air") || name.lowercase().contains("pdam")) 0xFF0284C7 else 0xFFC9A24D
-            SubscriptionCategory.INTERNET -> 0xFF1E293B
-            SubscriptionCategory.STREAMING -> 0xFF991B1B
-        }
-        val sub = SubscriptionItem(name = name, provider = provider, category = category, amount = amount, billingDay = billingDay, accountId = accountId, isAutoRenew = isAutoRenew, accentHex = hex)
-        _state.value = _state.value.copy(subscriptions = _state.value.subscriptions + sub)
-        persistVault()
+        val hex = when (category) { SubscriptionCategory.AI -> 0xFF121316; SubscriptionCategory.UTILITIES -> 0xFFC9A24D; SubscriptionCategory.INTERNET -> 0xFF1E293B; SubscriptionCategory.STREAMING -> 0xFF991B1B }
+        _state.value = _state.value.copy(subscriptions = _state.value.subscriptions + SubscriptionItem(name = name, provider = provider, category = category, amount = amount, billingDay = billingDay, accountId = accountId, isAutoRenew = isAutoRenew, accentHex = hex)); persistVault()
     }
 
     fun syncApiNow() {
@@ -196,16 +160,10 @@ class FraxViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun askFraxAI(question: String): String {
-        val s = _state.value
-        val q = question.lowercase()
-        if (q.contains("aman") || q.contains("jajan")) {
-            return "Safe-to-Spend harianmu saat ini ${formatIDR(s.dailySafeToSpend)} setelah menyisihkan tagihan ${formatIDR(s.monthlySubTotal)}."
-        }
-        if (q.contains("tagihan") || q.contains("langganan")) {
-            val next = s.subscriptions.minByOrNull { it.billingDay }
-            return if (next != null) "Total tagihan ${formatIDR(s.monthlySubTotal)}/bln. Terdekat: ${next.name} tgl ${next.billingDay}." else "Belum ada langganan tercatat."
-        }
-        return "Total saldo Frax ${formatIDR(s.totalBalance)} di ${s.accounts.size} kartu. Pemasukan ${formatIDR(s.totalIncome)}, pengeluaran ${formatIDR(s.totalExpense)}."
+        val s = _state.value; val q = question.lowercase()
+        if (q.contains("aman") || q.contains("jajan")) return "Safe-to-Spend harianmu ${formatIDR(s.dailySafeToSpend)} setelah tagihan ${formatIDR(s.monthlySubTotal)}."
+        if (q.contains("tagihan") || q.contains("langganan")) { val n = s.subscriptions.minByOrNull { it.billingDay }; return if (n != null) "Total tagihan ${formatIDR(s.monthlySubTotal)}/bln. Terdekat: ${n.name} tgl ${n.billingDay}." else "Belum ada langganan." }
+        return "Total saldo Frax ${formatIDR(s.totalBalance)} di ${s.accounts.size} kartu."
     }
 
     fun exportVaultToken(passphrase: String): String? {
@@ -216,49 +174,20 @@ class FraxViewModel(application: Application) : AndroidViewModel(application) {
 
     fun restoreVaultToken(token: String, passphrase: String): Boolean {
         val json = vault.importEncryptedToken(token, passphrase) ?: return false
-        applyVaultJson(json)
-        persistVault()
-        return true
-    }
-
-    fun resetAllData() {
-        _state.value = _state.value.copy(accounts = emptyList(), transactions = emptyList(), subscriptions = emptyList())
-        persistVault()
+        applyVaultJson(json); persistVault(); return true
     }
 
     private fun serializeVault(): String {
-        val s = _state.value
-        val root = JSONObject()
-        root.put("hideBalances", s.hideBalances)
-        root.put("faceIdEnabled", s.faceIdEnabled)
-        root.put("autoDetectEnabled", s.autoDetectEnabled)
-        root.put("accounts", JSONArray().apply {
-            s.accounts.forEach { a ->
-                put(JSONObject().put("id", a.id).put("name", a.name).put("institution", a.institution).put("type", a.type.name).put("finish", a.finish.name).put("last4", a.last4).put("balance", a.balance).put("startHex", a.startHex).put("endHex", a.endHex).put("img", a.customImageBase64 ?: ""))
-            }
-        })
-        root.put("transactions", JSONArray().apply {
-            s.transactions.forEach { t ->
-                put(JSONObject().put("id", t.id).put("accountId", t.accountId).put("title", t.title).put("merchant", t.merchant).put("amount", t.amount).put("type", t.type.name).put("category", t.category).put("ts", t.timestampMillis).put("source", t.source.name))
-            }
-        })
-        root.put("subscriptions", JSONArray().apply {
-            s.subscriptions.forEach { sub ->
-                put(JSONObject().put("id", sub.id).put("name", sub.name).put("provider", sub.provider).put("category", sub.category.name).put("amount", sub.amount).put("day", sub.billingDay).put("accountId", sub.accountId).put("auto", sub.isAutoRenew).put("hex", sub.accentHex))
-            }
-        })
+        val s = _state.value; val root = JSONObject()
+        root.put("hideBalances", s.hideBalances); root.put("faceIdEnabled", s.faceIdEnabled); root.put("autoDetectEnabled", s.autoDetectEnabled)
+        root.put("accounts", JSONArray().apply { s.accounts.forEach { a -> put(JSONObject().put("id", a.id).put("name", a.name).put("institution", a.institution).put("type", a.type.name).put("finish", a.finish.name).put("last4", a.last4).put("balance", a.balance).put("startHex", a.startHex).put("endHex", a.endHex).put("net", a.networkBadge).put("pat", a.pattern.name).put("chip", a.hasEmvChip).put("img", a.customImageBase64 ?: "")) } })
+        root.put("transactions", JSONArray().apply { s.transactions.forEach { t -> put(JSONObject().put("id", t.id).put("accountId", t.accountId).put("title", t.title).put("merchant", t.merchant).put("amount", t.amount).put("type", t.type.name).put("category", t.category).put("ts", t.timestampMillis).put("source", t.source.name)) } })
+        root.put("subscriptions", JSONArray().apply { s.subscriptions.forEach { sub -> put(JSONObject().put("id", sub.id).put("name", sub.name).put("provider", sub.provider).put("category", sub.category.name).put("amount", sub.amount).put("day", sub.billingDay).put("accountId", sub.accountId).put("auto", sub.isAutoRenew).put("hex", sub.accentHex)) } })
         return root.toString()
     }
 
-    private fun persistVault() {
-        val email = _state.value.user?.email ?: return
-        vault.saveVaultJson(email, serializeVault())
-    }
-
-    private fun loadVault(email: String) {
-        val json = vault.loadVaultJson(email) ?: return
-        applyVaultJson(json)
-    }
+    private fun persistVault() { val email = _state.value.user?.email ?: return; vault.saveVaultJson(email, serializeVault()) }
+    private fun loadVault(email: String) { vault.loadVaultJson(email)?.let { applyVaultJson(it) } }
 
     private fun applyVaultJson(json: String) {
         try {
@@ -267,7 +196,7 @@ class FraxViewModel(application: Application) : AndroidViewModel(application) {
             val accArr = root.optJSONArray("accounts") ?: JSONArray()
             for (i in 0 until accArr.length()) {
                 val o = accArr.getJSONObject(i)
-                accs.add(WalletAccount(o.getString("id"), o.getString("name"), o.getString("institution"), AccountType.valueOf(o.getString("type")), CardFinish.valueOf(o.optString("finish", "BRAND")), o.optString("last4", "0000"), o.getDouble("balance"), o.getLong("startHex"), o.getLong("endHex"), o.optString("img", "").takeIf { it.isNotEmpty() }))
+                accs.add(WalletAccount(o.getString("id"), o.getString("name"), o.getString("institution"), AccountType.valueOf(o.getString("type")), CardFinish.valueOf(o.optString("finish", "BRAND")), o.optString("last4", "0000"), o.getDouble("balance"), o.getLong("startHex"), o.getLong("endHex"), o.optString("net", "GPN"), CardPattern.valueOf(o.optString("pat", "WAVES")), o.optBoolean("chip", true), o.optString("img", "").takeIf { it.isNotEmpty() }))
             }
             val txs = mutableListOf<FinanceTransaction>()
             val txArr = root.optJSONArray("transactions") ?: JSONArray()
