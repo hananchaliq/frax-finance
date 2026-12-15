@@ -2,6 +2,7 @@ package com.frax.finance.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -76,19 +77,36 @@ fun AuthScreen(vm: FraxViewModel) {
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = isRegister,
-                    onClick = { isRegister = true },
-                    label = { Text("Buat Brankas") },
-                    modifier = Modifier.weight(1f)
-                )
-                FilterChip(
-                    selected = !isRegister,
-                    onClick = { isRegister = false },
-                    label = { Text("Masuk") },
-                    modifier = Modifier.weight(1f)
-                )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.1f))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(CircleShape)
+                        .background(if (isRegister) FraxColors.GoldLight else Color.Transparent)
+                        .clickable { isRegister = true }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Buat Brankas", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (isRegister) FraxColors.Obsidian else Color.White.copy(alpha = 0.72f))
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(CircleShape)
+                        .background(if (!isRegister) FraxColors.GoldLight else Color.Transparent)
+                        .clickable { isRegister = false }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Masuk", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (!isRegister) FraxColors.Obsidian else Color.White.copy(alpha = 0.72f))
+                }
             }
 
             if (isRegister) {

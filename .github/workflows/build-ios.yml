@@ -65,6 +65,12 @@ jobs:
           xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestWalletTab
           sleep 3
           xcrun simctl io "$UDID" screenshot screenshots/ios-wallet.png
+          xcrun simctl terminate "$UDID" com.frax.finance || true
+
+          # 4. Overhauled Tambah Kartu Sheet Showcase
+          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestWalletTab -UITestAddCard
+          sleep 3
+          xcrun simctl io "$UDID" screenshot screenshots/ios-add-card.png
 
       - uses: actions/upload-artifact@v4
         with:

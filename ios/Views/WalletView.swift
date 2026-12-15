@@ -152,18 +152,23 @@ struct WalletView: View {
                                     }
                                 }
                             }
-                            .frame(height: stackHeight)
+                            .frame(maxWidth: .infinity, minHeight: stackHeight, alignment: .top)
                             .padding(.horizontal)
                         }
                     }
                 }
                 .padding(.top, 10)
-                .padding(.bottom, 100)
+                .padding(.bottom, 130)
             }
         }
         .sheet(isPresented: $showAddAccount) { AddAccountSheet() }
         .sheet(item: $customizingAccount) { acc in CardCustomizerSheet(account: acc) }
         .sheet(isPresented: $showTransferSheet) { TransferSheet() }
+        .onAppear {
+            if ProcessInfo.processInfo.arguments.contains("-UITestAddCard") {
+                showAddAccount = true
+            }
+        }
     }
 
     private var stackHeight: CGFloat {

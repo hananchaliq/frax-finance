@@ -1,36 +1,31 @@
 import SwiftUI
 
-/// Realistic 3D EMV Gold Chip with metallic bevel and contact grid
+/// Realistic 3D EMV Gold Chip with metallic bevel and clipped contact grid
 struct EMVGoldChipView: View {
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [Color(hex: "F9E69E"), Color(hex: "C9A24D"), Color(hex: "8F6A1A")],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .frame(width: 38, height: 28)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .stroke(Color.white.opacity(0.5), lineWidth: 0.8)
-                )
+            LinearGradient(
+                colors: [Color(hex: "F9E69E"), Color(hex: "C9A24D"), Color(hex: "8F6A1A")],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
 
-            // Contact pin lines
-            VStack(spacing: 5) {
-                Rectangle().fill(Color(hex: "5E4211").opacity(0.5)).frame(height: 0.8)
-                Rectangle().fill(Color(hex: "5E4211").opacity(0.5)).frame(height: 0.8)
+            // Contact pin lines strictly inside chip bounds
+            VStack(spacing: 7) {
+                Rectangle().fill(Color(hex: "5E4211").opacity(0.55)).frame(height: 0.9)
+                Rectangle().fill(Color(hex: "5E4211").opacity(0.55)).frame(height: 0.9)
             }
-            .padding(.horizontal, 3)
-
             HStack(spacing: 12) {
-                Rectangle().fill(Color(hex: "5E4211").opacity(0.5)).frame(width: 0.8)
-                Rectangle().fill(Color(hex: "5E4211").opacity(0.5)).frame(width: 0.8)
+                Rectangle().fill(Color(hex: "5E4211").opacity(0.55)).frame(width: 0.9)
+                Rectangle().fill(Color(hex: "5E4211").opacity(0.55)).frame(width: 0.9)
             }
-            .padding(.vertical, 3)
         }
+        .frame(width: 38, height: 28)
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .stroke(Color.white.opacity(0.55), lineWidth: 0.8)
+        )
         .shadow(color: .black.opacity(0.35), radius: 2, x: 0, y: 1)
     }
 }
@@ -66,7 +61,8 @@ struct CardTemplateView: View {
                 Image(uiImage: uiImage).resizable().scaledToFill()
             } else {
                 LinearGradient(colors: gradientColors, startPoint: .topLeading, endPoint: .bottomTrailing)
-                patternLayer
+                    .overlay(patternLayer)
+                    .clipped()
             }
 
             // Guaranteed contrast scrim so white/gold typography ALWAYS pops cleanly
@@ -170,9 +166,10 @@ struct CardTemplateView: View {
                 .frame(width: 28, height: 28)
                 .background(FraxTheme.goldLight, in: Circle())
             Text(institution)
-                .font(.system(size: 18, weight: .bold, design: .serif))
+                .font(.system(size: 17, weight: .bold, design: .serif))
                 .foregroundStyle(.white)
                 .lineLimit(1)
+                .minimumScaleFactor(0.72)
         }
     }
 

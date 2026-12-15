@@ -47,33 +47,61 @@ struct AuthView: View {
                             .foregroundStyle(.secondary)
                     }
 
-                    // 30% Obsidian Auth Card
+                    // 30% Obsidian Auth Card (Guaranteed High Contrast!)
                     VStack(spacing: 16) {
-                        Picker("Mode", selection: $isRegister) {
-                            Text("Buat Brankas").tag(true)
-                            Text("Masuk").tag(false)
+                        // Custom High-Contrast Segmented Pill (replaces unreadable system Picker on dark card)
+                        HStack(spacing: 4) {
+                            Button {
+                                UISelectionFeedbackGenerator().selectionChanged()
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { isRegister = true }
+                            } label: {
+                                Text("Buat Brankas")
+                                    .font(.subheadline.weight(.bold))
+                                    .foregroundStyle(isRegister ? FraxTheme.obsidian : Color.white.opacity(0.72))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                                    .background(isRegister ? FraxTheme.goldLight : Color.clear, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                UISelectionFeedbackGenerator().selectionChanged()
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { isRegister = false }
+                            } label: {
+                                Text("Masuk")
+                                    .font(.subheadline.weight(.bold))
+                                    .foregroundStyle(!isRegister ? FraxTheme.obsidian : Color.white.opacity(0.72))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                                    .background(!isRegister ? FraxTheme.goldLight : Color.clear, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .pickerStyle(.segmented)
+                        .padding(4)
+                        .background(Color.white.opacity(0.1), in: Capsule())
 
                         if isRegister {
-                            TextField("Nama Tampilan", text: $name)
+                            TextField("", text: $name, prompt: Text("Nama Tampilan").foregroundStyle(Color.white.opacity(0.55)))
                                 .padding(14)
-                                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                                 .foregroundStyle(.white)
+                                .tint(FraxTheme.goldLight)
                         }
 
-                        TextField("Email", text: $email)
+                        TextField("", text: $email, prompt: Text("Email").foregroundStyle(Color.white.opacity(0.55)))
                             .keyboardType(.emailAddress)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .padding(14)
-                            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             .foregroundStyle(.white)
+                            .tint(FraxTheme.goldLight)
 
-                        SecureField("Kata Sandi Brankas", text: $password)
+                        SecureField("", text: $password, prompt: Text("Kata Sandi Brankas").foregroundStyle(Color.white.opacity(0.55)))
                             .padding(14)
-                            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             .foregroundStyle(.white)
+                            .tint(FraxTheme.goldLight)
 
                         if let errorMsg {
                             Text(errorMsg)
