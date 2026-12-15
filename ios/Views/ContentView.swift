@@ -34,7 +34,7 @@ struct ContentView: View {
                 .task { store.isBiometricUnlocked = await BiometricAuth.authenticate() }
             } else {
                 ZStack(alignment: .bottomTrailing) {
-                    // Default Native iOS TabView (Forced Dark Obsidian Liquid Glass Bar)
+                    // Default Native iOS Liquid Glass TabView (Crisp Obsidian + Gold)
                     TabView(selection: $selectedTab) {
                         HomeView(
                             onNavigateToWallet: { selectedTab = 1 },
@@ -42,33 +42,21 @@ struct ContentView: View {
                             onOpenQuickEntry: { activeQuickEntry = LaunchEntryWrapper(mode: .manual) }
                         )
                         .tabItem { Label("Beranda", systemImage: "house.fill") }
-                        .toolbarBackground(FraxTheme.obsidian.opacity(0.92), for: .tabBar)
-                        .toolbarBackground(.visible, for: .tabBar)
-                        .toolbarColorScheme(.dark, for: .tabBar)
                         .tag(0)
 
                         WalletView(onNavigateToCalendar: { selectedTab = 2 })
                             .tabItem { Label("Kartu", systemImage: "wallet.bifold.fill") }
-                            .toolbarBackground(FraxTheme.obsidian.opacity(0.92), for: .tabBar)
-                            .toolbarBackground(.visible, for: .tabBar)
-                            .toolbarColorScheme(.dark, for: .tabBar)
                             .tag(1)
 
                         CalendarView()
                             .tabItem { Label("Tagihan", systemImage: "doc.text.fill") }
-                            .toolbarBackground(FraxTheme.obsidian.opacity(0.92), for: .tabBar)
-                            .toolbarBackground(.visible, for: .tabBar)
-                            .toolbarColorScheme(.dark, for: .tabBar)
                             .tag(2)
 
                         AnalyticsView()
                             .tabItem { Label("Analitik", systemImage: "chart.bar.fill") }
-                            .toolbarBackground(FraxTheme.obsidian.opacity(0.92), for: .tabBar)
-                            .toolbarBackground(.visible, for: .tabBar)
-                            .toolbarColorScheme(.dark, for: .tabBar)
                             .tag(3)
                     }
-                    .tint(FraxTheme.goldLight)
+                    .tint(Color(hex: "B08426"))
 
                     // Floating Speed-Dial Menu above Native iOS TabBar
                     VStack(alignment: .trailing, spacing: 10) {

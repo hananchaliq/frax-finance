@@ -6,23 +6,20 @@ struct FraxApp: App {
     @StateObject private var store = FraxStore.shared
 
     init() {
-        // Dark Obsidian Liquid Glass native TabBar appearance
+        // High-contrast native iOS Liquid Glass TabBar (Obsidian icons + Luxury Gold active)
         let appearance = UITabBarAppearance()
-        appearance.configureWithTransparentBackground()
-        appearance.backgroundEffect = UIBlurEffect(style: .systemChromeMaterialDark)
-        appearance.backgroundColor = UIColor(red: 18/255, green: 19/255, blue: 22/255, alpha: 0.90)
+        appearance.configureWithDefaultBackground()
 
-        let goldColor = UIColor(red: 230/255, green: 199/255, blue: 117/255, alpha: 1.0)
-        let mutedColor = UIColor(red: 156/255, green: 163/255, blue: 175/255, alpha: 1.0)
+        let activeGold = UIColor(red: 176/255, green: 132/255, blue: 38/255, alpha: 1.0)
+        let obsidianInk = UIColor(red: 18/255, green: 19/255, blue: 22/255, alpha: 0.85)
 
-        appearance.stackedLayoutAppearance.selected.iconColor = goldColor
-        appearance.stackedLayoutAppearance.selected.titleTextAttributes = [.foregroundColor: goldColor]
-        appearance.stackedLayoutAppearance.normal.iconColor = mutedColor
-        appearance.stackedLayoutAppearance.normal.titleTextAttributes = [.foregroundColor: mutedColor]
+        appearance.stackedLayoutAppearance.selected.iconColor = activeGold
+        appearance.stackedLayoutAppearance.selected.titleTextAttributes = [.foregroundColor: activeGold]
+        appearance.stackedLayoutAppearance.normal.iconColor = obsidianInk
+        appearance.stackedLayoutAppearance.normal.titleTextAttributes = [.foregroundColor: obsidianInk]
 
         UITabBar.appearance().standardAppearance = appearance
         UITabBar.appearance().scrollEdgeAppearance = appearance
-        UITabBar.appearance().overrideUserInterfaceStyle = .dark
     }
 
     var body: some Scene {
