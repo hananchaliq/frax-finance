@@ -139,7 +139,7 @@ fun CardTemplateCard(
                     Box(modifier = Modifier.size(28.dp).clip(CircleShape).background(FraxColors.GoldLight), contentAlignment = Alignment.Center) {
                         Text(institution.take(3).uppercase(), fontSize = 9.sp, fontWeight = FontWeight.Black, color = FraxColors.Obsidian)
                     }
-                    Text(institution, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = Color.White, maxLines = 1)
+                    Text(institution, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = com.frax.finance.theme.PlusJakartaSans, color = Color.White, maxLines = 1)
                 }
                 Text(formatIDR(balance, masked), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
             }

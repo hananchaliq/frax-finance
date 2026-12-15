@@ -71,6 +71,12 @@ jobs:
           xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestWalletTab -UITestAddCard
           sleep 3
           xcrun simctl io "$UDID" screenshot screenshots/ios-add-card.png
+          xcrun simctl terminate "$UDID" com.frax.finance || true
+
+          # 5. Calendar with CDN Brand Subscription Icons & Reminders
+          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestCalendarTab
+          sleep 4
+          xcrun simctl io "$UDID" screenshot screenshots/ios-calendar.png
 
       - uses: actions/upload-artifact@v4
         with:

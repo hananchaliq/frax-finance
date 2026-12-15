@@ -2,7 +2,7 @@ import SwiftUI
 
 struct CalendarView: View {
     @EnvironmentObject var store: FraxStore
-    @State private var selectedDay: Int = Calendar.current.component(.day, from: Date())
+    @State private var selectedDay: Int = 20
     @State private var showAddSheet = false
 
     private let days = Array(1...31)
@@ -16,9 +16,13 @@ struct CalendarView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Tagihan Bulanan").font(.caption).foregroundStyle(.secondary)
+                            Text("Tagihan Bulanan")
+                                .font(FraxFont.medium(12))
+                                .foregroundStyle(FraxTheme.mutedInk)
                             Text(formatIDR(store.monthlySubscriptionTotal, masked: store.hideBalances))
-                                .font(.title2.weight(.bold)).monospacedDigit().foregroundStyle(FraxTheme.obsidian)
+                                .font(FraxFont.extraBold(26))
+                                .monospacedDigit()
+                                .foregroundStyle(FraxTheme.obsidian)
                         }
                         Spacer()
                         Button {
@@ -26,6 +30,7 @@ struct CalendarView: View {
                             showAddSheet = true
                         } label: {
                             Image(systemName: "plus")
+                                .font(.headline.weight(.bold))
                                 .foregroundStyle(FraxTheme.obsidian)
                                 .frame(width: 40, height: 40)
                                 .background(FraxTheme.goldLight, in: Circle())
@@ -33,67 +38,107 @@ struct CalendarView: View {
                     }
                     .padding(.horizontal)
 
+                    // Calendar Grid showing real CDN Subscription Brand Icons right on due dates!
                     LazyVGrid(columns: columns, spacing: 10) {
                         ForEach(days, id: \.self) { day in
                             let subs = store.subscriptions(onDay: day)
                             let isSelected = selectedDay == day
                             VStack(spacing: 4) {
                                 Text("\(day)")
-                                    .font(.caption.weight(isSelected ? .bold : .medium))
+                                    .font(FraxFont.bold(12))
+                                    .monospacedDigit()
                                     .foregroundStyle(isSelected ? .white : FraxTheme.obsidian)
                                 if let first = subs.first {
-                                    Image(systemName: first.sfSymbol)
-                                        .font(.system(size: 11, weight: .bold))
-                                        .foregroundStyle(isSelected ? FraxTheme.goldLight : Color(hex: first.accentHex))
+                                    SubscriptionBrandIconView(
+                                        name: first.name,
+                                        provider: first.provider,
+                                        fallbackSymbol: first.sfSymbol,
+                                        accentHex: first.accentHex,
+                                        size: 20
+                                    )
                                 } else {
-                                    Color.clear.frame(height: 12)
+                                    Color.clear.frame(height: 20)
                                 }
                             }
-                            .frame(height: 46).frame(maxWidth: .infinity)
+                            .frame(height: 52).frame(maxWidth: .infinity)
                             .background(isSelected ? FraxTheme.obsidian : FraxTheme.pearl, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(subs.isEmpty ? Color.clear : FraxTheme.gold, lineWidth: 1))
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(subs.isEmpty ? Color.clear : FraxTheme.gold, lineWidth: 1.2))
                             .onTapGesture {
                                 UISelectionFeedbackGenerator().selectionChanged()
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { selectedDay = day }
                             }
                         }
                     }
-                    .padding(16)
+                    .padding(14)
                     .background(Color.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .padding(.horizontal)
 
+                    // Selected Day Details
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Jatuh Tempo Tanggal \(selectedDay)").font(.headline.weight(.bold)).foregroundStyle(FraxTheme.obsidian).padding(.horizontal)
+                        Text("Jatuh Tempo Tanggal \(selectedDay)")
+                            .font(FraxFont.bold(16))
+                            .foregroundStyle(FraxTheme.obsidian)
+                            .padding(.horizontal)
                         let daySubs = store.subscriptions(onDay: selectedDay)
                         if daySubs.isEmpty {
-                            ContentUnavailableView("Tidak Ada Tagihan", systemImage: "calendar.badge.checkmark", description: Text("Aman! Tidak ada tagihan atau langganan di tanggal \(selectedDay)."))
+                            ContentUnavailableView("Tidak Ada Tagihan", systemImage: "calendar.badge.checkmark", description: Text("Aman! Tidak ada tagihan di tanggal \(selectedDay)."))
                         } else {
                             ForEach(daySubs) { sub in
-                                let acc = store.accounts.first(where: { $0.id == sub.accountId })
-                                HStack(spacing: 12) {
-                                    Image(systemName: sub.sfSymbol)
-                                        .foregroundStyle(.white)
-                                        .frame(width: 42, height: 42)
-                                        .background(Color(hex: sub.accentHex), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(sub.name).font(.subheadline.weight(.semibold)).foregroundStyle(FraxTheme.obsidian)
-                                        Text("Tgl \(sub.billingDay) • \(acc?.institution ?? "Multi-Akun")").font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Text(formatIDR(sub.amount, masked: store.hideBalances)).font(.subheadline.weight(.bold)).monospacedDigit()
-                                }
-                                .padding(14)
-                                .background(Color.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                subscriptionRow(sub)
+                            }
+                        }
+                    }
+
+                    // All Subscriptions List with Reminders badge
+                    if !store.subscriptions.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Semua Langganan & Pengingat H-1")
+                                .font(FraxFont.bold(16))
+                                .foregroundStyle(FraxTheme.obsidian)
                                 .padding(.horizontal)
+                            ForEach(store.subscriptions.sorted(by: { $0.billingDay < $1.billingDay })) { sub in
+                                subscriptionRow(sub)
                             }
                         }
                     }
                 }
                 .padding(.top, 10)
-                .padding(.bottom, 100)
+                .padding(.bottom, 120)
             }
         }
         .sheet(isPresented: $showAddSheet) { AddSubscriptionSheet(defaultDay: selectedDay) }
+    }
+
+    private func subscriptionRow(_ sub: SubscriptionItem) -> some View {
+        let acc = store.accounts.first(where: { $0.id == sub.accountId })
+        return HStack(spacing: 12) {
+            SubscriptionBrandIconView(
+                name: sub.name,
+                provider: sub.provider,
+                fallbackSymbol: sub.sfSymbol,
+                accentHex: sub.accentHex,
+                size: 42
+            )
+            VStack(alignment: .leading, spacing: 2) {
+                Text(sub.name)
+                    .font(FraxFont.semiBold(14))
+                    .foregroundStyle(FraxTheme.obsidian)
+                HStack(spacing: 5) {
+                    Text("Tgl \(sub.billingDay) • \(acc?.institution ?? "Multi-Akun")")
+                    Image(systemName: "bell.badge.fill").foregroundStyle(FraxTheme.gold)
+                }
+                .font(FraxFont.medium(11))
+                .foregroundStyle(FraxTheme.mutedInk)
+            }
+            Spacer()
+            Text(formatIDR(sub.amount, masked: store.hideBalances))
+                .font(FraxFont.bold(14))
+                .monospacedDigit()
+                .foregroundStyle(FraxTheme.obsidian)
+        }
+        .padding(14)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(.horizontal)
     }
 }
 
@@ -114,15 +159,15 @@ struct AddSubscriptionSheet: View {
         NavigationStack {
             Form {
                 Section("Detail Tagihan / Langganan") {
-                    TextField("Nama (cth: ChatGPT, PLN, PDAM, WiFi)", text: $name)
-                    TextField("Provider", text: $provider)
+                    TextField("Nama (cth: Netflix, ChatGPT, PLN, Spotify)", text: $name)
+                    TextField("Provider (opsional)", text: $provider)
                     Picker("Kategori", selection: $category) {
                         ForEach(SubscriptionCategory.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
                     TextField("Nominal per Bulan (Rp)", text: $amountText).keyboardType(.numberPad)
                     Stepper("Jatuh Tempo: Tgl \(billingDay)", value: $billingDay, in: 1...31)
                     HStack {
-                        Text("Perpanjang Otomatis")
+                        Text("Pengingat H-1 & Auto-Renew")
                         Spacer()
                         FraxLiquidToggle(isOn: $isAutoRenew)
                     }

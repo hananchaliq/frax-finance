@@ -40,7 +40,7 @@ struct AuthView: View {
 
                     VStack(spacing: 6) {
                         Text("Frax")
-                            .font(.system(size: 34, weight: .bold, design: .serif))
+                            .font(FraxFont.extraBold(34))
                             .foregroundStyle(FraxTheme.obsidian)
                         Text("Private Wealth & Real-Time Vault")
                             .font(.subheadline)

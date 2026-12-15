@@ -85,7 +85,7 @@ fun HomeScreen(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Text("TOTAL KEKAYAAN • FRAX", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = FraxColors.GoldLight)
-                    Text(formatIDR(state.totalBalance, state.hideBalances), fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, color = Color.White)
+                    Text(formatIDR(state.totalBalance, state.hideBalances), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, fontFamily = com.frax.finance.theme.PlusJakartaSans, color = Color.White)
                 }
                 Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(FraxColors.GoldLight), contentAlignment = Alignment.Center) {
                     Text("F", fontSize = 20.sp, fontWeight = FontWeight.Black, color = FraxColors.Obsidian)

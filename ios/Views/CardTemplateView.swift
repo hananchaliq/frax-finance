@@ -78,7 +78,7 @@ struct CardTemplateView: View {
                     brandHeader
                     Spacer()
                     Text(formatIDR(balance, masked: masked))
-                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .font(FraxFont.bold(17))
                         .monospacedDigit()
                         .foregroundStyle(.white)
                 }
@@ -159,17 +159,49 @@ struct CardTemplateView: View {
     }
 
     private var brandHeader: some View {
-        HStack(spacing: 8) {
-            Text(institution.prefix(3).uppercased())
-                .font(.system(size: 10, weight: .black, design: .rounded))
-                .foregroundStyle(FraxTheme.obsidian)
-                .frame(width: 28, height: 28)
-                .background(FraxTheme.goldLight, in: Circle())
+        let lower = institution.lowercased()
+        return HStack(spacing: 8) {
+            if lower.contains("bca") && !lower.contains("blu") {
+                Image(systemName: "leaf.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(.white)
+            } else if lower.contains("mandiri") {
+                Image(systemName: "water.waves")
+                    .font(.caption.weight(.black))
+                    .foregroundStyle(FraxTheme.goldLight)
+                    .frame(width: 28, height: 28)
+                    .background(.white.opacity(0.16), in: Circle())
+            } else if lower.contains("gopay") {
+                Image(systemName: "wallet.bifold.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 28, height: 28)
+                    .background(.white.opacity(0.22), in: Circle())
+            } else if lower.contains("shopee") {
+                Text("S")
+                    .font(FraxFont.extraBold(14))
+                    .foregroundStyle(Color(hex: "EE4D2D"))
+                    .frame(width: 28, height: 28)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            } else if lower.contains("bri") {
+                Text("B")
+                    .font(FraxFont.extraBold(14))
+                    .foregroundStyle(Color(hex: "003B8E"))
+                    .frame(width: 28, height: 28)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            } else {
+                Text(institution.prefix(3).uppercased())
+                    .font(FraxFont.extraBold(9))
+                    .foregroundStyle(FraxTheme.obsidian)
+                    .frame(width: 28, height: 28)
+                    .background(FraxTheme.goldLight, in: Circle())
+            }
+
             Text(institution)
-                .font(.system(size: 17, weight: .bold, design: .serif))
+                .font(FraxFont.bold(16))
                 .foregroundStyle(.white)
                 .lineLimit(1)
-                .minimumScaleFactor(0.72)
+                .minimumScaleFactor(0.75)
         }
     }
 

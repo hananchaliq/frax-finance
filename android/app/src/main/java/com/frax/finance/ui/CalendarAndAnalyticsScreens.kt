@@ -64,7 +64,7 @@ fun CalendarScreen(state: FraxUiState, vm: FraxViewModel) {
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
+                                .height(52.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(if (selected) FraxColors.Obsidian else FraxColors.Pearl)
                                 .border(1.dp, if (subs.isNotEmpty()) FraxColors.Gold else Color.Transparent, RoundedCornerShape(12.dp))
@@ -72,9 +72,10 @@ fun CalendarScreen(state: FraxUiState, vm: FraxViewModel) {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Text("$day", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (selected) Color.White else FraxColors.Obsidian)
+                            Text("$day", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (selected) Color.White else FraxColors.Obsidian)
                             if (subs.isNotEmpty()) {
-                                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(FraxColors.GoldLight))
+                                Spacer(Modifier.height(2.dp))
+                                SubscriptionBrandIcon(name = subs.first().name, provider = subs.first().provider, accentHex = subs.first().accentHex, size = 18.dp)
                             }
                         }
                     }

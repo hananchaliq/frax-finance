@@ -44,7 +44,7 @@ class MainActivity : FragmentActivity() {
             var quickEntryMode by remember { mutableStateOf<Int?>(null) }
             var showConnections by remember { mutableStateOf(false) }
 
-            MaterialTheme {
+            MaterialTheme(typography = com.frax.finance.theme.FraxTypography) {
                 Surface(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars), color = FraxColors.Pearl) {
                     if (state.user == null) {
                         AuthScreen(vm = vm)

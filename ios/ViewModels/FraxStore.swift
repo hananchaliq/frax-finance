@@ -59,8 +59,10 @@ final class FraxStore: ObservableObject {
             FinanceTransaction(id: UUID(), accountId: a1.id, title: "Transfer Masuk", merchant: "Klien", amount: 5_000_000, type: .income, category: "Gaji Pokok", timestamp: Date().addingTimeInterval(-3600), source: .apiSync, rawNotification: nil)
         ]
         subscriptions = [
-            SubscriptionItem(id: UUID(), name: "ChatGPT Plus", provider: "OpenAI", category: .ai, amount: 325_000, billingDay: 20, accountId: a1.id, isAutoRenew: true, sfSymbol: "sparkles", accentHex: "121316"),
-            SubscriptionItem(id: UUID(), name: "Listrik PLN", provider: "PLN", category: .utilities, amount: 350_000, billingDay: 20, accountId: a1.id, isAutoRenew: false, sfSymbol: "bolt.fill", accentHex: "C9A24D")
+            SubscriptionItem(id: UUID(), name: "ChatGPT Plus", provider: "OpenAI", category: .ai, amount: 325_000, billingDay: 14, accountId: a1.id, isAutoRenew: true, sfSymbol: "sparkles", accentHex: "121316"),
+            SubscriptionItem(id: UUID(), name: "Netflix", provider: "Netflix", category: .streaming, amount: 186_000, billingDay: 18, accountId: a1.id, isAutoRenew: true, sfSymbol: "tv.fill", accentHex: "991B1B"),
+            SubscriptionItem(id: UUID(), name: "Listrik PLN", provider: "PLN", category: .utilities, amount: 350_000, billingDay: 20, accountId: a2.id, isAutoRenew: false, sfSymbol: "bolt.fill", accentHex: "C9A24D"),
+            SubscriptionItem(id: UUID(), name: "Spotify", provider: "Spotify", category: .streaming, amount: 54_990, billingDay: 25, accountId: a3.id, isAutoRenew: true, sfSymbol: "music.note", accentHex: "15803D")
         ]
     }
 
@@ -195,6 +197,10 @@ final class FraxStore: ObservableObject {
         let hex = category == .ai ? "121316" : (category == .internet ? "1E293B" : (category == .streaming ? "991B1B" : "C9A24D"))
         let item = SubscriptionItem(id: UUID(), name: name, provider: provider, category: category, amount: amount, billingDay: billingDay, accountId: accountId, isAutoRenew: isAutoRenew, sfSymbol: symbol, accentHex: hex)
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { subscriptions.append(item) }
+        Task {
+            let granted = await ReminderService.requestPermission()
+            if granted { ReminderService.scheduleSubscriptionReminder(for: item) }
+        }
         saveVault()
     }
 

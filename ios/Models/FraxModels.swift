@@ -17,10 +17,19 @@ enum FraxTheme {
     static let coral = Color(hex: "DC2626")
 }
 
+/// Unified Modern Fintech Typography: Plus Jakarta Sans (zero ugly serif defaults!)
+enum FraxFont {
+    static func regular(_ size: CGFloat) -> Font { .custom("PlusJakartaSans-Regular", size: size) }
+    static func medium(_ size: CGFloat) -> Font { .custom("PlusJakartaSans-Medium", size: size) }
+    static func semiBold(_ size: CGFloat) -> Font { .custom("PlusJakartaSans-SemiBold", size: size) }
+    static func bold(_ size: CGFloat) -> Font { .custom("PlusJakartaSans-Bold", size: size) }
+    static func extraBold(_ size: CGFloat) -> Font { .custom("PlusJakartaSans-ExtraBold", size: size) }
+}
+
 enum AccountType: String, Codable, CaseIterable {
     case bank = "Bank"
     case ewallet = "E-Wallet"
-    case emoney = "Kartu Elektronik"
+    case emoney = "e-Money"
     case cash = "Tunai"
 }
 

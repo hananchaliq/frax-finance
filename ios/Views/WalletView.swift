@@ -21,7 +21,7 @@ struct WalletView: View {
                                 .font(.caption.weight(.bold))
                                 .foregroundStyle(FraxTheme.mutedInk)
                             Text(formatIDR(store.totalBalance, masked: store.hideBalances))
-                                .font(.system(size: 30, weight: .bold, design: .serif))
+                                .font(FraxFont.extraBold(28))
                                 .monospacedDigit()
                                 .foregroundStyle(FraxTheme.obsidian)
                         }
@@ -83,13 +83,30 @@ struct WalletView: View {
                                 HStack(spacing: 12) {
                                     ForEach(store.subscriptions) { sub in
                                         VStack(alignment: .leading) {
-                                            Text(sub.name).font(.subheadline.weight(.bold)).foregroundStyle(.white).lineLimit(1)
+                                            HStack(spacing: 6) {
+                                                SubscriptionBrandIconView(
+                                                    name: sub.name,
+                                                    provider: sub.provider,
+                                                    fallbackSymbol: sub.sfSymbol,
+                                                    accentHex: sub.accentHex,
+                                                    size: 24
+                                                )
+                                                Text(sub.name)
+                                                    .font(FraxFont.bold(13))
+                                                    .foregroundStyle(.white)
+                                                    .lineLimit(1)
+                                            }
                                             Spacer()
-                                            Text(formatIDR(sub.amount, masked: store.hideBalances)).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(.white)
-                                            Text("Tgl \(sub.billingDay)").font(.caption2).foregroundStyle(.white.opacity(0.82))
+                                            Text(formatIDR(sub.amount, masked: store.hideBalances))
+                                                .font(FraxFont.bold(14))
+                                                .monospacedDigit()
+                                                .foregroundStyle(.white)
+                                            Text("Tgl \(sub.billingDay)")
+                                                .font(FraxFont.medium(11))
+                                                .foregroundStyle(.white.opacity(0.82))
                                         }
                                         .padding(14)
-                                        .frame(width: 142, height: 94, alignment: .leading)
+                                        .frame(width: 152, height: 102, alignment: .leading)
                                         .background(Color(hex: sub.accentHex), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                                     }
                                 }.padding(.horizontal)

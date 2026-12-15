@@ -10,18 +10,33 @@ targets:
       - path: .
         excludes:
           - "project.yml"
+    resources:
+      - path: Fonts
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Frax
+        CFBundleShortVersionString: "3.0.0"
+        CFBundleVersion: "5"
+        NSFaceIDUsageDescription: "Buka kunci Brankas Frax dengan Face ID"
+        NSPhotoLibraryUsageDescription: "Pilih foto kartu asli atau scan nota dari galeri"
+        NSMicrophoneUsageDescription: "Gunakan asisten suara Frax untuk mencatat transaksi"
+        NSSpeechRecognitionUsageDescription: "Ubah ucapan menjadi catatan transaksi otomatis"
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIAppFonts:
+          - PlusJakartaSans-Regular.ttf
+          - PlusJakartaSans-Medium.ttf
+          - PlusJakartaSans-SemiBold.ttf
+          - PlusJakartaSans-Bold.ttf
+          - PlusJakartaSans-ExtraBold.ttf
     settings:
       base:
-        INFOPLIST_KEY_NSFaceIDUsageDescription: "Buka kunci Brankas Frax dengan Face ID"
-        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Pilih foto kartu asli atau scan nota dari galeri"
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Gunakan asisten suara Frax untuk mencatat transaksi"
-        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Ubah ucapan menjadi catatan transaksi otomatis"
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.frax.finance
         PRODUCT_NAME: Frax
-        MARKETING_VERSION: "1.0.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "3.0.0"
+        CURRENT_PROJECT_VERSION: "5"

@@ -93,6 +93,8 @@ struct ContentView: View {
                 .onAppear {
                     if ProcessInfo.processInfo.arguments.contains("-UITestWalletTab") {
                         selectedTab = 1
+                    } else if ProcessInfo.processInfo.arguments.contains("-UITestCalendarTab") {
+                        selectedTab = 2
                     } else if ProcessInfo.processInfo.arguments.contains("-UITestAnalyticsTab") {
                         selectedTab = 3
                     }

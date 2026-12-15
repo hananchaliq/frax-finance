@@ -56,14 +56,14 @@ fun AuthScreen(vm: FraxViewModel) {
             Text(
                 text = "F",
                 fontSize = 42.sp,
-                fontWeight = FontWeight.Black,
-                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.ExtraBold,
+                fontFamily = com.frax.finance.theme.PlusJakartaSans,
                 color = FraxColors.GoldLight
             )
         }
 
         Spacer(Modifier.height(14.dp))
-        Text("Frax", fontSize = 32.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = FraxColors.Obsidian)
+        Text("Frax", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, fontFamily = com.frax.finance.theme.PlusJakartaSans, color = FraxColors.Obsidian)
         Text("Private Wealth & Real-Time Vault", fontSize = 13.sp, color = FraxColors.Muted)
 
         Spacer(Modifier.height(24.dp))

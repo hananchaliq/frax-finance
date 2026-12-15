@@ -109,7 +109,7 @@ struct HomeView: View {
                                     .tracking(1.2)
                                     .foregroundStyle(FraxTheme.goldLight)
                                 Text(formatIDR(store.totalBalance, masked: store.hideBalances))
-                                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                                    .font(FraxFont.extraBold(31))
                                     .monospacedDigit()
                                     .foregroundStyle(.white)
                             }

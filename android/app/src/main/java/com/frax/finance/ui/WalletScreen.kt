@@ -67,7 +67,7 @@ fun WalletScreen(
         ) {
             Column {
                 Text("Total Saldo Kartu", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = FraxColors.Muted)
-                Text(formatIDR(state.totalBalance, state.hideBalances), fontSize = 28.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = FraxColors.Obsidian)
+                Text(formatIDR(state.totalBalance, state.hideBalances), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, fontFamily = com.frax.finance.theme.PlusJakartaSans, color = FraxColors.Obsidian)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 IconButton(onClick = { vm.toggleHideBalances() }, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(FraxColors.PureWhite)) {
