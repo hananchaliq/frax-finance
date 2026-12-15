@@ -22,6 +22,7 @@ struct FraxApp: App {
 
         UITabBar.appearance().standardAppearance = appearance
         UITabBar.appearance().scrollEdgeAppearance = appearance
+        UITabBar.appearance().overrideUserInterfaceStyle = .dark
     }
 
     var body: some Scene {

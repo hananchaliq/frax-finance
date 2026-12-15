@@ -45,13 +45,21 @@ object SubscriptionIconResolver {
         "canva" to "canva.com",
         "adobe" to "adobe.com",
         "biznet" to "biznetnetworks.com",
-        "indihome" to "indihome.co.id",
-        "pln" to "pln.co.id",
-        "listrik" to "pln.co.id",
-        "pdam" to "pamjaya.co.id"
+        "indihome" to "indihome.co.id"
     )
 
-    fun resolveUrl(name: String, provider: String = ""): String {
+    fun resolveUtilityType(name: String, provider: String = ""): String? {
+        val lower = "$name $provider".lowercase()
+        return when {
+            lower.contains("pln") || lower.contains("listrik") -> "⚡"
+            lower.contains("pdam") || lower.contains("air") -> "💧"
+            lower.contains("wifi") || lower.contains("internet") -> "📶"
+            else -> null
+        }
+    }
+
+    fun resolveUrl(name: String, provider: String = ""): String? {
+        if (resolveUtilityType(name, provider) != null) return null
         val lower = "$name $provider".lowercase()
         val domain = domainMap.entries.firstOrNull { lower.contains(it.key) }?.value
             ?: "${name.lowercase().filter { it.isLetterOrDigit() }.ifEmpty { "app" }}.com"
@@ -78,14 +86,25 @@ fun SubscriptionBrandIcon(
     accentHex: Long,
     size: Dp = 36.dp
 ) {
+    val utilityGlyph = remember(name, provider) { SubscriptionIconResolver.resolveUtilityType(name, provider) }
     val url = remember(name, provider) { SubscriptionIconResolver.resolveUrl(name, provider) }
     var bitmap by remember(url) { mutableStateOf<Bitmap?>(null) }
 
     LaunchedEffect(url) {
-        bitmap = SubscriptionIconResolver.loadBitmap(url)
+        if (url != null) bitmap = SubscriptionIconResolver.loadBitmap(url)
     }
 
-    if (bitmap != null) {
+    if (utilityGlyph != null) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(RoundedCornerShape(size * 0.28f))
+                .background(Color(accentHex)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(utilityGlyph, fontSize = (size.value * 0.48f).sp)
+        }
+    } else if (bitmap != null) {
         Box(
             modifier = Modifier
                 .size(size)
