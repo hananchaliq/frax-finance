@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-ios:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
 
@@ -33,7 +33,7 @@ jobs:
           cp -r build/Release-iphoneos/Frax.app build/Payload/
           cd build && zip -r Frax-iOS.ipa Payload
 
-      - name: Build for iOS Simulator & Capture 15 Real Frax v9.0 Screenshots
+      - name: Build for iOS Simulator & Capture 16 Real Frax v11.0 Screenshots
         working-directory: ios
         run: |
           mkdir -p screenshots
