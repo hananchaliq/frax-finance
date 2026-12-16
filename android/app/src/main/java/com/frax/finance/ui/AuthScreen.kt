@@ -14,8 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -48,30 +46,29 @@ fun AuthScreen(vm: FraxViewModel) {
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(34.dp))
+        Spacer(Modifier.height(36.dp))
 
-        // Real Sculpted Liquid Glass Frax AppIcon
+        // Crisp Sculpted Liquid Glass Frax AppIcon (Zero decorative halo glow!)
         Image(
             painter = painterResource(id = R.drawable.frax_brand_icon),
             contentDescription = "Frax Icon",
             contentScale = ContentScale.Crop,
             modifier = Modifier
-                .size(92.dp)
-                .shadow(20.dp, RoundedCornerShape(24.dp), spotColor = FraxColors.GoldLight)
-                .clip(RoundedCornerShape(24.dp))
-                .border(1.2.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.35f), FraxColors.GoldLight.copy(alpha = 0.65f))), RoundedCornerShape(24.dp))
+                .size(88.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .border(0.75.dp, FraxColors.HairlineStrong, RoundedCornerShape(22.dp))
         )
 
         Spacer(Modifier.height(16.dp))
         Text("Frax", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, fontFamily = OutfitFont, color = FraxColors.InkPrimary)
         Text("Private Wealth & Liquid Glass Vault", fontSize = 13.sp, color = FraxColors.InkSecondary)
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(28.dp))
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fraxGlassCard(cornerRadius = 28.dp, glowColor = FraxColors.GoldLight)
+                .fraxGlassCard(cornerRadius = 24.dp)
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -79,7 +76,7 @@ fun AuthScreen(vm: FraxViewModel) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.07f))
+                    .background(FraxColors.SurfaceElevated)
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -92,7 +89,7 @@ fun AuthScreen(vm: FraxViewModel) {
                         .padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("Buat Brankas", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (isRegister) FraxColors.Obsidian else Color.White.copy(alpha = 0.68f))
+                    Text("Buat Brankas", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (isRegister) FraxColors.Obsidian else FraxColors.InkSecondary)
                 }
                 Box(
                     modifier = Modifier
@@ -103,17 +100,17 @@ fun AuthScreen(vm: FraxViewModel) {
                         .padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("Masuk", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (!isRegister) FraxColors.Obsidian else Color.White.copy(alpha = 0.68f))
+                    Text("Masuk", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (!isRegister) FraxColors.Obsidian else FraxColors.InkSecondary)
                 }
             }
 
             val darkFieldColors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedContainerColor = Color.White.copy(alpha = 0.09f),
-                unfocusedContainerColor = Color.White.copy(alpha = 0.07f),
+                focusedTextColor = FraxColors.InkPrimary,
+                unfocusedTextColor = FraxColors.InkPrimary,
+                focusedContainerColor = FraxColors.SurfaceElevated,
+                unfocusedContainerColor = FraxColors.SurfaceElevated,
                 focusedBorderColor = FraxColors.GoldLight,
-                unfocusedBorderColor = Color.White.copy(alpha = 0.14f),
+                unfocusedBorderColor = FraxColors.Hairline,
                 cursorColor = FraxColors.GoldLight
             )
 
@@ -121,7 +118,7 @@ fun AuthScreen(vm: FraxViewModel) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    placeholder = { Text("Nama Tampilan", color = Color.White.copy(alpha = 0.5f)) },
+                    placeholder = { Text("Nama Tampilan", color = FraxColors.InkSecondary) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -132,7 +129,7 @@ fun AuthScreen(vm: FraxViewModel) {
             OutlinedTextField(
                 value = email,
                 onValueChange = { email = it },
-                placeholder = { Text("Email", color = Color.White.copy(alpha = 0.5f)) },
+                placeholder = { Text("Email", color = FraxColors.InkSecondary) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -142,7 +139,7 @@ fun AuthScreen(vm: FraxViewModel) {
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
-                placeholder = { Text("Kata Sandi Brankas", color = Color.White.copy(alpha = 0.5f)) },
+                placeholder = { Text("Kata Sandi Brankas", color = FraxColors.InkSecondary) },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
@@ -151,7 +148,7 @@ fun AuthScreen(vm: FraxViewModel) {
             )
 
             if (errorMsg != null) {
-                Text(errorMsg!!, color = Color(0xFFFCA5A5), fontSize = 12.sp)
+                Text(errorMsg!!, color = FraxColors.Coral, fontSize = 12.sp)
             }
 
             Button(
@@ -188,7 +185,7 @@ fun AuthScreen(vm: FraxViewModel) {
     if (showRestore) {
         AlertDialog(
             onDismissRequest = { showRestore = false },
-            containerColor = FraxColors.GlassSurface,
+            containerColor = FraxColors.Surface,
             title = { Text("Pulihkan Vault Lintas HP", color = FraxColors.InkPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

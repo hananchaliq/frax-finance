@@ -27,8 +27,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -55,12 +53,13 @@ fun WalletScreen(
     initialOpenAddCard: Boolean = false,
     onNavigateCalendar: () -> Unit
 ) {
-    var subTab by remember { mutableIntStateOf(initialSubTab) } // 0=Dompet, 1=Kartu Kredit, 2=Kategori
+    var subTab by remember { mutableIntStateOf(initialSubTab) }
     var expandedId by remember { mutableStateOf<String?>(null) }
     var showAddAccount by remember { mutableStateOf(initialOpenAddCard) }
     var customizingAccount by remember { mutableStateOf<WalletAccount?>(null) }
     var showAddCreditCard by remember { mutableStateOf(false) }
     var showAddCategory by remember { mutableStateOf(false) }
+    var payingCC by remember { mutableStateOf<CreditCardAccount?>(null) }
 
     Column(
         modifier = Modifier
@@ -70,7 +69,6 @@ fun WalletScreen(
             .padding(top = 10.dp, bottom = 124.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Exact Savvr Top 3-Segment Liquid Glass Switch: Dompet | Kartu Kredit | Kategori
         FraxGlassSegmentedControl(
             items = listOf("Dompet", "Kartu Kredit", "Kategori"),
             selectedIndex = subTab,
@@ -80,33 +78,23 @@ fun WalletScreen(
 
         when (subTab) {
             0 -> {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Dompet", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
                     FraxGlassCircleButton(Icons.Default.Add, 40.dp, isAccent = true) { showAddAccount = true }
                 }
 
-                // Exact Savvr "Total Saldo" Liquid Glass Card
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).fraxGlassCard(cornerRadius = 22.dp).padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text("Total Saldo", fontSize = 13.sp, color = FraxColors.InkSecondary)
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).fraxGlassCard(cornerRadius = 20.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Total Saldo Likuid", fontSize = 13.sp, color = FraxColors.InkSecondary)
                     Text(formatIDR(state.totalBalance, state.hideBalances), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = FraxColors.InkPrimary)
                 }
 
-                // Stacked 3D EMV Gold-Chip Textured Cards
                 if (state.accounts.isNotEmpty()) {
                     Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
                         var cumulativeOffset = 0.dp
                         state.accounts.forEachIndexed { idx, acc ->
                             val isExp = expandedId == acc.id
                             val targetY = cumulativeOffset
-                            val animY by animateDpAsState(targetValue = targetY, animationSpec = spring(dampingRatio = 0.78f), label = "stackY")
+                            val animY by animateDpAsState(targetValue = targetY, animationSpec = spring(dampingRatio = 0.82f), label = "stackY")
                             CardTemplateCard(
                                 institution = acc.institution,
                                 label = acc.name,
@@ -121,9 +109,7 @@ fun WalletScreen(
                                 masked = state.hideBalances,
                                 onCustomize = { customizingAccount = acc },
                                 onClick = { expandedId = if (isExp) null else acc.id },
-                                modifier = Modifier
-                                    .offset(y = animY)
-                                    .zIndex(if (isExp) 50f else idx.toFloat())
+                                modifier = Modifier.offset(y = animY).zIndex(if (isExp) 50f else idx.toFloat())
                             )
                             cumulativeOffset += if (isExp) 196.dp else 66.dp
                         }
@@ -131,32 +117,15 @@ fun WalletScreen(
                     }
                 }
 
-                // Langganan Aktif Strip with CDN Icons
                 if (state.subscriptions.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Langganan Aktif", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
-                        Text(
-                            "${formatIDR(state.monthlySubTotal, state.hideBalances)}/bln ›",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = FraxColors.GoldLight,
-                            modifier = Modifier.clickable { onNavigateCalendar() }
-                        )
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Langganan Aktif", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.InkPrimary)
+                        Text("${formatIDR(state.monthlySubTotal, state.hideBalances)}/bln ›", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.GoldLight, modifier = Modifier.clickable { onNavigateCalendar() })
                     }
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         state.subscriptions.forEach { sub ->
                             Row(
-                                modifier = Modifier
-                                    .fraxGlassCard(cornerRadius = 16.dp)
-                                    .clickable { onNavigateCalendar() }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier.fraxGlassCard(cornerRadius = 16.dp).clickable { onNavigateCalendar() }.padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
@@ -172,20 +141,12 @@ fun WalletScreen(
             }
 
             1 -> {
-                // Exact Savvr "Kartu Kredit" Tab (savvr_04.png)
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Kartu Kredit", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
                     FraxGlassCircleButton(Icons.Default.Add, 40.dp, isAccent = true) { showAddCreditCard = true }
                 }
 
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).fraxGlassCard(cornerRadius = 22.dp).padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).fraxGlassCard(cornerRadius = 20.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Column {
                         Text("Total Terpakai", fontSize = 13.sp, color = FraxColors.InkSecondary)
                         Text(formatIDR(state.totalCreditUsed, state.hideBalances), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = FraxColors.InkPrimary)
@@ -208,16 +169,10 @@ fun WalletScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 18.dp)
-                            .shadow(16.dp, RoundedCornerShape(24.dp), spotColor = Color(0xFF2563EB))
-                            .clip(RoundedCornerShape(24.dp))
-                            .border(1.1.dp, FraxColors.GoldLight.copy(alpha = 0.55f), RoundedCornerShape(24.dp))
+                            .clip(RoundedCornerShape(22.dp))
+                            .border(0.8.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(22.dp))
                     ) {
-                        Image(
-                            painter = painterResource(id = cardDrawableForAsset(card.assetName)),
-                            contentDescription = card.cardTitle,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.matchParentSize()
-                        )
+                        Image(painter = painterResource(id = cardDrawableForAsset(card.assetName)), contentDescription = card.cardTitle, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
                         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                                 Column {
@@ -226,27 +181,28 @@ fun WalletScreen(
                                 }
                                 EmvGoldChip()
                             }
-                            Text("••••  ••••  ••••  ${card.last4}", fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, color = Color.White.copy(alpha = 0.92f))
+                            Text("••••  ••••  ••••  ${card.last4}", fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp, color = Color.White.copy(alpha = 0.92f))
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("Terpakai", fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
                                     Text("${formatCompactIDR(card.usedAmount, state.hideBalances)} / ${formatCompactIDR(card.creditLimit, state.hideBalances)}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                 }
-                                Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.24f))) {
+                                Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f))) {
                                     Box(modifier = Modifier.fillMaxWidth(ratio).fillMaxHeight().clip(CircleShape).background(FraxColors.GoldLight))
                                 }
                             }
-                            Row(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.18f))
-                                    .border(0.8.dp, Color.White.copy(alpha = 0.28f), CircleShape)
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(Icons.Default.CalendarToday, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
-                                Text("Jatuh tempo ${card.dueInDays} hari lagi", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    modifier = Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.34f)).padding(horizontal = 11.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(Icons.Default.CalendarToday, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                    Text("Jatuh tempo ${card.dueInDays} hari lagi", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                }
+                                if (card.usedAmount > 0) {
+                                    Text("Bayar", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian, modifier = Modifier.clip(CircleShape).background(FraxColors.GoldLight).clickable { payingCC = card }.padding(horizontal = 14.dp, vertical = 6.dp))
+                                }
                             }
                         }
                     }
@@ -254,47 +210,54 @@ fun WalletScreen(
             }
 
             else -> {
-                // Exact Savvr "Kategori" Tab (savvr_10.png)
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                // 100% Vector Material Icons — ZERO Emojis, single cohesive list!
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Kategori", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
                     FraxGlassCircleButton(Icons.Default.Add, 40.dp, isAccent = true) { showAddCategory = true }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Pengeluaran", fontSize = 13.sp, color = FraxColors.InkSecondary)
-                    Text("+ Tambah", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = FraxColors.GoldLight, modifier = Modifier.clickable { showAddCategory = true })
-                }
-                Column(modifier = Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    state.categories.forEach { cat ->
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).fraxGlassCard(cornerRadius = 20.dp)) {
+                    state.categories.forEachIndexed { idx, cat ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 20.dp).padding(14.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Box(
-                                modifier = Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.07f)).border(0.7.dp, Color.White.copy(alpha = 0.1f), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) { Text(cat.emoji, fontSize = 20.sp) }
+                            Box(modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(FraxColors.SurfaceElevated), contentAlignment = Alignment.Center) {
+                                Icon(iconForCategory(cat.name), contentDescription = null, tint = if (cat.kind == TransactionType.INCOME) FraxColors.Emerald else FraxColors.GoldLight, modifier = Modifier.size(18.dp))
+                            }
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(cat.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
+                                Text(cat.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.InkPrimary)
                                 Text(if (cat.kind == TransactionType.INCOME) "Pemasukan" else "Pengeluaran", fontSize = 12.sp, color = FraxColors.InkSecondary)
                             }
-                            Icon(Icons.Default.MoreHoriz, contentDescription = null, tint = FraxColors.InkSecondary)
+                            IconButton(onClick = { vm.deleteCategory(cat.id) }) {
+                                Icon(Icons.Default.DeleteOutline, contentDescription = "Hapus", tint = FraxColors.InkSecondary, modifier = Modifier.size(18.dp))
+                            }
                         }
+                        if (idx < state.categories.lastIndex) HorizontalDivider(color = FraxColors.Hairline, modifier = Modifier.padding(start = 70.dp))
                     }
                 }
             }
         }
     }
 
-    if (showAddAccount) {
-        AddAccountFullScreenSheet(vm = vm, onDismiss = { showAddAccount = false })
+    if (showAddAccount) { AddAccountFullScreenSheet(vm = vm, onDismiss = { showAddAccount = false }) }
+
+    payingCC?.let { cc ->
+        var amt by remember { mutableStateOf(cc.usedAmount.toLong().toString()) }
+        AlertDialog(
+            onDismissRequest = { payingCC = null },
+            containerColor = FraxColors.Surface,
+            title = { Text("Bayar ${cc.cardTitle}", color = FraxColors.InkPrimary) },
+            text = { OutlinedTextField(value = amt, onValueChange = { amt = it.filter { c -> c.isDigit() } }, label = { Text("Nominal Bayar (Rp)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)) },
+            confirmButton = {
+                Button(onClick = {
+                    val v = amt.toDoubleOrNull() ?: 0.0
+                    state.accounts.firstOrNull()?.let { vm.payCreditCard(cc.id, it.id, v) }
+                    payingCC = null
+                }, colors = ButtonDefaults.buttonColors(containerColor = FraxColors.GoldLight, contentColor = FraxColors.Obsidian)) { Text("Bayar") }
+            },
+            dismissButton = { TextButton(onClick = { payingCC = null }) { Text("Batal") } }
+        )
     }
 
     if (showAddCreditCard) {
@@ -304,7 +267,7 @@ fun WalletScreen(
         var limit by remember { mutableStateOf("30000000") }
         AlertDialog(
             onDismissRequest = { showAddCreditCard = false },
-            containerColor = FraxColors.GlassSurface,
+            containerColor = FraxColors.Surface,
             title = { Text("Tambah Kartu Kredit", color = FraxColors.InkPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -315,10 +278,7 @@ fun WalletScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    vm.addCreditCard(bank, title, last4, limit.toDoubleOrNull() ?: 10_000_000.0, 0.0, 16)
-                    showAddCreditCard = false
-                }, colors = ButtonDefaults.buttonColors(containerColor = FraxColors.GoldLight, contentColor = FraxColors.Obsidian)) { Text("Simpan") }
+                Button(onClick = { vm.addCreditCard(bank, title, last4, limit.toDoubleOrNull() ?: 10_000_000.0, 0.0, 16); showAddCreditCard = false }, colors = ButtonDefaults.buttonColors(containerColor = FraxColors.GoldLight, contentColor = FraxColors.Obsidian)) { Text("Simpan") }
             },
             dismissButton = { TextButton(onClick = { showAddCreditCard = false }) { Text("Batal") } }
         )
@@ -326,19 +286,13 @@ fun WalletScreen(
 
     if (showAddCategory) {
         var name by remember { mutableStateOf("") }
-        var emoji by remember { mutableStateOf("🏷️") }
         AlertDialog(
             onDismissRequest = { showAddCategory = false },
-            containerColor = FraxColors.GlassSurface,
+            containerColor = FraxColors.Surface,
             title = { Text("Tambah Kategori", color = FraxColors.InkPrimary) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama Kategori") })
-                    OutlinedTextField(value = emoji, onValueChange = { emoji = it }, label = { Text("Emoji") })
-                }
-            },
+            text = { OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama Kategori (cth: Olahraga)") }) },
             confirmButton = {
-                Button(onClick = { vm.addCategory(name, emoji); showAddCategory = false }, colors = ButtonDefaults.buttonColors(containerColor = FraxColors.GoldLight, contentColor = FraxColors.Obsidian)) { Text("Simpan") }
+                Button(onClick = { vm.addCategory(name); showAddCategory = false }, colors = ButtonDefaults.buttonColors(containerColor = FraxColors.GoldLight, contentColor = FraxColors.Obsidian)) { Text("Simpan") }
             },
             dismissButton = { TextButton(onClick = { showAddCategory = false }) { Text("Batal") } }
         )
@@ -350,44 +304,27 @@ fun WalletScreen(
             uri?.let {
                 try {
                     val bytes = ctx.contentResolver.openInputStream(it)?.readBytes()
-                    if (bytes != null) {
-                        vm.updateCardStyle(acc.id, null, Base64.encodeToString(bytes, Base64.NO_WRAP))
-                        customizingAccount = null
-                    }
+                    if (bytes != null) { vm.updateCardStyle(acc.id, null, Base64.encodeToString(bytes, Base64.NO_WRAP)); customizingAccount = null }
                 } catch (_: Exception) {}
             }
         }
         AlertDialog(
             onDismissRequest = { customizingAccount = null },
-            containerColor = FraxColors.GlassSurface,
+            containerColor = FraxColors.Surface,
             title = { Text("Styling ${acc.institution}", fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CardFinish.entries.forEach { fin ->
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(FraxColors.GlassElevated)
-                                .clickable { vm.updateCardStyle(acc.id, fin, null); customizingAccount = null }
-                                .padding(8.dp),
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(FraxColors.SurfaceElevated).clickable { vm.updateCardStyle(acc.id, fin, null); customizingAccount = null }.padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Image(
-                                painter = painterResource(id = cardDrawableForAsset(fin.overrideAsset ?: acc.assetName)),
-                                contentDescription = fin.label,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.width(50.dp).height(32.dp).clip(RoundedCornerShape(6.dp))
-                            )
+                            Image(painter = painterResource(id = cardDrawableForAsset(fin.overrideAsset ?: acc.assetName)), contentDescription = fin.label, contentScale = ContentScale.Crop, modifier = Modifier.width(50.dp).height(32.dp).clip(RoundedCornerShape(6.dp)))
                             Text(fin.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.InkPrimary)
                         }
                     }
-                    Button(
-                        onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = FraxColors.GoldLight, contentColor = FraxColors.Obsidian)
-                    ) { Text("Upload Foto Kartu Asli") }
+                    Button(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = FraxColors.GoldLight, contentColor = FraxColors.Obsidian)) { Text("Upload Foto Kartu Asli") }
                 }
             },
             confirmButton = { TextButton(onClick = { customizingAccount = null }) { Text("Tutup") } }
@@ -404,102 +341,40 @@ private fun AddAccountFullScreenSheet(vm: FraxViewModel, onDismiss: () -> Unit) 
     var last4 by remember { mutableStateOf("") }
     var balanceStr by remember { mutableStateOf("") }
     var showFullCatalog by remember { mutableStateOf(false) }
-
     val filtered = remember(selectedCategory) { ALL_ACCOUNT_PRESETS.filter { it.type == selectedCategory } }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize(), color = FraxColors.Canvas) {
             Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Batal", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = FraxColors.GoldLight, modifier = Modifier.clickable { onDismiss() })
                     Text("Tambah Kartu", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
                     Spacer(Modifier.width(40.dp))
                 }
+                Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    CardTemplateCard(institution = selectedPreset.name, label = labelName.ifBlank { "Rekening Utama" }, last4 = last4.ifBlank { "0000" }, type = selectedPreset.type, finish = selectedFinish, balance = balanceStr.filter { it.isDigit() }.toDoubleOrNull() ?: 0.0, assetName = selectedPreset.assetName, networkBadge = selectedPreset.networkBadge, hasEmvChip = selectedPreset.hasEmvChip, modifier = Modifier.padding(horizontal = 18.dp))
 
-                Column(
-                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
-                ) {
-                    CardTemplateCard(
-                        institution = selectedPreset.name,
-                        label = labelName.ifBlank { "Rekening Utama" },
-                        last4 = last4.ifBlank { "0000" },
-                        type = selectedPreset.type,
-                        finish = selectedFinish,
-                        balance = balanceStr.filter { it.isDigit() }.toDoubleOrNull() ?: 0.0,
-                        assetName = selectedPreset.assetName,
-                        networkBadge = selectedPreset.networkBadge,
-                        hasEmvChip = selectedPreset.hasEmvChip,
-                        modifier = Modifier.padding(horizontal = 18.dp)
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).fraxGlassCard(cornerRadius = 22.dp).padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).fraxGlassCard(cornerRadius = 16.dp).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         AccountType.entries.forEach { cat ->
                             val active = selectedCategory == cat
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(CircleShape)
-                                    .background(if (active) FraxColors.GoldLight else Color.Transparent)
-                                    .clickable {
-                                        selectedCategory = cat
-                                        ALL_ACCOUNT_PRESETS.firstOrNull { it.type == cat }?.let { selectedPreset = it }
-                                    }
-                                    .padding(vertical = 10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
+                            Box(modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (active) FraxColors.GoldLight else Color.Transparent).clickable { selectedCategory = cat; ALL_ACCOUNT_PRESETS.firstOrNull { it.type == cat }?.let { selectedPreset = it } }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                                 Text(cat.label, fontSize = 12.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, color = if (active) FraxColors.Obsidian else FraxColors.InkSecondary)
                             }
                         }
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("Desain Kartu ${selectedCategory.label}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
                             Text("Lihat Semua (${ALL_ACCOUNT_PRESETS.size}) ›", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.GoldLight, modifier = Modifier.clickable { showFullCatalog = true })
                         }
-
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
+                        Row(modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             filtered.forEach { preset ->
                                 val active = selectedPreset.name == preset.name
-                                Column(
-                                    modifier = Modifier.width(120.dp).clickable { selectedPreset = preset; selectedFinish = CardFinish.BRAND },
-                                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(74.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .border(if (active) 2.2.dp else 0.8.dp, if (active) FraxColors.GoldLight else Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
-                                    ) {
-                                        Image(
-                                            painter = painterResource(id = cardDrawableForAsset(preset.assetName)),
-                                            contentDescription = preset.name,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                        Text(
-                                            preset.shortCode,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = Color.White,
-                                            modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
+                                Column(modifier = Modifier.width(120.dp).clickable { selectedPreset = preset; selectedFinish = CardFinish.BRAND }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Box(modifier = Modifier.fillMaxWidth().height(74.dp).clip(RoundedCornerShape(12.dp)).border(if (active) 2.dp else 0.75.dp, if (active) FraxColors.GoldLight else FraxColors.Hairline, RoundedCornerShape(12.dp))) {
+                                        Image(painter = painterResource(id = cardDrawableForAsset(preset.assetName)), contentDescription = preset.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                        Text(preset.shortCode, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 6.dp, vertical = 2.dp))
                                     }
                                     Text(preset.name, fontSize = 12.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, color = if (active) FraxColors.GoldLight else FraxColors.InkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
@@ -509,37 +384,15 @@ private fun AddAccountFullScreenSheet(vm: FraxViewModel, onDismiss: () -> Unit) 
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Styling & Material (7 Pilihan)", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary, modifier = Modifier.padding(horizontal = 18.dp))
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+                        Row(modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CardFinish.entries.forEach { fin ->
                                 val active = selectedFinish == fin
-                                Text(
-                                    fin.label,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (active) FraxColors.Obsidian else FraxColors.InkPrimary,
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(if (active) FraxColors.GoldLight else FraxColors.GlassElevated)
-                                        .border(0.8.dp, Color.White.copy(alpha = if (active) 0.3f else 0.12f), CircleShape)
-                                        .clickable { selectedFinish = fin }
-                                        .padding(horizontal = 14.dp, vertical = 9.dp)
-                                )
+                                Text(fin.label, fontSize = 12.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, color = if (active) FraxColors.Obsidian else FraxColors.InkPrimary, modifier = Modifier.clip(CircleShape).background(if (active) FraxColors.GoldLight else FraxColors.Surface).border(0.75.dp, if (active) Color.Transparent else FraxColors.Hairline, CircleShape).clickable { selectedFinish = fin }.padding(horizontal = 14.dp, vertical = 9.dp))
                             }
                         }
                     }
 
-                    val fieldColors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = FraxColors.InkPrimary,
-                        unfocusedTextColor = FraxColors.InkPrimary,
-                        focusedContainerColor = FraxColors.GlassSurface,
-                        unfocusedContainerColor = FraxColors.GlassSurface,
-                        focusedBorderColor = FraxColors.GoldLight,
-                        unfocusedBorderColor = Color.White.copy(alpha = 0.14f)
-                    )
-
+                    val fieldColors = OutlinedTextFieldDefaults.colors(focusedTextColor = FraxColors.InkPrimary, unfocusedTextColor = FraxColors.InkPrimary, focusedContainerColor = FraxColors.Surface, unfocusedContainerColor = FraxColors.Surface, focusedBorderColor = FraxColors.GoldLight, unfocusedBorderColor = FraxColors.Hairline)
                     Column(modifier = Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Informasi Kartu & Saldo", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -550,17 +403,8 @@ private fun AddAccountFullScreenSheet(vm: FraxViewModel, onDismiss: () -> Unit) 
                     }
                     Spacer(Modifier.height(12.dp))
                 }
-
-                Box(modifier = Modifier.fillMaxWidth().background(Color(0xFF0E1014)).padding(horizontal = 18.dp, vertical = 12.dp)) {
-                    Button(
-                        onClick = {
-                            vm.addAccount(labelName.ifBlank { "Rekening Utama" }, selectedPreset, selectedFinish, last4.ifBlank { "0000" }, balanceStr.toDoubleOrNull() ?: 0.0)
-                            onDismiss()
-                        },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = FraxColors.GoldLight, contentColor = FraxColors.Obsidian)
-                    ) {
+                Box(modifier = Modifier.fillMaxWidth().background(FraxColors.Canvas).padding(horizontal = 18.dp, vertical = 12.dp)) {
+                    Button(onClick = { vm.addAccount(labelName.ifBlank { "Rekening Utama" }, selectedPreset, selectedFinish, last4.ifBlank { "0000" }, balanceStr.toDoubleOrNull() ?: 0.0); onDismiss() }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = FraxColors.GoldLight, contentColor = FraxColors.Obsidian)) {
                         Text("Simpan & Hubungkan Kartu", fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = OutfitFont)
                     }
                 }

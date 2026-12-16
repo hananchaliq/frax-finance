@@ -11,8 +11,9 @@ struct WalletView: View {
     @State private var showAddAccount = false
     @State private var showAddCreditCard = false
     @State private var showAddCategory = false
+    @State private var payingCreditCard: CreditCardAccount?
+    @State private var payAmountText = ""
     @State private var newCatName = ""
-    @State private var newCatEmoji = "🏷️"
 
     var body: some View {
         ZStack {
@@ -20,7 +21,6 @@ struct WalletView: View {
 
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 18) {
-                    // Exact Savvr Top 3-Segment Liquid Glass Switch: Dompet | Kartu Kredit | Kategori
                     FraxGlassSegmentedControl(
                         items: ["Dompet", "Kartu Kredit", "Kategori"],
                         selectedIndex: $subTab
@@ -29,12 +29,9 @@ struct WalletView: View {
                     .padding(.top, 8)
 
                     switch subTab {
-                    case 0:
-                        dompetContent
-                    case 1:
-                        kartuKreditContent
-                    default:
-                        kategoriContent
+                    case 0: dompetContent
+                    case 1: kartuKreditContent
+                    default: kategoriContent
                     }
                 }
                 .padding(.bottom, 120)
@@ -49,18 +46,27 @@ struct WalletView: View {
         .sheet(isPresented: $showAddAccount) { AddAccountSheet() }
         .sheet(item: $customizingAccount) { acc in CardCustomizerSheet(account: acc) }
         .sheet(isPresented: $showAddCreditCard) { AddCreditCardSheet() }
+        .alert("Bayar Tagihan \(payingCreditCard?.cardTitle ?? "")", isPresented: Binding(get: { payingCreditCard != nil }, set: { if !$0 { payingCreditCard = nil } })) {
+            TextField("Nominal bayar (Rp)", text: $payAmountText).keyboardType(.numberPad)
+            Button("Bayar Sekarang") {
+                if let cc = payingCreditCard, let acc = store.accounts.first, let amt = Double(payAmountText.filter(\.isNumber)), amt > 0 {
+                    store.payCreditCard(cardId: cc.id, fromAccountId: acc.id, amount: amt)
+                }
+                payingCreditCard = nil
+            }
+            Button("Batal", role: .cancel) { payingCreditCard = nil }
+        }
         .alert("Tambah Kategori Baru", isPresented: $showAddCategory) {
             TextField("Nama kategori (cth: Olahraga)", text: $newCatName)
-            TextField("Emoji (cth: 🏋️)", text: $newCatEmoji)
             Button("Simpan") {
-                store.addCategory(name: newCatName, emoji: newCatEmoji, kind: .expense)
+                store.addCategory(name: newCatName, sfSymbol: symbolForCategory(newCatName), kind: .expense)
                 newCatName = ""
             }
             Button("Batal", role: .cancel) {}
         }
     }
 
-    // MARK: - Sub-Tab 0: Dompet (Savvr Header + Total Saldo + Frax 36 Textured EMV Cards + Langganan CDN)
+    // MARK: - Sub-Tab 0: Dompet
     private var dompetContent: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
@@ -68,15 +74,14 @@ struct WalletView: View {
                     .font(FraxFont.bold(26))
                     .foregroundStyle(FraxTheme.inkPrimary)
                 Spacer()
-                FraxGlassCircleButton(icon: "plus", size: 40, isAccent: true) {
+                FraxGlassCircleButton(icon: "plus", size: 40, isAccent: true, accessibilityLabelText: "Tambah Kartu") {
                     showAddAccount = true
                 }
             }
             .padding(.horizontal, 18)
 
-            // Exact Savvr "Total Saldo" Liquid Glass Card
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Total Saldo")
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Total Saldo Likuid")
                     .font(FraxFont.medium(13))
                     .foregroundStyle(FraxTheme.inkSecondary)
                 Text(formatIDR(store.totalBalance, masked: store.hideBalances))
@@ -88,10 +93,9 @@ struct WalletView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)
-            .fraxGlassCard(cornerRadius: 22)
+            .fraxGlassCard(cornerRadius: 20)
             .padding(.horizontal, 18)
 
-            // Stacked Real-Texture EMV Gold-Chip Cards (Frax Signature!)
             if !store.accounts.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(Array(store.accounts.enumerated()), id: \.element.id) { index, acc in
@@ -111,12 +115,11 @@ struct WalletView: View {
                             masked: store.hideBalances,
                             onCustomize: { customizingAccount = acc }
                         )
-                        .scaleEffect(isExpanded ? 1.015 : 1.0)
                         .padding(.bottom, (isLast || isExpanded) ? 14 : -122)
                         .zIndex(Double(index) + (isExpanded ? 50 : 0))
                         .onTapGesture {
                             UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            withAnimation(.spring(response: 0.42, dampingFraction: 0.8)) {
+                            withAnimation(.spring(response: 0.38, dampingFraction: 0.84)) {
                                 expandedAccountId = isExpanded ? nil : acc.id
                             }
                         }
@@ -125,12 +128,11 @@ struct WalletView: View {
                 .padding(.horizontal, 18)
             }
 
-            // Langganan Aktif Strip with real CDN Brand Icons
             if !store.subscriptions.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text("Langganan Aktif")
-                            .font(FraxFont.bold(16))
+                            .font(FraxFont.semiBold(15))
                             .foregroundStyle(FraxTheme.inkPrimary)
                         Spacer()
                         Button(action: onOpenCalendar) {
@@ -138,7 +140,7 @@ struct WalletView: View {
                                 .font(FraxFont.semiBold(12))
                                 .foregroundStyle(FraxTheme.goldLight)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(FraxTactileButtonStyle())
                     }
                     .padding(.horizontal, 18)
 
@@ -169,7 +171,7 @@ struct WalletView: View {
                                     .padding(.vertical, 10)
                                     .fraxGlassCard(cornerRadius: 16)
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(FraxTactileButtonStyle())
                             }
                         }
                         .padding(.horizontal, 18)
@@ -179,7 +181,7 @@ struct WalletView: View {
         }
     }
 
-    // MARK: - Sub-Tab 1: Kartu Kredit (Exact Match to savvr_04.png!)
+    // MARK: - Sub-Tab 1: Kartu Kredit (with working Bayar Tagihan action!)
     private var kartuKreditContent: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
@@ -187,13 +189,12 @@ struct WalletView: View {
                     .font(FraxFont.bold(26))
                     .foregroundStyle(FraxTheme.inkPrimary)
                 Spacer()
-                FraxGlassCircleButton(icon: "plus", size: 40, isAccent: true) {
+                FraxGlassCircleButton(icon: "plus", size: 40, isAccent: true, accessibilityLabelText: "Tambah Kartu Kredit") {
                     showAddCreditCard = true
                 }
             }
             .padding(.horizontal, 18)
 
-            // Total Terpakai / Tersedia / Limit Total Liquid Glass Summary Card
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Total Terpakai")
@@ -207,31 +208,22 @@ struct WalletView: View {
 
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Tersedia")
-                            .font(FraxFont.medium(12))
-                            .foregroundStyle(FraxTheme.inkSecondary)
+                        Text("Tersedia").font(FraxFont.medium(12)).foregroundStyle(FraxTheme.inkSecondary)
                         Text(formatCompactIDR(max(0, store.totalCreditLimit - store.totalCreditUsed), masked: store.hideBalances))
-                            .font(FraxFont.bold(16))
-                            .monospacedDigit()
-                            .foregroundStyle(FraxTheme.emerald)
+                            .font(FraxFont.bold(16)).monospacedDigit().foregroundStyle(FraxTheme.emerald)
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("Limit Total")
-                            .font(FraxFont.medium(12))
-                            .foregroundStyle(FraxTheme.inkSecondary)
+                        Text("Limit Total").font(FraxFont.medium(12)).foregroundStyle(FraxTheme.inkSecondary)
                         Text(formatCompactIDR(store.totalCreditLimit, masked: store.hideBalances))
-                            .font(FraxFont.bold(16))
-                            .monospacedDigit()
-                            .foregroundStyle(FraxTheme.inkPrimary)
+                            .font(FraxFont.bold(16)).monospacedDigit().foregroundStyle(FraxTheme.inkPrimary)
                     }
                 }
             }
             .padding(18)
-            .fraxGlassCard(cornerRadius: 22)
+            .fraxGlassCard(cornerRadius: 20)
             .padding(.horizontal, 18)
 
-            // Textured Credit Card Visuals with Due Date Pill & Utilization Bar
             ForEach(store.creditCards) { card in
                 let ratio = card.creditLimit > 0 ? min(1.0, card.usedAmount / card.creditLimit) : 0
                 VStack(alignment: .leading, spacing: 16) {
@@ -250,64 +242,69 @@ struct WalletView: View {
                     }
 
                     Text("••••  ••••  ••••  \(card.last4)")
-                        .font(FraxFont.bold(17))
+                        .font(FraxFont.bold(16))
                         .monospacedDigit()
-                        .tracking(1.4)
+                        .tracking(1.3)
                         .foregroundStyle(.white.opacity(0.92))
 
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text("Terpakai")
-                                .font(FraxFont.medium(12))
-                                .foregroundStyle(.white.opacity(0.8))
+                            Text("Terpakai").font(FraxFont.medium(12)).foregroundStyle(.white.opacity(0.8))
                             Spacer()
                             Text("\(formatCompactIDR(card.usedAmount, masked: store.hideBalances)) / \(formatCompactIDR(card.creditLimit, masked: store.hideBalances))")
-                                .font(FraxFont.bold(12))
-                                .monospacedDigit()
-                                .foregroundStyle(.white)
+                                .font(FraxFont.bold(12)).monospacedDigit().foregroundStyle(.white)
                         }
 
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {
-                                Capsule().fill(.white.opacity(0.24))
-                                Capsule()
-                                    .fill(FraxTheme.goldLight)
-                                    .frame(width: max(12, geo.size.width * ratio))
+                                Capsule().fill(.white.opacity(0.22))
+                                Capsule().fill(FraxTheme.goldLight)
+                                    .frame(width: max(10, geo.size.width * ratio))
                             }
                         }
                         .frame(height: 6)
                     }
 
-                    HStack(spacing: 6) {
-                        Image(systemName: "calendar")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text("Jatuh tempo \(card.dueInDays) hari lagi")
-                            .font(FraxFont.semiBold(11))
+                    HStack {
+                        HStack(spacing: 6) {
+                            Image(systemName: "calendar").font(.system(size: 11, weight: .semibold))
+                            Text("Jatuh tempo \(card.dueInDays) hari lagi").font(FraxFont.semiBold(11))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
+                        .background(.black.opacity(0.32), in: Capsule())
+
+                        Spacer()
+
+                        if card.usedAmount > 0 {
+                            Button {
+                                payAmountText = String(Int(card.usedAmount))
+                                payingCreditCard = card
+                            } label: {
+                                Text("Bayar")
+                                    .font(FraxFont.bold(12))
+                                    .foregroundStyle(FraxTheme.obsidian)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 6)
+                                    .background(FraxTheme.goldLight, in: Capsule())
+                            }
+                            .buttonStyle(FraxTactileButtonStyle())
+                        }
                     }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(.white.opacity(0.18), in: Capsule())
-                    .overlay(Capsule().stroke(.white.opacity(0.28), lineWidth: 0.8))
                 }
                 .padding(20)
                 .background {
-                    Image(card.assetName)
-                        .resizable()
-                        .scaledToFill()
+                    Image(card.assetName).resizable().scaledToFill()
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .stroke(FraxTheme.goldLight.opacity(0.55), lineWidth: 1.1)
-                )
-                .shadow(color: Color(hex: "2563EB").opacity(0.28), radius: 18, x: 0, y: 10)
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.white.opacity(0.16), lineWidth: 0.8))
                 .padding(.horizontal, 18)
             }
         }
     }
 
-    // MARK: - Sub-Tab 2: Kategori (Exact Match to savvr_10.png!)
+    // MARK: - Sub-Tab 2: Kategori (100% Vector SF Symbols, Single Cohesive Grouped List!)
     private var kategoriContent: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
@@ -315,40 +312,24 @@ struct WalletView: View {
                     .font(FraxFont.bold(26))
                     .foregroundStyle(FraxTheme.inkPrimary)
                 Spacer()
-                FraxGlassCircleButton(icon: "plus", size: 40, isAccent: true) {
+                FraxGlassCircleButton(icon: "plus", size: 40, isAccent: true, accessibilityLabelText: "Tambah Kategori") {
                     showAddCategory = true
                 }
             }
             .padding(.horizontal, 18)
 
-            HStack {
-                Text("Pengeluaran")
-                    .font(FraxFont.medium(13))
-                    .foregroundStyle(FraxTheme.inkSecondary)
-                Spacer()
-                Button {
-                    showAddCategory = true
-                } label: {
-                    Text("+ Tambah")
-                        .font(FraxFont.bold(13))
-                        .foregroundStyle(FraxTheme.goldLight)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, 18)
-
-            VStack(spacing: 10) {
-                ForEach(store.categories) { cat in
+            VStack(spacing: 0) {
+                ForEach(Array(store.categories.enumerated()), id: \.element.id) { idx, cat in
                     HStack(spacing: 14) {
-                        Text(cat.emoji)
-                            .font(.system(size: 20))
-                            .frame(width: 44, height: 44)
-                            .background(Color.white.opacity(0.07), in: Circle())
-                            .overlay(Circle().stroke(Color.white.opacity(0.1), lineWidth: 0.7))
+                        Image(systemName: cat.sfSymbol)
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(cat.kind == .income ? FraxTheme.emerald : FraxTheme.goldLight)
+                            .frame(width: 40, height: 40)
+                            .background(FraxTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text(cat.name)
-                                .font(FraxFont.bold(15))
+                                .font(FraxFont.semiBold(15))
                                 .foregroundStyle(FraxTheme.inkPrimary)
                             Text(cat.kind == .income ? "Pemasukan" : "Pengeluaran")
                                 .font(FraxFont.regular(12))
@@ -357,14 +338,26 @@ struct WalletView: View {
 
                         Spacer()
 
-                        Image(systemName: "ellipsis")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(FraxTheme.inkSecondary)
+                        Menu {
+                            Button("Hapus Kategori", role: .destructive) {
+                                store.deleteCategory(id: cat.id)
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(FraxTheme.inkSecondary)
+                                .frame(width: 36, height: 36)
+                        }
                     }
-                    .padding(14)
-                    .fraxGlassCard(cornerRadius: 20)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+
+                    if idx < store.categories.count - 1 {
+                        Divider().background(FraxTheme.hairline).padding(.leading, 70)
+                    }
                 }
             }
+            .fraxGlassCard(cornerRadius: 20)
             .padding(.horizontal, 18)
         }
     }
@@ -414,5 +407,6 @@ struct AddCreditCardSheet: View {
                 }
             }
         }
+        .preferredColorScheme(.dark)
     }
 }

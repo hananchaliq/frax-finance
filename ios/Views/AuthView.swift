@@ -16,15 +16,6 @@ struct AuthView: View {
         ZStack {
             FraxTheme.canvas.ignoresSafeArea()
 
-            // Soft luxury champagne-gold top aura
-            RadialGradient(
-                colors: [FraxTheme.goldLight.opacity(0.14), Color.clear],
-                center: .top,
-                startRadius: 20,
-                endRadius: 340
-            )
-            .ignoresSafeArea()
-
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 22) {
                     Spacer().frame(height: 28)
@@ -37,12 +28,8 @@ struct AuthView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                .stroke(
-                                    LinearGradient(colors: [Color.white.opacity(0.35), FraxTheme.goldLight.opacity(0.65)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                                    lineWidth: 1.2
-                                )
+                                .stroke(Color.white.opacity(0.14), lineWidth: 0.75)
                         )
-                        .shadow(color: FraxTheme.goldLight.opacity(0.28), radius: 22, x: 0, y: 10)
 
                     VStack(spacing: 6) {
                         Text("Frax")
@@ -91,11 +78,7 @@ struct AuthView: View {
                                 .foregroundStyle(FraxTheme.obsidian)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 16)
-                                .background(
-                                    LinearGradient(colors: [FraxTheme.goldGlow, FraxTheme.goldLight, FraxTheme.gold], startPoint: .leading, endPoint: .trailing),
-                                    in: Capsule()
-                                )
-                                .shadow(color: FraxTheme.goldLight.opacity(0.32), radius: 12, y: 4)
+                                .background(FraxTheme.goldLight, in: Capsule())
                         }
                         .buttonStyle(.plain)
                     }

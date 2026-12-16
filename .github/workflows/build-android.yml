@@ -38,7 +38,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Boot Android Emulator & Capture 6 Real Savvr-Parity Screenshots
+      - name: Boot Android Emulator & Capture 7 Real Zero-Slop Screenshots
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -55,7 +55,7 @@ jobs:
             adb install -r android/Frax-Android.apk
             adb shell pm grant com.frax.finance android.permission.POST_NOTIFICATIONS || true
 
-            # 1. Savvr-Parity Beranda
+            # 1. Zero-Slop Beranda
             adb shell am force-stop com.frax.finance
             adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --ei ci_tab 0
             sleep 4
@@ -67,25 +67,31 @@ jobs:
             sleep 4
             adb exec-out screencap -p > android/screenshots/android-wallet.png
 
-            # 3. Dark Liquid Glass Tambah Kartu
+            # 3. Dark OLED Tambah Kartu
             adb shell am force-stop com.frax.finance
             adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --ei ci_tab 1 --ez ci_add_card true
             sleep 4
             adb exec-out screencap -p > android/screenshots/android-add-card.png
 
-            # 4. Transaksi + Savvr 3x4 Lainnya Liquid Glass Drawer
+            # 4. Transaksi + 3x4 Lainnya Drawer (All 11 Real Modules)
             adb shell am force-stop com.frax.finance
             adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --ei ci_tab 2 --es ci_modal lainnya
             sleep 4
             adb exec-out screencap -p > android/screenshots/android-lainnya.png
 
-            # 5. Laporan Kesehatan Keuangan (/100 Ring + Peringatan + Insight)
+            # 5. Real Portofolio Aset Investasi
+            adb shell am force-stop com.frax.finance
+            adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --es ci_modal assets
+            sleep 4
+            adb exec-out screencap -p > android/screenshots/android-assets.png
+
+            # 6. Laporan Kesehatan Keuangan (/100 Ring + Peringatan + Insight)
             adb shell am force-stop com.frax.finance
             adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --es ci_modal laporan
             sleep 4
             adb exec-out screencap -p > android/screenshots/android-laporan.png
 
-            # 6. Kalender Dark OLED + Real CDN Icons + Pengingat H-1
+            # 7. Kalender Dark OLED + Real Month Switch + CDN Icons + Pengingat H-1
             adb shell am force-stop com.frax.finance
             adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --es ci_modal kalender
             sleep 6

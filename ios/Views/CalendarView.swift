@@ -5,12 +5,35 @@ struct CalendarView: View {
     @Environment(\.dismiss) private var dismiss
     var isModal: Bool = false
 
+    @State private var displayedMonthOffset: Int = 0
     @State private var selectedDay: Int = 20
     @State private var showAddSheet = false
 
-    private let days = Array(1...31)
     private let weekdays = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
+
+    private var currentMonthDate: Date {
+        Calendar.current.date(byAdding: .month, value: displayedMonthOffset, to: Date()) ?? Date()
+    }
+
+    private var monthTitle: String {
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "id_ID")
+        fmt.dateFormat = "LLLL yyyy"
+        return fmt.string(from: currentMonthDate).capitalized
+    }
+
+    private var daysInMonth: Int {
+        Calendar.current.range(of: .day, in: .month, for: currentMonthDate)?.count ?? 30
+    }
+
+    private var leadingBlankCells: Int {
+        let cal = Calendar.current
+        let comps = cal.dateComponents([.year, .month], from: currentMonthDate)
+        guard let first = cal.date(from: comps) else { return 0 }
+        let weekday = cal.component(.weekday, from: first) // 1=Sun, 2=Mon...
+        return (weekday + 5) % 7 // Mon=0 ... Sun=6
+    }
 
     var body: some View {
         ZStack {
@@ -22,31 +45,40 @@ struct CalendarView: View {
                         HStack {
                             Spacer()
                             Button("Tutup") { dismiss() }
-                                .font(FraxFont.semiBold(16))
+                                .font(FraxFont.semiBold(15))
                                 .foregroundStyle(FraxTheme.goldLight)
                         }
                         .padding(.horizontal, 18)
                         .padding(.top, 12)
                     }
 
-                    // Exact Savvr Month Header + Circular Glass Prev/Next Arrows (savvr_05.png)
+                    // Working Month Switcher (Zero Dead Buttons!)
                     HStack {
-                        Text("Desember 2026")
+                        Text(monthTitle)
                             .font(FraxFont.bold(26))
                             .foregroundStyle(FraxTheme.inkPrimary)
                         Spacer()
-                        HStack(spacing: 8) {
-                            FraxGlassCircleButton(icon: "chevron.left", size: 36) {}
-                            FraxGlassCircleButton(icon: "chevron.right", size: 36) {}
+                        FraxGlassContainer(spacing: 6) {
+                            HStack(spacing: 4) {
+                                FraxGlassCircleButton(icon: "chevron.left", size: 36, accessibilityLabelText: "Bulan sebelumnya") {
+                                    withAnimation(.easeOut(duration: 0.2)) { displayedMonthOffset -= 1 }
+                                }
+                                FraxGlassCircleButton(icon: "chevron.right", size: 36, accessibilityLabelText: "Bulan berikutnya") {
+                                    withAnimation(.easeOut(duration: 0.2)) { displayedMonthOffset += 1 }
+                                }
+                            }
                         }
                     }
                     .padding(.horizontal, 18)
 
-                    // 2-Column Pemasukan & Pengeluaran Liquid Glass Cards
-                    HStack(spacing: 12) {
-                        calendarSummaryBox(icon: "arrow.up.right", color: FraxTheme.emerald, title: "Pemasukan", amount: store.totalIncome)
-                        calendarSummaryBox(icon: "arrow.down.right", color: FraxTheme.coral, title: "Tagihan / Bln", amount: store.monthlySubscriptionTotal)
+                    // Unified 2-Column Summary Strip
+                    HStack(spacing: 0) {
+                        calendarSummaryCol(icon: "arrow.down.left", color: FraxTheme.emerald, title: "Pemasukan", amount: store.totalIncome)
+                        Rectangle().fill(FraxTheme.hairline).frame(width: 0.75, height: 40)
+                        calendarSummaryCol(icon: "calendar.badge.clock", color: FraxTheme.coral, title: "Tagihan / Bln", amount: store.monthlySubscriptionTotal)
                     }
+                    .padding(.vertical, 14)
+                    .fraxGlassCard(cornerRadius: 20)
                     .padding(.horizontal, 18)
 
                     // Weekday Row
@@ -60,14 +92,17 @@ struct CalendarView: View {
                     }
                     .padding(.horizontal, 18)
 
-                    // Dark OLED Calendar Grid with Real CDN Brand Logos + Glowing Gold Selected Day Square!
+                    // Real Calendar Grid with True Weekday Alignment & CDN Subscription Icons
                     LazyVGrid(columns: columns, spacing: 8) {
-                        ForEach(days, id: \.self) { day in
+                        ForEach(0..<leadingBlankCells, id: \.self) { idx in
+                            Color.clear.frame(height: 56).id("blank_\(idx)")
+                        }
+                        ForEach(1...daysInMonth, id: \.self) { day in
                             let subs = store.subscriptions(onDay: day)
                             let isSelected = selectedDay == day
                             VStack(spacing: 4) {
                                 Text("\(day)")
-                                    .font(isSelected ? FraxFont.extraBold(14) : FraxFont.semiBold(13))
+                                    .font(isSelected ? FraxFont.bold(13) : FraxFont.medium(13))
                                     .monospacedDigit()
                                     .foregroundStyle(isSelected ? FraxTheme.obsidian : FraxTheme.inkPrimary)
 
@@ -80,46 +115,41 @@ struct CalendarView: View {
                                         size: 20
                                     )
                                 } else {
-                                    Circle()
-                                        .fill(Color.clear)
-                                        .frame(width: 5, height: 5)
+                                    Color.clear.frame(height: 20)
                                 }
 
                                 Circle()
                                     .fill(subs.isEmpty ? Color.clear : (isSelected ? FraxTheme.obsidian : FraxTheme.goldLight))
                                     .frame(width: 4, height: 4)
                             }
-                            .frame(height: 58)
+                            .frame(height: 56)
                             .frame(maxWidth: .infinity)
                             .background {
                                 if isSelected {
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .fill(LinearGradient(colors: [FraxTheme.goldGlow, FraxTheme.goldLight], startPoint: .top, endPoint: .bottom))
-                                        .shadow(color: FraxTheme.goldLight.opacity(0.4), radius: 8, y: 2)
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(FraxTheme.goldLight)
                                 } else if !subs.isEmpty {
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .fill(Color(hex: "1B1E24").opacity(0.85))
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(FraxTheme.surface)
                                         .overlay(
-                                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                                .stroke(FraxTheme.goldLight.opacity(0.38), lineWidth: 0.9)
+                                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                                .stroke(FraxTheme.goldLight.opacity(0.35), lineWidth: 0.75)
                                         )
                                 }
                             }
                             .onTapGesture {
                                 UISelectionFeedbackGenerator().selectionChanged()
-                                withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                                    selectedDay = day
-                                }
+                                withAnimation(.easeOut(duration: 0.2)) { selectedDay = day }
                             }
                         }
                     }
                     .padding(.horizontal, 14)
 
-                    // Exact Savvr Bottom "Hari Ini / Jatuh Tempo" Card with Glowing "+ Tambah" Pill
+                    // Selected Day Card
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
                             Text("Tanggal \(selectedDay)")
-                                .font(FraxFont.bold(17))
+                                .font(FraxFont.bold(16))
                                 .foregroundStyle(FraxTheme.inkPrimary)
                             Spacer()
                             Button {
@@ -135,7 +165,7 @@ struct CalendarView: View {
                                 .padding(.vertical, 8)
                                 .background(FraxTheme.goldLight, in: Capsule())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(FraxTactileButtonStyle())
                         }
 
                         let daySubs = store.subscriptions(onDay: selectedDay)
@@ -150,24 +180,27 @@ struct CalendarView: View {
                         }
                     }
                     .padding(16)
-                    .fraxGlassCard(cornerRadius: 22)
+                    .fraxGlassCard(cornerRadius: 20)
                     .padding(.horizontal, 18)
 
-                    // All Subscriptions & H-1 Reminders Section
                     if !store.subscriptions.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Semua Langganan & Pengingat H-1")
-                                .font(FraxFont.bold(16))
+                                .font(FraxFont.semiBold(15))
                                 .foregroundStyle(FraxTheme.inkPrimary)
                                 .padding(.horizontal, 18)
 
-                            VStack(spacing: 10) {
-                                ForEach(store.subscriptions.sorted(by: { $0.billingDay < $1.billingDay })) { sub in
+                            VStack(spacing: 0) {
+                                let sorted = store.subscriptions.sorted(by: { $0.billingDay < $1.billingDay })
+                                ForEach(Array(sorted.enumerated()), id: \.element.id) { idx, sub in
                                     subscriptionGlassRow(sub)
                                         .padding(14)
-                                        .fraxGlassCard(cornerRadius: 18)
+                                    if idx < sorted.count - 1 {
+                                        Divider().background(FraxTheme.hairline).padding(.leading, 66)
+                                    }
                                 }
                             }
+                            .fraxGlassCard(cornerRadius: 20)
                             .padding(.horizontal, 18)
                         }
                     }
@@ -178,38 +211,26 @@ struct CalendarView: View {
         .sheet(isPresented: $showAddSheet) { AddSubscriptionSheet(defaultDay: selectedDay) }
     }
 
-    private func calendarSummaryBox(icon: String, color: Color, title: String, amount: Double) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+    private func calendarSummaryCol(icon: String, color: Color, title: String, amount: Double) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 5) {
                 Image(systemName: icon).font(.system(size: 11, weight: .bold)).foregroundStyle(color)
-                Text(title).font(FraxFont.medium(12)).foregroundStyle(color)
+                Text(title).font(FraxFont.medium(12)).foregroundStyle(FraxTheme.inkSecondary)
             }
             Text(formatIDR(amount, masked: store.hideBalances))
-                .font(FraxFont.bold(17))
-                .monospacedDigit()
-                .foregroundStyle(FraxTheme.inkPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .font(FraxFont.bold(16)).monospacedDigit().foregroundStyle(FraxTheme.inkPrimary)
+                .lineLimit(1).minimumScaleFactor(0.75)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .fraxGlassCard(cornerRadius: 18)
+        .padding(.horizontal, 16)
     }
 
     private func subscriptionGlassRow(_ sub: SubscriptionItem) -> some View {
         let acc = store.accounts.first(where: { $0.id == sub.accountId })
         return HStack(spacing: 12) {
-            SubscriptionBrandIconView(
-                name: sub.name,
-                provider: sub.provider,
-                fallbackSymbol: sub.sfSymbol,
-                accentHex: sub.accentHex,
-                size: 40
-            )
+            SubscriptionBrandIconView(name: sub.name, provider: sub.provider, fallbackSymbol: sub.sfSymbol, accentHex: sub.accentHex, size: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(sub.name)
-                    .font(FraxFont.bold(14))
-                    .foregroundStyle(FraxTheme.inkPrimary)
+                Text(sub.name).font(FraxFont.semiBold(14)).foregroundStyle(FraxTheme.inkPrimary)
                 HStack(spacing: 5) {
                     Text("Tgl \(sub.billingDay) • \(acc?.institution ?? "Multi-Akun")")
                     Image(systemName: "bell.badge.fill").foregroundStyle(FraxTheme.goldLight)
@@ -219,9 +240,7 @@ struct CalendarView: View {
             }
             Spacer()
             Text(formatIDR(sub.amount, masked: store.hideBalances))
-                .font(FraxFont.bold(14))
-                .monospacedDigit()
-                .foregroundStyle(FraxTheme.inkPrimary)
+                .font(FraxFont.bold(14)).monospacedDigit().foregroundStyle(FraxTheme.inkPrimary)
         }
     }
 }

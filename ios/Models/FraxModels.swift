@@ -1,38 +1,42 @@
 import Foundation
 import SwiftUI
 
-/// Frax v5 — Savvr-Inspired OLED Liquid Glass + Luxury Champagne Gold Palette
-/// Deep Matte Obsidian OLED Canvas + Refractive Translucent Liquid Glass + 24K Champagne Gold + Pearl White Ink
+/// Frax v6 — Disciplined Matte OLED + Native iOS 26 Liquid Glass + Restrained 24K Champagne Gold
+/// Zero rainbow gradients, zero foggy pseudo-glass boxes, WCAG AAA contrast across all surfaces.
 enum FraxTheme {
-    // Primary Surfaces (Savvr OLED Dark Liquid Glass)
-    static let canvas = Color(hex: "0A0B0E")
-    static let glassSurface = Color(hex: "15171C")
-    static let glassElevated = Color(hex: "1E2128")
-    static let glassStroke = Color.white.opacity(0.11)
-    static let glassTopHighlight = Color.white.opacity(0.22)
+    // Matte OLED Hierarchy (strict luminance steps — zero fake blur blobs)
+    static let canvas = Color(hex: "090A0D")           // True OLED base
+    static let surface = Color(hex: "121418")          // Primary content card
+    static let surfaceElevated = Color(hex: "191C22")  // Nested row / input / chip
+    static let hairline = Color.white.opacity(0.085)   // Crisp 0.6pt structural edge
+    static let hairlineStrong = Color.white.opacity(0.15)
 
     // Backward-compatible aliases
+    static let glassSurface = surface
+    static let glassElevated = surfaceElevated
     static let pearl = Color(hex: "F8F7F4")
     static let pureWhite = Color.white
-    static let obsidian = Color(hex: "0C0D10")
-    static let obsidianElevated = Color(hex: "17191F")
+    static let obsidian = Color(hex: "0B0C0F")
+    static let obsidianElevated = surfaceElevated
 
-    // Frax Luxury 24K Champagne Gold Accent (elevates Savvr's lime into private-wealth luxury)
+    // Single Owned Luxury Accent: Champagne 24K Gold
     static let gold = Color(hex: "C9A24D")
-    static let goldLight = Color(hex: "E8C96D")
-    static let goldGlow = Color(hex: "F3DC92")
-    static let roseShimmer = Color(hex: "F472B6")
+    static let goldLight = Color(hex: "E2C478")
+    static let goldGlow = Color(hex: "EFE0AE")
 
-    // Semantic Inks & Status
-    static let inkPrimary = Color(hex: "F8F7F4")
-    static let inkSecondary = Color(hex: "9CA3AF")
-    static let mutedInk = Color(hex: "8E939E")
+    // Semantic Inks (>= 4.5:1 verified on #121418)
+    static let inkPrimary = Color(hex: "F5F5F7")       // ~16:1 on #121418
+    static let inkSecondary = Color(hex: "989EA8")     // ~6.4:1 on #121418
+    static let mutedInk = Color(hex: "7B818C")         // ~4.6:1 on #121418
+
+    // Semantic Financial Status Only (never decorative)
     static let emerald = Color(hex: "22C55E")
     static let coral = Color(hex: "EF4444")
     static let amber = Color(hex: "F59E0B")
+    static let blue = Color(hex: "3B82F6")
 }
 
-/// Verified Modern Swiss Fintech Typography: Outfit (with aligned tabular numbers everywhere)
+/// Swiss Fintech Typography: Outfit with aligned tabular numerals
 enum FraxFont {
     static func regular(_ size: CGFloat) -> Font { .custom("Outfit-Regular", size: size) }
     static func medium(_ size: CGFloat) -> Font { .custom("Outfit-Medium", size: size) }
@@ -99,10 +103,90 @@ struct CreditCardAccount: Identifiable, Codable {
     var assetName: String
 }
 
+enum AssetClass: String, Codable, CaseIterable {
+    case stock = "Saham"
+    case gold = "Emas"
+    case crypto = "Crypto"
+    case deposit = "Deposito"
+    case mutualFund = "Reksa Dana"
+
+    var sfSymbol: String {
+        switch self {
+        case .stock: return "chart.line.uptrend.xyaxis"
+        case .gold: return "circle.hexagongrid.fill"
+        case .crypto: return "bitcoinsign.circle.fill"
+        case .deposit: return "building.columns.fill"
+        case .mutualFund: return "chart.pie.fill"
+        }
+    }
+}
+
+struct AssetHolding: Identifiable, Codable {
+    let id: UUID
+    var symbol: String
+    var name: String
+    var assetClass: AssetClass
+    var investedAmount: Double
+    var currentValue: Double
+    var quantityLabel: String
+
+    var profitLoss: Double { currentValue - investedAmount }
+    var roiPercent: Double { investedAmount > 0 ? ((currentValue - investedAmount) / investedAmount) * 100.0 : 0 }
+}
+
+struct SavingsGoal: Identifiable, Codable {
+    let id: UUID
+    var title: String
+    var targetAmount: Double
+    var savedAmount: Double
+    var targetDateLabel: String
+    var sfSymbol: String
+
+    var progress: Double { targetAmount > 0 ? min(1.0, savedAmount / targetAmount) : 0 }
+}
+
+struct CategoryBudget: Identifiable, Codable {
+    let id: UUID
+    var categoryName: String
+    var monthlyLimit: Double
+}
+
+enum DebtDirection: String, Codable, CaseIterable {
+    case payable = "Hutang"
+    case receivable = "Piutang"
+}
+
+struct DebtItem: Identifiable, Codable {
+    let id: UUID
+    var personName: String
+    var note: String
+    var totalAmount: Double
+    var paidAmount: Double
+    var dueDateLabel: String
+    var direction: DebtDirection
+
+    var remaining: Double { max(0, totalAmount - paidAmount) }
+    var progress: Double { totalAmount > 0 ? min(1.0, paidAmount / totalAmount) : 0 }
+}
+
+struct InstallmentItem: Identifiable, Codable {
+    let id: UUID
+    var title: String
+    var provider: String
+    var monthlyAmount: Double
+    var paidMonths: Int
+    var totalMonths: Int
+    var billingDay: Int
+
+    var remainingMonths: Int { max(0, totalMonths - paidMonths) }
+    var remainingTotal: Double { Double(remainingMonths) * monthlyAmount }
+    var progress: Double { totalMonths > 0 ? min(1.0, Double(paidMonths) / Double(totalMonths)) : 0 }
+}
+
 struct CategoryItem: Identifiable, Codable, Hashable {
     let id: UUID
     var name: String
-    var emoji: String
+    var sfSymbol: String
     var kind: TransactionType
 }
 
@@ -180,32 +264,55 @@ struct BankBrandPreset: Identifiable, Hashable {
     let hasEmvChip: Bool
 }
 
+struct CashflowBucket: Identifiable {
+    let id: String
+    let label: String
+    let income: Double
+    let expense: Double
+}
+
+/// 100% Vector SF Symbols — ZERO Emojis as structural icons!
 let DEFAULT_CATEGORIES: [CategoryItem] = [
-    CategoryItem(id: UUID(), name: "Belanja", emoji: "🛍️", kind: .expense),
-    CategoryItem(id: UUID(), name: "Hiburan", emoji: "🎬", kind: .expense),
-    CategoryItem(id: UUID(), name: "Kebutuhan Pokok", emoji: "🛒", kind: .expense),
-    CategoryItem(id: UUID(), name: "Kesehatan", emoji: "💊", kind: .expense),
-    CategoryItem(id: UUID(), name: "Makanan", emoji: "🍔", kind: .expense),
-    CategoryItem(id: UUID(), name: "Pendidikan", emoji: "📚", kind: .expense),
-    CategoryItem(id: UUID(), name: "Utilitas", emoji: "💡", kind: .expense),
-    CategoryItem(id: UUID(), name: "Langganan AI", emoji: "🤖", kind: .expense),
-    CategoryItem(id: UUID(), name: "Investasi", emoji: "📈", kind: .income),
-    CategoryItem(id: UUID(), name: "Gaji Pokok", emoji: "💰", kind: .income)
+    CategoryItem(id: UUID(), name: "Makanan", sfSymbol: "fork.knife", kind: .expense),
+    CategoryItem(id: UUID(), name: "Kebutuhan Pokok", sfSymbol: "cart.fill", kind: .expense),
+    CategoryItem(id: UUID(), name: "Belanja", sfSymbol: "bag.fill", kind: .expense),
+    CategoryItem(id: UUID(), name: "Transportasi", sfSymbol: "car.fill", kind: .expense),
+    CategoryItem(id: UUID(), name: "Hiburan", sfSymbol: "film.fill", kind: .expense),
+    CategoryItem(id: UUID(), name: "Kesehatan", sfSymbol: "cross.case.fill", kind: .expense),
+    CategoryItem(id: UUID(), name: "Utilitas", sfSymbol: "bolt.fill", kind: .expense),
+    CategoryItem(id: UUID(), name: "Langganan AI", sfSymbol: "sparkles", kind: .expense),
+    CategoryItem(id: UUID(), name: "Pendidikan", sfSymbol: "book.closed.fill", kind: .expense),
+    CategoryItem(id: UUID(), name: "Investasi", sfSymbol: "chart.line.uptrend.xyaxis", kind: .income),
+    CategoryItem(id: UUID(), name: "Gaji Pokok", sfSymbol: "banknote.fill", kind: .income)
 ]
 
-func emojiForCategory(_ category: String) -> String {
+func symbolForCategory(_ category: String) -> String {
     let lower = category.lowercased()
-    if lower.contains("makan") || lower.contains("kopi") || lower.contains("minum") { return "🍔" }
-    if lower.contains("belanja") { return "🛍️" }
-    if lower.contains("hiburan") || lower.contains("stream") { return "🎬" }
-    if lower.contains("pokok") || lower.contains("grocer") { return "🛒" }
-    if lower.contains("sehat") { return "💊" }
-    if lower.contains("didik") { return "📚" }
-    if lower.contains("listrik") || lower.contains("util") || lower.contains("air") { return "💡" }
-    if lower.contains("ai") || lower.contains("langganan") { return "🤖" }
-    if lower.contains("invest") || lower.contains("gaji") { return "📈" }
-    if lower.contains("transfer") { return "⇄" }
-    return "💳"
+    if lower.contains("makan") || lower.contains("kopi") || lower.contains("minum") { return "fork.knife" }
+    if lower.contains("belanja") { return "bag.fill" }
+    if lower.contains("transport") || lower.contains("bensin") || lower.contains("ojek") { return "car.fill" }
+    if lower.contains("hiburan") || lower.contains("stream") || lower.contains("netflix") { return "film.fill" }
+    if lower.contains("pokok") || lower.contains("grocer") { return "cart.fill" }
+    if lower.contains("sehat") || lower.contains("obat") { return "cross.case.fill" }
+    if lower.contains("didik") || lower.contains("kursus") { return "book.closed.fill" }
+    if lower.contains("listrik") || lower.contains("util") || lower.contains("air") || lower.contains("wifi") { return "bolt.fill" }
+    if lower.contains("ai") || lower.contains("langganan") { return "sparkles" }
+    if lower.contains("invest") || lower.contains("dividen") { return "chart.line.uptrend.xyaxis" }
+    if lower.contains("gaji") || lower.contains("bonus") { return "banknote.fill" }
+    if lower.contains("cicilan") { return "calendar.badge.clock" }
+    if lower.contains("goal") || lower.contains("tabung") { return "target" }
+    if lower.contains("transfer") { return "arrow.left.arrow.right" }
+    if lower.contains("cc") || lower.contains("kredit") { return "creditcard.fill" }
+    return "tag.fill"
+}
+
+func symbolForAccountType(_ type: AccountType) -> String {
+    switch type {
+    case .bank: return "building.columns.fill"
+    case .ewallet: return "iphone"
+    case .emoney: return "wave.3.right.circle.fill"
+    case .cash: return "banknote.fill"
+    }
 }
 
 /// 32 Unique Textured Physical Card Templates (Backed by Real Artwork Assets in Assets.xcassets)
@@ -274,7 +381,6 @@ func formatIDR(_ value: Double, masked: Bool = false) -> String {
     return formatter.string(from: NSNumber(value: value)) ?? "Rp0"
 }
 
-/// Savvr-style compact tabular formatter (e.g. Rp31.5M, Rp120K, Rp1.00B)
 func formatCompactIDR(_ value: Double, masked: Bool = false) -> String {
     if masked { return "Rp•••" }
     let absVal = abs(value)

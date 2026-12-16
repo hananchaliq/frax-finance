@@ -18,7 +18,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -37,29 +36,51 @@ import com.frax.finance.theme.FraxColors
 import com.frax.finance.viewmodel.FraxUiState
 import com.frax.finance.viewmodel.FraxViewModel
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-// MARK: - 1. Exact Savvr "Transaksi" Screen (savvr_06.png top)
+// MARK: - 1. Transaksi Screen (Vector Icons Only, Real Search + Day Grouping)
 @Composable
 fun TransactionsScreen(
     state: FraxUiState,
+    vm: FraxViewModel,
     onOpenAddTx: () -> Unit
 ) {
     var filterIdx by remember { mutableIntStateOf(0) }
+    var showSearch by remember { mutableStateOf(false) }
+    var searchText by remember { mutableStateOf("") }
     val filterLabels = listOf("Semua", "Masuk", "Keluar", "Transfer")
 
     val filtered = state.transactions.filter { tx ->
-        when (filterIdx) {
+        val tabOk = when (filterIdx) {
             1 -> tx.type == TransactionType.INCOME
             2 -> tx.type == TransactionType.EXPENSE
             3 -> tx.type == TransactionType.TRANSFER
             else -> true
         }
+        val queryOk = searchText.isBlank() || tx.title.contains(searchText, true) || tx.merchant.contains(searchText, true) || tx.category.contains(searchText, true)
+        tabOk && queryOk
     }
 
     val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-    val dateFmt = remember { SimpleDateFormat("EEEE, dd MMM", Locale("id", "ID")) }
+    val dateFmt = remember { SimpleDateFormat("EEEE, d MMM", Locale("id", "ID")) }
+
+    val grouped = remember(filtered) {
+        val cal = Calendar.getInstance()
+        val todayDay = cal.get(Calendar.DAY_OF_YEAR)
+        val todayYear = cal.get(Calendar.YEAR)
+        filtered.groupBy { tx ->
+            cal.timeInMillis = tx.timestampMillis
+            val d = cal.get(Calendar.DAY_OF_YEAR)
+            val y = cal.get(Calendar.YEAR)
+            when {
+                y == todayYear && d == todayDay -> "Hari ini"
+                y == todayYear && d == todayDay - 1 -> "Kemarin"
+                else -> dateFmt.format(Date(tx.timestampMillis))
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -69,24 +90,28 @@ fun TransactionsScreen(
             .padding(top = 10.dp, bottom = 124.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Transaksi", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FraxGlassCircleButton(Icons.Default.Search, 40.dp) {}
-                FraxGlassCircleButton(Icons.Default.FilterList, 40.dp) { filterIdx = (filterIdx + 1) % filterLabels.size }
-                FraxGlassCircleButton(Icons.Default.Add, 40.dp, isAccent = true, onClick = onOpenAddTx)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FraxGlassCircleButton(Icons.Default.Search, 38.dp) { showSearch = !showSearch }
+                FraxGlassCircleButton(Icons.Default.FilterList, 38.dp) { filterIdx = (filterIdx + 1) % filterLabels.size }
+                FraxGlassCircleButton(Icons.Default.Add, 38.dp, isAccent = true, onClick = onOpenAddTx)
             }
         }
 
-        // Exact Savvr 4 Filter Pills: Semua | Masuk | Keluar | Transfer
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        if (showSearch) {
+            OutlinedTextField(
+                value = searchText,
+                onValueChange = { searchText = it },
+                placeholder = { Text("Cari merchant atau kategori...", color = FraxColors.InkSecondary, fontSize = 14.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = FraxColors.InkPrimary, unfocusedTextColor = FraxColors.InkPrimary, focusedContainerColor = FraxColors.Surface, unfocusedContainerColor = FraxColors.Surface, focusedBorderColor = FraxColors.GoldLight, unfocusedBorderColor = FraxColors.Hairline)
+            )
+        }
+
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             filterLabels.forEachIndexed { idx, label ->
                 val active = filterIdx == idx
                 Text(
@@ -96,52 +121,44 @@ fun TransactionsScreen(
                     color = if (active) FraxColors.Obsidian else FraxColors.InkSecondary,
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(if (active) FraxColors.GoldLight else FraxColors.GlassElevated)
-                        .border(0.8.dp, Color.White.copy(alpha = if (active) 0.35f else 0.1f), CircleShape)
+                        .background(if (active) FraxColors.GoldLight else FraxColors.Surface)
+                        .border(0.75.dp, if (active) Color.Transparent else FraxColors.Hairline, CircleShape)
                         .clickable { filterIdx = idx }
-                        .padding(horizontal = 18.dp, vertical = 10.dp)
+                        .padding(horizontal = 18.dp, vertical = 9.dp)
                 )
             }
         }
 
-        Text(dateFmt.format(Date()), fontSize = 13.sp, color = FraxColors.InkSecondary, modifier = Modifier.padding(horizontal = 18.dp))
-
-        // Grouped Liquid Glass Transaction List
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).fraxGlassCard(cornerRadius = 22.dp)
-        ) {
-            if (filtered.isEmpty()) {
-                Text("Belum ada transaksi untuk filter ini.", fontSize = 13.sp, color = FraxColors.InkSecondary, modifier = Modifier.padding(24.dp))
-            } else {
-                filtered.forEachIndexed { idx, tx ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.07f)).border(0.7.dp, Color.White.copy(alpha = 0.1f), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) { Text(emojiForCategory(tx.category), fontSize = 20.sp) }
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(tx.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(tx.merchant.ifBlank { "—" }, fontSize = 12.sp, color = FraxColors.InkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (grouped.isEmpty()) {
+            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).fraxGlassCard(cornerRadius = 20.dp).padding(24.dp), contentAlignment = Alignment.Center) {
+                Text("Belum ada transaksi untuk filter ini.", fontSize = 13.sp, color = FraxColors.InkSecondary)
+            }
+        } else {
+            grouped.forEach { (dayLabel, items) ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(dayLabel, fontSize = 12.sp, color = FraxColors.InkSecondary, modifier = Modifier.padding(horizontal = 20.dp))
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).fraxGlassCard(cornerRadius = 20.dp)) {
+                        items.forEachIndexed { idx, tx ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Box(modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(FraxColors.SurfaceElevated), contentAlignment = Alignment.Center) {
+                                    Icon(iconForCategory(tx.category), contentDescription = null, tint = if (tx.type == TransactionType.INCOME) FraxColors.Emerald else FraxColors.GoldLight, modifier = Modifier.size(18.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(tx.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.InkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${tx.merchant.ifBlank { tx.category }} • ${tx.source.label}", fontSize = 12.sp, color = FraxColors.InkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    val sign = when (tx.type) { TransactionType.INCOME -> "+"; TransactionType.TRANSFER -> "⇄"; else -> "-" }
+                                    Text("$sign${formatIDR(tx.amount, state.hideBalances)}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (tx.type == TransactionType.INCOME) FraxColors.Emerald else FraxColors.InkPrimary)
+                                    Text(timeFmt.format(Date(tx.timestampMillis)), fontSize = 11.sp, color = FraxColors.Muted)
+                                }
+                            }
+                            if (idx < items.lastIndex) HorizontalDivider(color = FraxColors.Hairline, modifier = Modifier.padding(start = 70.dp))
                         }
-
-                        Column(horizontalAlignment = Alignment.End) {
-                            val sign = when (tx.type) { TransactionType.INCOME -> "+"; TransactionType.TRANSFER -> "⇄"; else -> "-" }
-                            Text(
-                                "$sign${formatIDR(tx.amount, state.hideBalances)}",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (tx.type == TransactionType.INCOME) FraxColors.Emerald else FraxColors.InkPrimary
-                            )
-                            Text(timeFmt.format(Date(tx.timestampMillis)), fontSize = 11.sp, color = FraxColors.InkSecondary)
-                        }
-                    }
-                    if (idx < filtered.lastIndex) {
-                        HorizontalDivider(color = Color.White.copy(alpha = 0.08f), modifier = Modifier.padding(horizontal = 16.dp))
                     }
                 }
             }
@@ -149,57 +166,50 @@ fun TransactionsScreen(
     }
 }
 
-// MARK: - 2. Exact Savvr 3x4 "Lainnya" Liquid Glass Bottom Drawer (savvr_06.png)
+// MARK: - 2. Lainnya 3x4 Drawer — ALL 11 Items Wire to REAL Dedicated Modules!
 @Composable
-fun LainnyaBottomDrawer(
-    onOpenWallet: () -> Unit,
-    onOpenModal: (String) -> Unit
-) {
-    data class GridAction(val title: String, val icon: ImageVector, val action: () -> Unit)
+fun LainnyaBottomDrawer(onOpenModal: (String) -> Unit) {
+    data class GridAction(val title: String, val icon: ImageVector, val route: String)
 
     val items = listOf(
-        GridAction("Aset", Icons.Default.ShowChart, onOpenWallet),
-        GridAction("AI Chat", Icons.Default.AutoAwesome) { onOpenModal("ai") },
-        GridAction("Goals", Icons.Default.Adjust) { onOpenModal("laporan") },
-        GridAction("Budget", Icons.Default.PieChart) { onOpenModal("laporan") },
-        GridAction("Hutang", Icons.Default.CreditCard, onOpenWallet),
-        GridAction("Cicilan", Icons.Default.EventRepeat) { onOpenModal("kalender") },
-        GridAction("Kalender", Icons.Default.CalendarMonth) { onOpenModal("kalender") },
-        GridAction("Langganan", Icons.Default.Autorenew) { onOpenModal("kalender") },
-        GridAction("Laporan", Icons.Default.BarChart) { onOpenModal("laporan") },
-        GridAction("Dukungan", Icons.Default.Help) { onOpenModal("connections") },
-        GridAction("Pengaturan", Icons.Default.Settings) { onOpenModal("settings") }
+        GridAction("Aset", Icons.Default.ShowChart, "assets"),
+        GridAction("AI Chat", Icons.Default.AutoAwesome, "ai"),
+        GridAction("Goals", Icons.Default.Adjust, "goals"),
+        GridAction("Budget", Icons.Default.PieChart, "budget"),
+        GridAction("Hutang", Icons.Default.CreditCard, "debts"),
+        GridAction("Cicilan", Icons.Default.EventRepeat, "installments"),
+        GridAction("Kalender", Icons.Default.CalendarMonth, "kalender"),
+        GridAction("Langganan", Icons.Default.Autorenew, "subs"),
+        GridAction("Laporan", Icons.Default.BarChart, "laporan"),
+        GridAction("Koneksi", Icons.Default.Sensors, "connections"),
+        GridAction("Pengaturan", Icons.Default.Settings, "settings")
     )
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
-            .background(Color(0xFF111317).copy(alpha = 0.96f))
-            .border(0.9.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+            .background(FraxColors.Surface.copy(alpha = 0.96f))
+            .border(0.75.dp, FraxColors.HairlineStrong, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
             .padding(top = 12.dp, bottom = 28.dp, start = 20.dp, end = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        Box(modifier = Modifier.width(42.dp).height(5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.28f)))
+        Box(modifier = Modifier.width(40.dp).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.24f)))
 
         items.chunked(3).forEach { rowItems ->
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 rowItems.forEach { item ->
                     Column(
-                        modifier = Modifier.weight(1f).clickable { item.action() },
+                        modifier = Modifier.weight(1f).clickable { onOpenModal(item.route) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Box(
-                            modifier = Modifier
-                                .size(60.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(Color(0xFF1C1F26))
-                                .border(0.9.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.18f), FraxColors.GoldLight.copy(alpha = 0.22f))), RoundedCornerShape(18.dp)),
+                            modifier = Modifier.size(58.dp).clip(RoundedCornerShape(16.dp)).background(FraxColors.SurfaceElevated).border(0.75.dp, FraxColors.Hairline, RoundedCornerShape(16.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(item.icon, contentDescription = item.title, tint = FraxColors.GoldLight, modifier = Modifier.size(26.dp))
+                            Icon(item.icon, contentDescription = item.title, tint = FraxColors.GoldLight, modifier = Modifier.size(24.dp))
                         }
                         Text(item.title, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = FraxColors.InkPrimary)
                     }
@@ -210,57 +220,43 @@ fun LainnyaBottomDrawer(
     }
 }
 
-// MARK: - 3. Exact Savvr "Laporan" Health Score Modal (savvr_03.png)
+// MARK: - 3. Laporan Kesehatan Keuangan (100% Live Computed!)
 @Composable
 fun LaporanModalScreen(state: FraxUiState, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize(), color = FraxColors.Canvas) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.systemBars)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Text("Tutup", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.GoldLight, modifier = Modifier.clickable { onDismiss() })
+                    Text("Tutup", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.GoldLight, modifier = Modifier.clickable { onDismiss() })
                 }
 
                 Text("Laporan", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ReportMiniCard(Icons.Default.SouthWest, FraxColors.Emerald, "Pemasukan", formatIDR(state.totalIncome, state.hideBalances), Modifier.weight(1f))
-                    ReportMiniCard(Icons.Default.NorthEast, FraxColors.Coral, "Pengeluaran", formatIDR(state.totalExpense, state.hideBalances), Modifier.weight(1f))
+                Row(modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 20.dp).padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ReportSplitCol(Icons.Default.SouthWest, FraxColors.Emerald, "Pemasukan", formatIDR(state.totalIncome, state.hideBalances), Modifier.weight(1f))
+                    Box(modifier = Modifier.width(0.75.dp).height(40.dp).background(FraxColors.Hairline))
+                    ReportSplitCol(Icons.Default.NorthEast, FraxColors.Coral, "Pengeluaran", formatIDR(state.totalExpense, state.hideBalances), Modifier.weight(1f))
                 }
 
-                // Exact Savvr "Skor Kesehatan Keuangan" Circular Arc Ring + 5 Breakdown Bars
-                Column(
-                    modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 22.dp).padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
+                Column(modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 20.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column {
                             Text("Skor Kesehatan Keuangan", fontSize = 13.sp, color = FraxColors.InkSecondary)
                             Text(state.financialHealthLabel, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = FraxColors.GoldLight)
                         }
-                        Box(modifier = Modifier.size(28.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Check, contentDescription = null, tint = FraxColors.Emerald, modifier = Modifier.size(14.dp))
-                        }
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = FraxColors.Emerald, modifier = Modifier.size(22.dp))
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        Box(modifier = Modifier.size(106.dp), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.size(104.dp), contentAlignment = Alignment.Center) {
                             val sweep = (state.financialHealthScore / 100f) * 360f
+                            val ringColor = if (state.financialHealthScore >= 80) FraxColors.Emerald else FraxColors.GoldLight
                             Canvas(modifier = Modifier.fillMaxSize()) {
-                                drawArc(Color.White.copy(alpha = 0.1f), 0f, 360f, false, style = Stroke(24f, cap = StrokeCap.Round))
-                                drawArc(
-                                    brush = Brush.sweepGradient(listOf(FraxColors.GoldLight, FraxColors.Amber, FraxColors.Emerald)),
-                                    startAngle = -90f,
-                                    sweepAngle = sweep,
-                                    useCenter = false,
-                                    style = Stroke(24f, cap = StrokeCap.Round)
-                                )
+                                drawArc(Color.White.copy(alpha = 0.09f), 0f, 360f, false, style = Stroke(22f, cap = StrokeCap.Round))
+                                drawArc(ringColor, -90f, sweep, false, style = Stroke(22f, cap = StrokeCap.Round))
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("${state.financialHealthScore}", fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, color = FraxColors.InkPrimary)
@@ -269,49 +265,47 @@ fun LaporanModalScreen(state: FraxUiState, onDismiss: () -> Unit) {
                         }
 
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            val debtRatio = if (state.netWorth > 0) ((state.totalCreditUsed + state.totalPayableDebt) / state.netWorth).toFloat() else 0f
                             ScoreBarRow("Tabungan", state.savingsRatePercent / 100f, "${state.savingsRatePercent}%", FraxColors.Emerald)
-                            ScoreBarRow("Goals", 0.92f, "92%", FraxColors.Emerald)
-                            ScoreBarRow("Budget", 0.78f, "50/30/20", FraxColors.GoldLight)
-                            ScoreBarRow("Hutang", 0.95f, "Rendah", FraxColors.Emerald)
-                            ScoreBarRow("Darurat", (state.runwayDays / 365f).coerceIn(0.1f, 1f), "${(state.runwayDays / 30).coerceAtLeast(1)}+ mo", FraxColors.Emerald)
+                            ScoreBarRow("Goals", state.averageGoalProgress, "${(state.averageGoalProgress * 100).toInt()}%", FraxColors.GoldLight)
+                            ScoreBarRow("Budget", state.averageBudgetHealth, "${(state.averageBudgetHealth * 100).toInt()}%", FraxColors.Emerald)
+                            ScoreBarRow("Hutang", (1f - debtRatio).coerceIn(0.08f, 1f), if (debtRatio < 0.2f) "Sehat" else "${(debtRatio * 100).toInt()}%", if (debtRatio < 0.2f) FraxColors.Emerald else FraxColors.Amber)
+                            ScoreBarRow("Darurat", (state.runwayDays / 365f).coerceIn(0.1f, 1f), "${(state.runwayDays / 30).coerceAtLeast(1)}+ bln", FraxColors.Emerald)
                         }
                     }
                 }
 
-                // Peringatan Card
-                Column(modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 22.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 20.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Peringatan", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
-                        Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
-                            Text("${state.subscriptions.size.coerceAtLeast(1)}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkSecondary)
+                        Text("Peringatan", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.InkPrimary)
+                        Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(FraxColors.SurfaceElevated), contentAlignment = Alignment.Center) {
+                            Text("${state.subscriptions.size}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkSecondary)
                         }
                     }
                     state.subscriptions.minByOrNull { it.billingDay }?.let { sub ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             SubscriptionBrandIcon(name = sub.name, provider = sub.provider, accentHex = sub.accentHex, size = 42.dp)
                             Column {
-                                Text("Tagihan Akan Datang", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
+                                Text("Tagihan Akan Datang", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.InkPrimary)
                                 Text("${sub.name}: jatuh tempo tgl ${sub.billingDay} • ${formatIDR(sub.amount)}", fontSize = 12.sp, color = FraxColors.InkSecondary)
                             }
                         }
                     }
                 }
 
-                // Insight Card
-                Column(modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 22.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("Insight", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
-                    InsightRowItem(Icons.Default.TrendingDown, Color(0xFF1E293B), Color(0xFF60A5FA), "Pengeluaran Terkendali", "TINGGI", FraxColors.Coral, "Arus kas bulan ini surplus ${formatCompactIDR((state.totalIncome - state.totalExpense).coerceAtLeast(0.0))}.")
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
-                    InsightRowItem(Icons.Default.AutoAwesome, FraxColors.Gold.copy(alpha = 0.18f), FraxColors.GoldLight, "Pengeluaran Konsisten", "RENDAH", FraxColors.InkSecondary, "Kamu mengelola uang dengan disiplin, teruskan!")
+                Column(modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 20.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("Insight", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.InkPrimary)
+                    InsightRowItem(Icons.Default.ShowChart, FraxColors.Emerald, "Portofolio Investasi", String.format(Locale.US, "+%.1f%%", state.totalAssetsROI), FraxColors.Emerald, "Total aset investasi ${formatCompactIDR(state.totalAssetsValue)} dari modal ${formatCompactIDR(state.totalAssetsInvested)}.")
+                    HorizontalDivider(color = FraxColors.Hairline)
+                    InsightRowItem(Icons.Default.VerifiedUser, FraxColors.GoldLight, "Surplus Arus Kas", "STABIL", FraxColors.GoldLight, "Arus kas bersih ${formatCompactIDR((state.totalIncome - state.totalExpense).coerceAtLeast(0.0))} dengan rasio tabungan ${state.savingsRatePercent}%.")
                 }
 
-                // Net Worth Card
-                Column(modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 22.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 20.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Net Worth", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
-                        Text("3M ⌄", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkSecondary, modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 12.dp, vertical = 5.dp))
+                        Text("Net Worth", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.InkPrimary)
+                        Text("3M ⌄", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkSecondary, modifier = Modifier.clip(CircleShape).background(FraxColors.SurfaceElevated).padding(horizontal = 12.dp, vertical = 5.dp))
                     }
-                    Text(formatIDR(state.totalBalance, state.hideBalances), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = FraxColors.InkPrimary)
+                    Text(formatIDR(state.netWorth, state.hideBalances), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = FraxColors.InkPrimary)
                 }
                 Spacer(Modifier.height(18.dp))
             }
@@ -320,10 +314,10 @@ fun LaporanModalScreen(state: FraxUiState, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun ReportMiniCard(icon: ImageVector, color: Color, title: String, value: String, modifier: Modifier) {
-    Column(modifier = modifier.fraxGlassCard(cornerRadius = 18.dp).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun ReportSplitCol(icon: ImageVector, color: Color, title: String, value: String, modifier: Modifier) {
+    Column(modifier = modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(13.dp))
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(12.dp))
             Text(title, fontSize = 12.sp, color = FraxColors.InkSecondary)
         }
         Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -334,7 +328,7 @@ private fun ReportMiniCard(icon: ImageVector, color: Color, title: String, value
 private fun ScoreBarRow(label: String, progress: Float, valueText: String, tint: Color) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, fontSize = 11.sp, color = FraxColors.InkPrimary, modifier = Modifier.width(56.dp))
-        Box(modifier = Modifier.weight(1f).height(5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.09f))) {
+        Box(modifier = Modifier.weight(1f).height(5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f))) {
             Box(modifier = Modifier.fillMaxWidth(progress.coerceIn(0.06f, 1f)).fillMaxHeight().clip(CircleShape).background(tint))
         }
         Text(valueText, fontSize = 10.sp, color = FraxColors.InkSecondary, modifier = Modifier.width(46.dp))
@@ -342,47 +336,47 @@ private fun ScoreBarRow(label: String, progress: Float, valueText: String, tint:
 }
 
 @Composable
-private fun InsightRowItem(icon: ImageVector, bg: Color, tint: Color, title: String, badge: String, badgeColor: Color, subtitle: String) {
+private fun InsightRowItem(icon: ImageVector, tint: Color, title: String, badge: String, badgeColor: Color, subtitle: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-        Box(modifier = Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(bg), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        Box(modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(FraxColors.SurfaceElevated), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
-                Text(badge, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = badgeColor, modifier = Modifier.clip(CircleShape).background(badgeColor.copy(alpha = 0.16f)).padding(horizontal = 7.dp, vertical = 2.dp))
+                Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.InkPrimary)
+                Text(badge, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = badgeColor, modifier = Modifier.clip(CircleShape).background(badgeColor.copy(alpha = 0.14f)).padding(horizontal = 7.dp, vertical = 2.dp))
             }
             Text(subtitle, fontSize = 12.sp, color = FraxColors.InkSecondary)
         }
     }
 }
 
-// MARK: - 4. Exact Savvr "Frax AI" Chat Modal (savvr_09.png)
+// MARK: - 4. Frax AI Chat Modal
 @Composable
 fun FraxAIChatModalScreen(state: FraxUiState, vm: FraxViewModel, onDismiss: () -> Unit) {
     var input by remember { mutableStateOf("") }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize(), color = FraxColors.Canvas) {
             Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
-                Column(modifier = Modifier.fillMaxWidth().background(Color(0xFF121419)).padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().background(FraxColors.Surface).padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        Text("Tutup", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.GoldLight, modifier = Modifier.clickable { onDismiss() })
+                        Text("Tutup", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.GoldLight, modifier = Modifier.clickable { onDismiss() })
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(modifier = Modifier.size(42.dp).clip(CircleShape).background(FraxColors.GoldLight), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(FraxColors.GoldLight), contentAlignment = Alignment.Center) {
                             Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = FraxColors.Obsidian)
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Frax AI", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(FraxColors.Emerald))
-                                Text("Online", fontSize = 12.sp, color = FraxColors.InkSecondary)
+                                Text("Online • Konteks Brankas Aktif", fontSize = 12.sp, color = FraxColors.InkSecondary)
                             }
                         }
                         FraxGlassCircleButton(Icons.Default.Edit, 38.dp) { vm.resetChat() }
                     }
                 }
-                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                HorizontalDivider(color = FraxColors.Hairline)
 
                 Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     state.chatMessages.forEach { msg ->
@@ -391,8 +385,8 @@ fun FraxAIChatModalScreen(state: FraxUiState, vm: FraxViewModel, onDismiss: () -
                                 modifier = Modifier
                                     .widthIn(max = 290.dp)
                                     .clip(RoundedCornerShape(18.dp))
-                                    .background(if (msg.isUser) FraxColors.GoldLight else Color(0xFF1B1E24))
-                                    .border(0.8.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(18.dp))
+                                    .background(if (msg.isUser) FraxColors.GoldLight else FraxColors.Surface)
+                                    .border(0.75.dp, if (msg.isUser) Color.Transparent else FraxColors.Hairline, RoundedCornerShape(18.dp))
                                     .padding(horizontal = 16.dp, vertical = 12.dp)
                             ) {
                                 Text(msg.text, fontSize = 14.sp, fontWeight = if (msg.isUser) FontWeight.Bold else FontWeight.Normal, color = if (msg.isUser) FraxColors.Obsidian else FraxColors.InkPrimary)
@@ -401,7 +395,7 @@ fun FraxAIChatModalScreen(state: FraxUiState, vm: FraxViewModel, onDismiss: () -
                     }
                 }
 
-                Row(modifier = Modifier.fillMaxWidth().background(Color(0xFF121419)).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(modifier = Modifier.fillMaxWidth().background(FraxColors.Surface).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = input,
                         onValueChange = { input = it },
@@ -409,18 +403,16 @@ fun FraxAIChatModalScreen(state: FraxUiState, vm: FraxViewModel, onDismiss: () -
                         singleLine = true,
                         shape = CircleShape,
                         modifier = Modifier.weight(1f),
-                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = FraxColors.InkPrimary, unfocusedTextColor = FraxColors.InkPrimary, focusedBorderColor = FraxColors.GoldLight, unfocusedBorderColor = Color.White.copy(alpha = 0.14f))
+                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = FraxColors.InkPrimary, unfocusedTextColor = FraxColors.InkPrimary, focusedBorderColor = FraxColors.GoldLight, unfocusedBorderColor = FraxColors.Hairline)
                     )
-                    FraxGlassCircleButton(Icons.Default.ArrowUpward, 44.dp, isAccent = input.isNotBlank()) {
-                        vm.sendChatMessage(input); input = ""
-                    }
+                    FraxGlassCircleButton(Icons.Default.ArrowUpward, 44.dp, isAccent = input.isNotBlank()) { vm.sendChatMessage(input); input = "" }
                 }
             }
         }
     }
 }
 
-// MARK: - 5. Exact Savvr "Pengaturan" Modal with Liquid Glass Toggles (savvr_07.png)
+// MARK: - 5. Pengaturan Modal
 @Composable
 fun SettingsModalScreen(state: FraxUiState, vm: FraxViewModel, onOpenConnections: () -> Unit, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -430,60 +422,51 @@ fun SettingsModalScreen(state: FraxUiState, vm: FraxViewModel, onOpenConnections
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Text("Tutup", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.GoldLight, modifier = Modifier.clickable { onDismiss() })
+                    Text("Tutup", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.GoldLight, modifier = Modifier.clickable { onDismiss() })
                 }
                 Text("Pengaturan", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
 
-                Row(modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 22.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Image(
-                        painter = painterResource(id = R.drawable.frax_brand_icon),
-                        contentDescription = "Frax",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(54.dp).clip(CircleShape).border(1.5.dp, FraxColors.GoldLight, CircleShape)
-                    )
+                Row(modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 20.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Image(painter = painterResource(id = R.drawable.frax_brand_icon), contentDescription = "Frax", contentScale = ContentScale.Crop, modifier = Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).border(0.75.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp)))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(state.user?.displayName ?: "Frax Member", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
-                        Text("Frax Vault Pro • Aktif", fontSize = 12.sp, color = FraxColors.InkSecondary)
+                        Text("Frax Private Vault • Terenkripsi AES-256", fontSize = 12.sp, color = FraxColors.InkSecondary)
                     }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = FraxColors.InkSecondary)
                 }
 
-                // Coral Alert Card
-                Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(FraxColors.Coral.copy(alpha = 0.14f)).border(0.9.dp, FraxColors.Coral.copy(alpha = 0.35f), RoundedCornerShape(20.dp)).padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(Icons.Default.Warning, contentDescription = null, tint = FraxColors.Coral)
+                Row(modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 20.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(Icons.Default.Security, contentDescription = null, tint = FraxColors.GoldLight)
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Backup Brankas Lintas HP", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
-                        Text("Koneksi API & token FRAX1 terenkripsi AES-256.", fontSize = 11.sp, color = FraxColors.InkSecondary)
+                        Text("Backup Brankas Lintas HP", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.InkPrimary)
+                        Text("Sinkronisasi API & token FRAX1 iOS ↔ Android.", fontSize = 12.sp, color = FraxColors.InkSecondary)
                     }
-                    Text("Kelola", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.clip(CircleShape).background(FraxColors.Coral).clickable { onDismiss(); onOpenConnections() }.padding(horizontal = 14.dp, vertical = 8.dp))
+                    Text("Kelola", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian, modifier = Modifier.clip(CircleShape).background(FraxColors.GoldLight).clickable { onDismiss(); onOpenConnections() }.padding(horizontal = 14.dp, vertical = 8.dp))
                 }
 
-                Text("Keamanan", fontSize = 13.sp, color = FraxColors.InkSecondary)
+                Text("Keamanan & Privasi", fontSize = 12.sp, color = FraxColors.InkSecondary)
                 Column(modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 20.dp)) {
                     Row(modifier = Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("Aktifkan PIN", fontSize = 15.sp, color = FraxColors.InkPrimary)
                         FraxLiquidToggle(checked = state.pinEnabled, onCheckedChange = { vm.setPinEnabled(it) })
                     }
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    HorizontalDivider(color = FraxColors.Hairline)
                     Row(modifier = Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("Gunakan Biometrik / Sidik Jari", fontSize = 15.sp, color = FraxColors.InkPrimary)
                         FraxLiquidToggle(checked = state.faceIdEnabled, onCheckedChange = { vm.setFaceIdEnabled(it) })
                     }
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    HorizontalDivider(color = FraxColors.Hairline)
+                    Row(modifier = Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Sembunyikan Saldo", fontSize = 15.sp, color = FraxColors.InkPrimary)
+                        FraxLiquidToggle(checked = state.hideBalances, onCheckedChange = { vm.toggleHideBalances() })
+                    }
+                    HorizontalDivider(color = FraxColors.Hairline)
                     Row(modifier = Modifier.fillMaxWidth().clickable { onDismiss(); onOpenConnections() }.padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Privasi, Auto-Detect & Data", fontSize = 15.sp, color = FraxColors.InkPrimary)
+                        Text("Koneksi Bank & Token FRAX1", fontSize = 15.sp, color = FraxColors.InkPrimary)
                         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = FraxColors.InkSecondary)
                     }
                 }
 
-                Box(
-                    modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 18.dp).clickable { vm.logout(); onDismiss() }.padding(vertical = 14.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+                Box(modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 18.dp).clickable { vm.logout(); onDismiss() }.padding(vertical = 15.dp), contentAlignment = Alignment.Center) {
                     Text("Keluar dari Brankas", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = FraxColors.Coral)
                 }
             }

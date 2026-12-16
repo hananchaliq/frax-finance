@@ -9,6 +9,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -48,18 +54,18 @@ object SubscriptionIconResolver {
         "indihome" to "indihome.co.id"
     )
 
-    fun resolveUtilityType(name: String, provider: String = ""): String? {
+    fun resolveUtilityIcon(name: String, provider: String = ""): ImageVector? {
         val lower = "$name $provider".lowercase()
         return when {
-            lower.contains("pln") || lower.contains("listrik") -> "⚡"
-            lower.contains("pdam") || lower.contains("air") -> "💧"
-            lower.contains("wifi") || lower.contains("internet") -> "📶"
+            lower.contains("pln") || lower.contains("listrik") -> Icons.Default.Bolt
+            lower.contains("pdam") || lower.contains("air") -> Icons.Default.WaterDrop
+            lower.contains("wifi") || lower.contains("internet") -> Icons.Default.Wifi
             else -> null
         }
     }
 
     fun resolveUrl(name: String, provider: String = ""): String? {
-        if (resolveUtilityType(name, provider) != null) return null
+        if (resolveUtilityIcon(name, provider) != null) return null
         val lower = "$name $provider".lowercase()
         val domain = domainMap.entries.firstOrNull { lower.contains(it.key) }?.value
             ?: "${name.lowercase().filter { it.isLetterOrDigit() }.ifEmpty { "app" }}.com"
@@ -86,7 +92,7 @@ fun SubscriptionBrandIcon(
     accentHex: Long,
     size: Dp = 36.dp
 ) {
-    val utilityGlyph = remember(name, provider) { SubscriptionIconResolver.resolveUtilityType(name, provider) }
+    val utilityIcon = remember(name, provider) { SubscriptionIconResolver.resolveUtilityIcon(name, provider) }
     val url = remember(name, provider) { SubscriptionIconResolver.resolveUrl(name, provider) }
     var bitmap by remember(url) { mutableStateOf<Bitmap?>(null) }
 
@@ -94,7 +100,7 @@ fun SubscriptionBrandIcon(
         if (url != null) bitmap = SubscriptionIconResolver.loadBitmap(url)
     }
 
-    if (utilityGlyph != null) {
+    if (utilityIcon != null) {
         Box(
             modifier = Modifier
                 .size(size)
@@ -102,7 +108,7 @@ fun SubscriptionBrandIcon(
                 .background(Color(accentHex)),
             contentAlignment = Alignment.Center
         ) {
-            Text(utilityGlyph, fontSize = (size.value * 0.48f).sp)
+            Icon(imageVector = utilityIcon, contentDescription = name, tint = Color.White, modifier = Modifier.size(size * 0.56f))
         }
     } else if (bitmap != null) {
         Box(

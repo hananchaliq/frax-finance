@@ -2,22 +2,32 @@ import SwiftUI
 
 enum FraxModalRoute: Identifiable {
     case quickEntry(QuickEntryMode)
+    case assets
+    case goals
+    case budget
+    case debts
+    case installments
     case laporan
     case kalender
+    case subscriptions
     case aiChat
     case settings
     case connections
-    case subscriptions
 
     var id: String {
         switch self {
         case .quickEntry(let m): return "qe_\(m.rawValue)"
+        case .assets: return "assets"
+        case .goals: return "goals"
+        case .budget: return "budget"
+        case .debts: return "debts"
+        case .installments: return "installments"
         case .laporan: return "laporan"
         case .kalender: return "kalender"
+        case .subscriptions: return "subs"
         case .aiChat: return "ai"
         case .settings: return "settings"
         case .connections: return "conn"
-        case .subscriptions: return "subs"
         }
     }
 }
@@ -38,7 +48,7 @@ struct ContentView: View {
                     FraxTheme.canvas.ignoresSafeArea()
                     VStack(spacing: 20) {
                         Image(systemName: "faceid")
-                            .font(.system(size: 56))
+                            .font(.system(size: 52, weight: .light))
                             .foregroundStyle(FraxTheme.goldLight)
                         Text("Brankas Frax Terkunci")
                             .font(FraxFont.bold(22))
@@ -53,7 +63,7 @@ struct ContentView: View {
                                 .padding(.vertical, 14)
                                 .background(FraxTheme.goldLight, in: Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(FraxTactileButtonStyle())
                     }
                 }
                 .task { store.isBiometricUnlocked = await BiometricAuth.authenticate() }
@@ -61,16 +71,15 @@ struct ContentView: View {
                 ZStack(alignment: .bottom) {
                     FraxTheme.canvas.ignoresSafeArea()
 
-                    // Active Main Tab Content
                     Group {
                         switch selectedTab {
                         case 0:
                             HomeView(
                                 onOpenSearch: { selectedTab = 2 },
                                 onOpenNotifications: { activeModal = .kalender },
-                                onOpenConnections: { activeModal = .connections },
                                 onOpenSettings: { activeModal = .settings },
-                                onOpenLaporan: { activeModal = .laporan }
+                                onOpenLaporan: { activeModal = .laporan },
+                                onOpenAssets: { activeModal = .assets }
                             )
                         case 1:
                             WalletView(
@@ -85,30 +94,23 @@ struct ContentView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    // Dim backdrop when Savvr Lainnya 3x4 Bottom Sheet is open
                     if showLainnyaSheet {
-                        Color.black.opacity(0.55)
+                        Color.black.opacity(0.62)
                             .ignoresSafeArea()
                             .transition(.opacity)
                             .onTapGesture {
-                                withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+                                withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
                                     showLainnyaSheet = false
                                 }
                             }
 
                         LainnyaBottomDrawer(
                             onSelectRoute: { route in
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
                                     showLainnyaSheet = false
                                 }
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
                                     activeModal = route
-                                }
-                            },
-                            onSelectWallet: {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-                                    showLainnyaSheet = false
-                                    selectedTab = 1
                                 }
                             }
                         )
@@ -116,7 +118,7 @@ struct ContentView: View {
                         .zIndex(20)
                     }
 
-                    // Exact Savvr Floating Liquid Glass Dock with CENTER Protruding Glowing '+' Circle
+                    // True Native iOS 26 Liquid Glass Floating Dock (only chrome uses glassEffect!)
                     if !showLainnyaSheet {
                         savvrLiquidBottomDock
                             .padding(.horizontal, 16)
@@ -127,22 +129,18 @@ struct ContentView: View {
                 .sheet(item: $activeModal) { route in
                     Group {
                         switch route {
-                        case .quickEntry(let mode):
-                            QuickEntrySheet(mode: mode)
-                        case .laporan:
-                            LaporanSheet()
-                        case .kalender:
-                            CalendarView(isModal: true)
-                        case .aiChat:
-                            FraxAIChatSheet()
-                        case .settings:
-                            SettingsSheet(onOpenConnections: {
-                                activeModal = .connections
-                            })
-                        case .connections:
-                            ConnectionsView()
-                        case .subscriptions:
-                            CalendarView(isModal: true)
+                        case .quickEntry(let mode): QuickEntrySheet(mode: mode)
+                        case .assets: PortfolioAssetsSheet()
+                        case .goals: GoalsSheet()
+                        case .budget: BudgetSheet()
+                        case .debts: DebtsSheet()
+                        case .installments: InstallmentsSheet()
+                        case .laporan: LaporanSheet()
+                        case .kalender: CalendarView(isModal: true)
+                        case .subscriptions: SubscriptionsManagerSheet()
+                        case .aiChat: FraxAIChatSheet()
+                        case .settings: SettingsSheet(onOpenConnections: { activeModal = .connections })
+                        case .connections: ConnectionsView()
                         }
                     }
                     .preferredColorScheme(.dark)
@@ -150,29 +148,22 @@ struct ContentView: View {
                 .onAppear {
                     let args = ProcessInfo.processInfo.arguments
                     if args.contains("-UITestCreditSubTab") {
-                        walletInitialSubTab = 1
-                        selectedTab = 1
+                        walletInitialSubTab = 1; selectedTab = 1
                     } else if args.contains("-UITestCategorySubTab") {
-                        walletInitialSubTab = 2
-                        selectedTab = 1
+                        walletInitialSubTab = 2; selectedTab = 1
                     } else if args.contains("-UITestWalletTab") {
                         selectedTab = 1
                     } else if args.contains("-UITestTransactionsTab") {
                         selectedTab = 2
                     }
-                    if args.contains("-UITestLainnya") {
-                        showLainnyaSheet = true
-                    } else if args.contains("-UITestLaporanSheet") {
-                        activeModal = .laporan
-                    } else if args.contains("-UITestCalendarTab") || args.contains("-UITestCalendarSheet") {
-                        activeModal = .kalender
-                    } else if args.contains("-UITestAIChat") {
-                        activeModal = .aiChat
-                    } else if args.contains("-UITestSettings") {
-                        activeModal = .settings
-                    } else if args.contains("-UITestQuickEntry") {
-                        activeModal = .quickEntry(.manual)
-                    }
+                    if args.contains("-UITestLainnya") { activeModal = nil; showLainnyaSheet = true }
+                    else if args.contains("-UITestAssetsSheet") { activeModal = .assets }
+                    else if args.contains("-UITestGoalsSheet") { activeModal = .goals }
+                    else if args.contains("-UITestLaporanSheet") { activeModal = .laporan }
+                    else if args.contains("-UITestCalendarTab") || args.contains("-UITestCalendarSheet") { activeModal = .kalender }
+                    else if args.contains("-UITestAIChat") { activeModal = .aiChat }
+                    else if args.contains("-UITestSettings") { activeModal = .settings }
+                    else if args.contains("-UITestQuickEntry") { activeModal = .quickEntry(.manual) }
                 }
             }
         }
@@ -180,57 +171,37 @@ struct ContentView: View {
     }
 
     private var savvrLiquidBottomDock: some View {
-        // Translucent Native iOS 26 Floating Liquid Glass Bar with center glowing '+' overlaid ABOVE glass plane!
         FraxGlassContainer(spacing: 12) {
             HStack(spacing: 0) {
                 dockTabButton(index: 0, title: "Beranda", icon: "house.fill")
                 dockTabButton(index: 1, title: "Dompet", icon: "creditcard.fill")
 
-                // Space reserved for protruding center glowing '+' button
                 Spacer().frame(width: 72)
 
                 dockTabButton(index: 2, title: "Transaksi", icon: "arrow.left.arrow.right")
                 lainnyaButton
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 10)
-            .fraxNativeGlassCapsule(tint: Color(hex: "16181E").opacity(0.84), interactive: true)
-            .shadow(color: .black.opacity(0.45), radius: 18, x: 0, y: 10)
+            .padding(.vertical, 9)
+            .fraxNativeGlassCapsule(tint: Color(hex: "14161C").opacity(0.72), interactive: true)
+            .shadow(color: .black.opacity(0.42), radius: 16, x: 0, y: 8)
         }
         .padding(.top, 14)
         .overlay(alignment: .top) {
-            // CENTER Protruding Glowing 24K Liquid Gold '+' Circle rendered strictly ABOVE iOS 26 glass backdrop!
+            // Crisp tactile 24K Gold Liquid Glass Center '+' FAB (ZERO AI-slop blur halo!)
             Button {
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                 activeModal = .quickEntry(.manual)
             } label: {
-                ZStack {
-                    Circle()
-                        .fill(FraxTheme.goldLight.opacity(0.32))
-                        .frame(width: 68, height: 68)
-                        .blur(radius: 10)
-
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [FraxTheme.goldGlow, FraxTheme.goldLight, FraxTheme.gold],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 58, height: 58)
-                        .overlay(
-                            Circle()
-                                .stroke(Color.white.opacity(0.55), lineWidth: 1.1)
-                        )
-                        .shadow(color: FraxTheme.goldLight.opacity(0.45), radius: 12, x: 0, y: 4)
-
-                    Image(systemName: "plus")
-                        .font(.system(size: 24, weight: .bold))
-                        .foregroundStyle(FraxTheme.obsidian)
-                }
+                Image(systemName: "plus")
+                    .font(.system(size: 23, weight: .bold))
+                    .foregroundStyle(FraxTheme.obsidian)
+                    .frame(width: 56, height: 56)
+                    .fraxNativeGlassCircle(tint: FraxTheme.goldLight.opacity(0.95), interactive: true)
+                    .shadow(color: .black.opacity(0.4), radius: 10, x: 0, y: 4)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(FraxTactileButtonStyle())
+            .accessibilityLabel("Tambah Transaksi")
             .zIndex(99)
         }
     }
@@ -239,42 +210,42 @@ struct ContentView: View {
         let isActive = selectedTab == index
         return Button {
             UISelectionFeedbackGenerator().selectionChanged()
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
                 selectedTab = index
             }
         } label: {
-            VStack(spacing: 4) {
+            VStack(spacing: 3) {
                 Image(systemName: icon)
-                    .font(.system(size: 19, weight: isActive ? .bold : .medium))
+                    .font(.system(size: 18, weight: isActive ? .semibold : .regular))
                 Text(title)
                     .font(isActive ? FraxFont.bold(10) : FraxFont.medium(10))
                     .lineLimit(1)
             }
-            .foregroundStyle(isActive ? FraxTheme.goldLight : Color.white.opacity(0.58))
+            .foregroundStyle(isActive ? FraxTheme.goldLight : Color.white.opacity(0.56))
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 2)
+            .frame(minHeight: 44)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(FraxTactileButtonStyle())
     }
 
     private var lainnyaButton: some View {
         Button {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
                 showLainnyaSheet = true
             }
         } label: {
-            VStack(spacing: 4) {
-                Image(systemName: "square.grid.2x2.fill")
-                    .font(.system(size: 19, weight: .medium))
+            VStack(spacing: 3) {
+                Image(systemName: "square.grid.2x2")
+                    .font(.system(size: 18, weight: .medium))
                 Text("Lainnya")
                     .font(FraxFont.medium(10))
                     .lineLimit(1)
             }
-            .foregroundStyle(showLainnyaSheet ? FraxTheme.goldLight : Color.white.opacity(0.58))
+            .foregroundStyle(showLainnyaSheet ? FraxTheme.goldLight : Color.white.opacity(0.56))
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 2)
+            .frame(minHeight: 44)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(FraxTactileButtonStyle())
     }
 }

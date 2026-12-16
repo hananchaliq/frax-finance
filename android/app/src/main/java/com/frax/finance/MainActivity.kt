@@ -64,12 +64,20 @@ class MainActivity : FragmentActivity() {
                     if (state.user == null) {
                         AuthScreen(vm = vm)
                     } else if (state.faceIdEnabled && !state.isBiometricUnlocked) {
-                        Column(modifier = Modifier.fillMaxSize().background(FraxColors.Canvas), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Column(
+                            modifier = Modifier.fillMaxSize().background(FraxColors.Canvas),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
                             Icon(Icons.Default.Fingerprint, contentDescription = null, tint = FraxColors.GoldLight, modifier = Modifier.size(64.dp))
                             Spacer(Modifier.height(14.dp))
                             Text("Brankas Frax Terkunci", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
                             Spacer(Modifier.height(14.dp))
-                            Button(onClick = { vm.unlockBiometric() }, shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = FraxColors.GoldLight, contentColor = FraxColors.Obsidian)) {
+                            Button(
+                                onClick = { vm.unlockBiometric() },
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(containerColor = FraxColors.GoldLight, contentColor = FraxColors.Obsidian)
+                            ) {
                                 Text("Buka Brankas", fontWeight = FontWeight.Bold)
                             }
                         }
@@ -81,9 +89,9 @@ class MainActivity : FragmentActivity() {
                                     vm = vm,
                                     onOpenSearch = { selectedTab = 2 },
                                     onOpenNotifications = { activeModal = "kalender" },
-                                    onOpenConnections = { activeModal = "connections" },
                                     onOpenSettings = { activeModal = "settings" },
-                                    onOpenLaporan = { activeModal = "laporan" }
+                                    onOpenLaporan = { activeModal = "laporan" },
+                                    onOpenAssets = { activeModal = "assets" }
                                 )
                                 1 -> WalletScreen(
                                     state = state,
@@ -94,11 +102,12 @@ class MainActivity : FragmentActivity() {
                                 )
                                 else -> TransactionsScreen(
                                     state = state,
+                                    vm = vm,
                                     onOpenAddTx = { activeModal = "quick_entry" }
                                 )
                             }
 
-                            // Dim backdrop + Exact Savvr 3x4 "Lainnya" Bottom Drawer
+                            // Dim backdrop + 3x4 "Lainnya" Drawer (ALL 11 Real Interactive Modules!)
                             AnimatedVisibility(visible = showLainnya, enter = fadeIn(), exit = fadeOut()) {
                                 Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable { showLainnya = false })
                             }
@@ -109,12 +118,14 @@ class MainActivity : FragmentActivity() {
                                 modifier = Modifier.align(Alignment.BottomCenter)
                             ) {
                                 LainnyaBottomDrawer(
-                                    onOpenWallet = { showLainnya = false; selectedTab = 1 },
-                                    onOpenModal = { modal -> showLainnya = false; activeModal = modal }
+                                    onOpenModal = { modal ->
+                                        showLainnya = false
+                                        activeModal = modal
+                                    }
                                 )
                             }
 
-                            // Exact Savvr Floating Liquid Glass Dock with Center Protruding '+' Circle
+                            // Floating Liquid Glass Bottom Dock with Center '+' Circle
                             if (!showLainnya) {
                                 FraxSavvrBottomDock(
                                     selectedTab = selectedTab,
@@ -129,6 +140,12 @@ class MainActivity : FragmentActivity() {
 
                         when (activeModal) {
                             "quick_entry" -> QuickEntryDialog(0, state, vm) { activeModal = null }
+                            "assets" -> PortfolioAssetsModal(state, vm) { activeModal = null }
+                            "goals" -> GoalsModal(state, vm) { activeModal = null }
+                            "budget" -> BudgetModal(state, vm) { activeModal = null }
+                            "debts" -> DebtsModal(state, vm) { activeModal = null }
+                            "installments" -> InstallmentsModal(state, vm) { activeModal = null }
+                            "subs" -> SubscriptionsManagerModal(state, vm, onOpenCalendar = { activeModal = "kalender" }) { activeModal = null }
                             "laporan" -> LaporanModalScreen(state) { activeModal = null }
                             "kalender" -> CalendarModalScreen(state, vm) { activeModal = null }
                             "ai" -> FraxAIChatModalScreen(state, vm) { activeModal = null }

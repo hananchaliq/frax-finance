@@ -7,6 +7,11 @@ private struct FraxPersistedVault: Codable {
     var transactions: [FinanceTransaction]
     var subscriptions: [SubscriptionItem]
     var categories: [CategoryItem]?
+    var assets: [AssetHolding]?
+    var goals: [SavingsGoal]?
+    var budgets: [CategoryBudget]?
+    var debts: [DebtItem]?
+    var installments: [InstallmentItem]?
     var faceIDEnabled: Bool
     var pinEnabled: Bool?
     var autoDetectEnabled: Bool
@@ -25,8 +30,14 @@ final class FraxStore: ObservableObject {
     @Published var transactions: [FinanceTransaction] = []
     @Published var subscriptions: [SubscriptionItem] = []
     @Published var categories: [CategoryItem] = DEFAULT_CATEGORIES
+    @Published var assets: [AssetHolding] = []
+    @Published var goals: [SavingsGoal] = []
+    @Published var budgets: [CategoryBudget] = []
+    @Published var debts: [DebtItem] = []
+    @Published var installments: [InstallmentItem] = []
+
     @Published var chatMessages: [ChatMessage] = [
-        ChatMessage(id: UUID(), isUser: false, text: "Halo! Saya Frax AI, asisten keuanganmu. Tanya apa saja soal keuanganmu 💰", timestamp: Date())
+        ChatMessage(id: UUID(), isUser: false, text: "Halo! Saya Frax AI, asisten keuanganmu. Tanyakan tentang net worth, budget, target tabungan, atau cicilanmu.", timestamp: Date())
     ]
 
     @Published var faceIDEnabled: Bool = false
@@ -39,7 +50,7 @@ final class FraxStore: ObservableObject {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let suffix = currentUser?.email.replacingOccurrences(of: "@", with: "_") ?? "guest"
-        return dir.appendingPathComponent("frax_vault_v5_\(suffix).json")
+        return dir.appendingPathComponent("frax_vault_v6_\(suffix).json")
     }
 
     init() {
@@ -55,10 +66,10 @@ final class FraxStore: ObservableObject {
     private func loadShowcaseForCI() {
         currentUser = FraxUserSession(email: "member@frax.app", displayName: "Frax Member", passwordHash: "ci", vaultId: "ci")
         isBiometricUnlocked = true
-        let p1 = ALL_ACCOUNT_PRESETS[1]  // BCA Prioritas (Carbon)
-        let p2 = ALL_ACCOUNT_PRESETS[3]  // Mandiri Livin' Gold (Gold Waves)
-        let p3 = ALL_ACCOUNT_PRESETS[9]  // BSI Hasanah (Batik Emerald)
-        let p4 = ALL_ACCOUNT_PRESETS[21] // Shopee Pay (Scarlet Bag)
+        let p1 = ALL_ACCOUNT_PRESETS[1]  // BCA Prioritas
+        let p2 = ALL_ACCOUNT_PRESETS[3]  // Mandiri Livin' Gold
+        let p3 = ALL_ACCOUNT_PRESETS[9]  // BSI Hasanah
+        let p4 = ALL_ACCOUNT_PRESETS[21] // Shopee Pay
         let a1 = WalletAccount(id: UUID(), name: "Prioritas", institution: p1.name, type: p1.type, finish: .brand, last4: "4821", balance: 18_500_000, startHex: p1.startHex, endHex: p1.endHex, assetName: p1.assetName, networkBadge: p1.networkBadge, hasEmvChip: p1.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
         let a2 = WalletAccount(id: UUID(), name: "Tabungan Emas", institution: p2.name, type: p2.type, finish: .brand, last4: "9012", balance: 7_250_000, startHex: p2.startHex, endHex: p2.endHex, assetName: p2.assetName, networkBadge: p2.networkBadge, hasEmvChip: p2.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
         let a3 = WalletAccount(id: UUID(), name: "Tabungan Syariah", institution: p3.name, type: p3.type, finish: .brand, last4: "7734", balance: 4_840_000, startHex: p3.startHex, endHex: p3.endHex, assetName: p3.assetName, networkBadge: p3.networkBadge, hasEmvChip: p3.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
@@ -70,11 +81,46 @@ final class FraxStore: ObservableObject {
             CreditCardAccount(id: UUID(), bankLabel: "MANDIRI PRIORITAS", cardTitle: "Mandiri Signature", last4: "4019", usedAmount: 1_120_000, creditLimit: 25_000_000, dueInDays: 9, assetName: "card_mandiri_platinum")
         ]
 
+        assets = [
+            AssetHolding(id: UUID(), symbol: "BBCA", name: "Bank Central Asia Tbk", assetClass: .stock, investedAmount: 9_200_000, currentValue: 10_850_000, quantityLabel: "10 Lot"),
+            AssetHolding(id: UUID(), symbol: "ANTM", name: "Emas Antam 24K", assetClass: .gold, investedAmount: 6_800_000, currentValue: 8_250_000, quantityLabel: "5 Gram"),
+            AssetHolding(id: UUID(), symbol: "BTC", name: "Bitcoin Vault", assetClass: .crypto, investedAmount: 4_500_000, currentValue: 5_900_000, quantityLabel: "0.0042 BTC"),
+            AssetHolding(id: UUID(), symbol: "DEP", name: "Deposito Berjangka 5.5%", assetClass: .deposit, investedAmount: 5_000_000, currentValue: 5_275_000, quantityLabel: "6 Bulan")
+        ]
+
+        goals = [
+            SavingsGoal(id: UUID(), title: "Dana Darurat 12 Bulan", targetAmount: 30_000_000, savedAmount: 21_500_000, targetDateLabel: "Des 2026", sfSymbol: "shield.lefthalf.filled"),
+            SavingsGoal(id: UUID(), title: "MacBook Pro M4", targetAmount: 26_000_000, savedAmount: 16_400_000, targetDateLabel: "Mar 2027", sfSymbol: "laptopcomputer"),
+            SavingsGoal(id: UUID(), title: "Liburan Tokyo", targetAmount: 18_000_000, savedAmount: 7_200_000, targetDateLabel: "Okt 2027", sfSymbol: "airplane")
+        ]
+
+        budgets = [
+            CategoryBudget(id: UUID(), categoryName: "Makanan", monthlyLimit: 2_500_000),
+            CategoryBudget(id: UUID(), categoryName: "Kebutuhan Pokok", monthlyLimit: 2_000_000),
+            CategoryBudget(id: UUID(), categoryName: "Belanja", monthlyLimit: 1_500_000),
+            CategoryBudget(id: UUID(), categoryName: "Transportasi", monthlyLimit: 900_000),
+            CategoryBudget(id: UUID(), categoryName: "Hiburan", monthlyLimit: 800_000)
+        ]
+
+        debts = [
+            DebtItem(id: UUID(), personName: "Raka Pratama", note: "Talangan tiket pesawat", totalAmount: 1_800_000, paidAmount: 600_000, dueDateLabel: "28 Des 2026", direction: .receivable),
+            DebtItem(id: UUID(), personName: "Koperasi Kantor", note: "Pinjaman tanpa bunga", totalAmount: 3_000_000, paidAmount: 1_500_000, dueDateLabel: "15 Jan 2027", direction: .payable)
+        ]
+
+        installments = [
+            InstallmentItem(id: UUID(), title: "iPhone 17 Pro 0%", provider: "BCA Cicilan", monthlyAmount: 1_750_000, paidMonths: 5, totalMonths: 12, billingDay: 22),
+            InstallmentItem(id: UUID(), title: "Monitor Studio 4K", provider: "Mandiri PowerBuy", monthlyAmount: 850_000, paidMonths: 4, totalMonths: 6, billingDay: 10)
+        ]
+
+        let now = Date()
         transactions = [
-            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Investasi", merchant: "Dividen Portofolio", amount: 12_500_000, type: .income, category: "Investasi", timestamp: Date(), source: .apiSync, rawNotification: nil),
-            FinanceTransaction(id: UUID(), accountId: a4.id, title: "Kebutuhan Pokok", merchant: "Grand Lucky", amount: 185_000, type: .expense, category: "Kebutuhan Pokok", timestamp: Date().addingTimeInterval(-1800), source: .autoDetect, rawNotification: nil),
-            FinanceTransaction(id: UUID(), accountId: a4.id, title: "Makanan", merchant: "Kopi Kenangan & Omakase", amount: 420_000, type: .expense, category: "Makanan", timestamp: Date().addingTimeInterval(-3600), source: .autoDetect, rawNotification: nil),
-            FinanceTransaction(id: UUID(), accountId: a2.id, title: "Gaji Pokok", merchant: "Transfer Klien", amount: 8_500_000, type: .income, category: "Gaji Pokok", timestamp: Date().addingTimeInterval(-86400), source: .apiSync, rawNotification: nil)
+            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Dividen Saham BBCA", merchant: "RDN Stockbit", amount: 6_500_000, type: .income, category: "Investasi", timestamp: now, source: .apiSync, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a4.id, title: "Kopi Kenangan & Lunch", merchant: "Kopi Kenangan", amount: 145_000, type: .expense, category: "Makanan", timestamp: now.addingTimeInterval(-3600), source: .autoDetect, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a4.id, title: "Belanja Harian", merchant: "Grand Lucky", amount: 485_000, type: .expense, category: "Kebutuhan Pokok", timestamp: now.addingTimeInterval(-86_400 * 1), source: .autoDetect, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a2.id, title: "Pembayaran Proyek", merchant: "Klien Studio", amount: 8_500_000, type: .income, category: "Gaji Pokok", timestamp: now.addingTimeInterval(-86_400 * 2), source: .apiSync, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a3.id, title: "Makan Malam Tim", merchant: "Gyukaku", amount: 620_000, type: .expense, category: "Makanan", timestamp: now.addingTimeInterval(-86_400 * 3), source: .ocr, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a4.id, title: "Bensin & Tol", merchant: "Pertamina & e-Toll", amount: 310_000, type: .expense, category: "Transportasi", timestamp: now.addingTimeInterval(-86_400 * 4), source: .autoDetect, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Aksesoris Kerja", merchant: "Tokopedia", amount: 890_000, type: .expense, category: "Belanja", timestamp: now.addingTimeInterval(-86_400 * 5), source: .autoDetect, rawNotification: nil)
         ]
 
         subscriptions = [
@@ -85,12 +131,13 @@ final class FraxStore: ObservableObject {
         ]
 
         chatMessages = [
-            ChatMessage(id: UUID(), isUser: false, text: "Halo! Saya Frax AI, asisten keuanganmu. Tanya apa saja soal keuanganmu 💰", timestamp: Date().addingTimeInterval(-120)),
-            ChatMessage(id: UUID(), isUser: true, text: "Analisa aset saya", timestamp: Date().addingTimeInterval(-60)),
-            ChatMessage(id: UUID(), isUser: false, text: "Total asetmu Rp31.550.000 tersebar di 4 kartu (BCA Prioritas 59%, Mandiri Gold 23%). Sisa runway 262 hari dengan skor kesehatan 84/100 — sangat aman!", timestamp: Date())
+            ChatMessage(id: UUID(), isUser: false, text: "Halo! Saya Frax AI, asisten keuanganmu. Tanyakan tentang net worth, budget, target tabungan, atau cicilanmu.", timestamp: now.addingTimeInterval(-120)),
+            ChatMessage(id: UUID(), isUser: true, text: "Analisa aset saya", timestamp: now.addingTimeInterval(-60)),
+            ChatMessage(id: UUID(), isUser: false, text: "Total kekayaan bersihmu Rp56.755.000 (Kas Rp31.55M + Investasi Rp30.28M − Kewajiban Rp5.07M). Portofolio investasi naik +18.7% dan runway aman 262 hari.", timestamp: now)
         ]
     }
 
+    // MARK: - Auth & Vault Sync
     func register(email: String, name: String, password: String) {
         currentUser = AuthSyncService.shared.register(email: email, displayName: name, password: password)
         loadVault(); isBiometricUnlocked = true; saveVault()
@@ -118,6 +165,11 @@ final class FraxStore: ObservableObject {
         transactions = decoded.transactions
         subscriptions = decoded.subscriptions
         categories = decoded.categories ?? DEFAULT_CATEGORIES
+        assets = decoded.assets ?? []
+        goals = decoded.goals ?? []
+        budgets = decoded.budgets ?? []
+        debts = decoded.debts ?? []
+        installments = decoded.installments ?? []
         faceIDEnabled = decoded.faceIDEnabled
         pinEnabled = decoded.pinEnabled ?? false
         autoDetectEnabled = decoded.autoDetectEnabled
@@ -125,22 +177,31 @@ final class FraxStore: ObservableObject {
         saveVault(); return true
     }
 
-    // MARK: - Core Financial & Savvr Forecasting Metrics
+    // MARK: - Live Computed Wealth & Forecasting Metrics (Zero Hardcoded Numbers!)
     var totalBalance: Double { accounts.reduce(0) { $0 + $1.balance } }
+    var totalAssetsValue: Double { assets.reduce(0) { $0 + $1.currentValue } }
+    var totalAssetsInvested: Double { assets.reduce(0) { $0 + $1.investedAmount } }
+    var totalAssetsROI: Double { totalAssetsInvested > 0 ? ((totalAssetsValue - totalAssetsInvested) / totalAssetsInvested) * 100.0 : 0 }
+    var totalPayableDebt: Double { debts.filter { $0.direction == .payable }.reduce(0) { $0 + $1.remaining } }
+    var totalReceivableDebt: Double { debts.filter { $0.direction == .receivable }.reduce(0) { $0 + $1.remaining } }
+    var totalCreditUsed: Double { creditCards.reduce(0) { $0 + $1.usedAmount } }
+    var totalCreditLimit: Double { creditCards.reduce(0) { $0 + $1.creditLimit } }
+    var monthlyInstallmentTotal: Double { installments.filter { $0.remainingMonths > 0 }.reduce(0) { $0 + $1.monthlyAmount } }
+    var netWorth: Double { max(0, totalBalance + totalAssetsValue - totalCreditUsed - totalPayableDebt) }
+
     var totalIncome: Double { transactions.filter { $0.type == .income }.reduce(0) { $0 + $1.amount } }
     var totalExpense: Double { transactions.filter { $0.type == .expense }.reduce(0) { $0 + $1.amount } }
     var monthlySubscriptionTotal: Double { subscriptions.reduce(0) { $0 + $1.amount } }
-    var totalCreditUsed: Double { creditCards.reduce(0) { $0 + $1.usedAmount } }
-    var totalCreditLimit: Double { creditCards.reduce(0) { $0 + $1.creditLimit } }
 
     var dailySafeToSpend: Double {
-        let remaining = max(0, totalBalance - monthlySubscriptionTotal)
+        let obligations = monthlySubscriptionTotal + monthlyInstallmentTotal
+        let remaining = max(0, totalBalance - obligations)
         let daysLeft = max(1, 31 - Calendar.current.component(.day, from: Date()) + 1)
         return remaining / Double(daysLeft)
     }
 
     var dailyBurnRate: Double {
-        let monthlyOut = max(totalExpense + monthlySubscriptionTotal, 3_600_000)
+        let monthlyOut = max(totalExpense + monthlySubscriptionTotal + monthlyInstallmentTotal, 1_500_000)
         return monthlyOut / 30.0
     }
 
@@ -155,30 +216,69 @@ final class FraxStore: ObservableObject {
         return Int((saved / totalIncome) * 100)
     }
 
+    /// Real 7-day cashflow buckets computed directly from `transactions` (ZERO dummy hardcoded arrays!)
+    func cashflowBuckets(days: Int = 7) -> [CashflowBucket] {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "id_ID")
+        fmt.dateFormat = days <= 7 ? "EEE" : "d/M"
+
+        return (0..<days).reversed().map { offset in
+            let dayDate = cal.date(byAdding: .day, value: -offset, to: today) ?? today
+            let nextDay = cal.date(byAdding: .day, value: 1, to: dayDate) ?? dayDate
+            let dayTxs = transactions.filter { $0.timestamp >= dayDate && $0.timestamp < nextDay }
+            let inc = dayTxs.filter { $0.type == .income }.reduce(0) { $0 + $1.amount }
+            let exp = dayTxs.filter { $0.type == .expense }.reduce(0) { $0 + $1.amount }
+            let label = offset == 0 ? "Hari ini" : String(fmt.string(from: dayDate).prefix(3))
+            return CashflowBucket(id: "\(offset)", label: label, income: inc, expense: exp)
+        }
+    }
+
+    func spentForCategory(_ categoryName: String) -> Double {
+        transactions
+            .filter { $0.type == .expense && $0.category.localizedCaseInsensitiveContains(categoryName) }
+            .reduce(0) { $0 + $1.amount }
+    }
+
+    var averageGoalProgress: Double {
+        guard !goals.isEmpty else { return 0 }
+        return goals.reduce(0) { $0 + $1.progress } / Double(goals.count)
+    }
+
+    var averageBudgetHealth: Double {
+        guard !budgets.isEmpty else { return 1.0 }
+        let ratios = budgets.map { b -> Double in
+            let spent = spentForCategory(b.categoryName)
+            return b.monthlyLimit > 0 ? max(0, 1.0 - (spent / b.monthlyLimit)) : 1.0
+        }
+        return ratios.reduce(0, +) / Double(ratios.count)
+    }
+
     var wealthTierInfo: (badge: String, startLabel: String, remainingLabel: String, nextTier: String, progress: Double) {
-        let val = totalBalance
+        let val = netWorth
         if val >= 100_000_000 {
             let target = 1_000_000_000.0
-            let prog = min(1.0, max(0.12, val / target))
-            return ("Champion Lv.9/10", "Rp100M", "\(formatCompactIDR(max(0, target - val))) lagi", "Billionaire", prog)
+            let prog = min(1.0, max(0.10, val / target))
+            return ("Champion Lv.9", "Rp100M", "\(formatCompactIDR(max(0, target - val))) lagi", "Billionaire", prog)
         } else if val >= 10_000_000 {
-            let target = 50_000_000.0
-            let prog = min(1.0, max(0.15, (val - 10_000_000) / (target - 10_000_000)))
-            return ("Champion Lv.7/10", "Rp10M", "\(formatCompactIDR(max(0, target - val))) lagi", "Sovereign", prog)
+            let target = 100_000_000.0
+            let prog = min(1.0, max(0.12, (val - 10_000_000) / (target - 10_000_000)))
+            return ("Champion Lv.7", "Rp10M", "\(formatCompactIDR(max(0, target - val))) lagi", "Sovereign", prog)
         } else {
             let target = 10_000_000.0
             let prog = min(1.0, max(0.08, val / target))
-            return ("Builder Lv.3/10", "Rp0", "\(formatCompactIDR(max(0, target - val))) lagi", "Elite 10M", prog)
+            return ("Builder Lv.3", "Rp0", "\(formatCompactIDR(max(0, target - val))) lagi", "Elite 10M", prog)
         }
     }
 
     var financialHealthScore: Int {
-        var score = 45
+        var score = 35
         if savingsRatePercent >= 30 { score += 20 } else if savingsRatePercent >= 15 { score += 12 }
         if runwayDays >= 180 { score += 18 } else if runwayDays >= 60 { score += 10 }
-        let ccRatio = totalCreditLimit > 0 ? totalCreditUsed / totalCreditLimit : 0
-        if ccRatio < 0.25 { score += 12 } else if ccRatio < 0.5 { score += 6 }
-        if !accounts.isEmpty { score += 5 }
+        score += Int(averageGoalProgress * 12.0)
+        let debtRatio = netWorth > 0 ? (totalCreditUsed + totalPayableDebt) / netWorth : 0
+        if debtRatio < 0.15 { score += 15 } else if debtRatio < 0.35 { score += 8 }
         return min(100, score)
     }
 
@@ -190,6 +290,7 @@ final class FraxStore: ObservableObject {
         }
     }
 
+    // MARK: - Actions (Accounts, Cards, Assets, Goals, Budgets, Debts, Installments, Subs)
     func toggleHideBalances() { withAnimation(.easeInOut(duration: 0.2)) { hideBalances.toggle() }; saveVault() }
 
     func addAccount(name: String, preset: BankBrandPreset, finish: CardFinish, last4: String, balance: Double) {
@@ -199,31 +300,94 @@ final class FraxStore: ObservableObject {
             assetName: preset.assetName, networkBadge: preset.networkBadge, hasEmvChip: preset.hasEmvChip,
             customImageData: nil, isConnected: true, lastSyncedAt: Date()
         )
-        withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { accounts.append(acc) }
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) { accounts.append(acc) }
         saveVault()
     }
 
     func addCreditCard(bankLabel: String, cardTitle: String, last4: String, limit: Double, used: Double, dueInDays: Int, assetName: String) {
         let cc = CreditCardAccount(id: UUID(), bankLabel: bankLabel.uppercased(), cardTitle: cardTitle, last4: last4, usedAmount: used, creditLimit: limit, dueInDays: dueInDays, assetName: assetName)
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) { creditCards.append(cc) }
-        saveVault()
+        creditCards.append(cc); saveVault()
     }
 
     func payCreditCard(cardId: UUID, fromAccountId: UUID, amount: Double) {
         guard let ccIdx = creditCards.firstIndex(where: { $0.id == cardId }),
               let accIdx = accounts.firstIndex(where: { $0.id == fromAccountId }), amount > 0 else { return }
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
-            creditCards[ccIdx].usedAmount = max(0, creditCards[ccIdx].usedAmount - amount)
-            accounts[accIdx].balance = max(0, accounts[accIdx].balance - amount)
-            transactions.insert(FinanceTransaction(id: UUID(), accountId: fromAccountId, title: "Bayar \(creditCards[ccIdx].cardTitle)", merchant: creditCards[ccIdx].cardTitle, amount: amount, type: .expense, category: "Bayar CC", timestamp: Date(), source: .manual, rawNotification: nil), at: 0)
+        creditCards[ccIdx].usedAmount = max(0, creditCards[ccIdx].usedAmount - amount)
+        accounts[accIdx].balance = max(0, accounts[accIdx].balance - amount)
+        transactions.insert(FinanceTransaction(id: UUID(), accountId: fromAccountId, title: "Bayar \(creditCards[ccIdx].cardTitle)", merchant: creditCards[ccIdx].cardTitle, amount: amount, type: .expense, category: "Bayar CC", timestamp: Date(), source: .manual, rawNotification: nil), at: 0)
+        saveVault()
+    }
+
+    func addAsset(symbol: String, name: String, assetClass: AssetClass, invested: Double, current: Double, qty: String) {
+        assets.append(AssetHolding(id: UUID(), symbol: symbol.uppercased(), name: name, assetClass: assetClass, investedAmount: invested, currentValue: current, quantityLabel: qty))
+        saveVault()
+    }
+
+    func addGoal(title: String, target: Double, saved: Double, dateLabel: String, symbol: String) {
+        goals.append(SavingsGoal(id: UUID(), title: title, targetAmount: target, savedAmount: saved, targetDateLabel: dateLabel, sfSymbol: symbol))
+        saveVault()
+    }
+
+    func contributeToGoal(goalId: UUID, fromAccountId: UUID, amount: Double) {
+        guard let gIdx = goals.firstIndex(where: { $0.id == goalId }),
+              let accIdx = accounts.firstIndex(where: { $0.id == fromAccountId }), amount > 0 else { return }
+        goals[gIdx].savedAmount += amount
+        accounts[accIdx].balance = max(0, accounts[accIdx].balance - amount)
+        transactions.insert(FinanceTransaction(id: UUID(), accountId: fromAccountId, title: "Setor \(goals[gIdx].title)", merchant: "Target Tabungan", amount: amount, type: .transfer, category: "Goals", timestamp: Date(), source: .manual, rawNotification: nil), at: 0)
+        saveVault()
+    }
+
+    func setBudget(categoryName: String, limit: Double) {
+        if let idx = budgets.firstIndex(where: { $0.categoryName.lowercased() == categoryName.lowercased() }) {
+            budgets[idx].monthlyLimit = limit
+        } else {
+            budgets.append(CategoryBudget(id: UUID(), categoryName: categoryName, monthlyLimit: limit))
         }
         saveVault()
     }
 
-    func addCategory(name: String, emoji: String, kind: TransactionType) {
+    func addDebt(person: String, note: String, total: Double, due: String, direction: DebtDirection) {
+        debts.append(DebtItem(id: UUID(), personName: person, note: note, totalAmount: total, paidAmount: 0, dueDateLabel: due, direction: direction))
+        saveVault()
+    }
+
+    func recordDebtPayment(debtId: UUID, amount: Double) {
+        guard let idx = debts.firstIndex(where: { $0.id == debtId }), amount > 0 else { return }
+        debts[idx].paidAmount = min(debts[idx].totalAmount, debts[idx].paidAmount + amount)
+        saveVault()
+    }
+
+    func addInstallment(title: String, provider: String, monthly: Double, paid: Int, total: Int, billingDay: Int) {
+        installments.append(InstallmentItem(id: UUID(), title: title, provider: provider, monthlyAmount: monthly, paidMonths: paid, totalMonths: total, billingDay: billingDay))
+        saveVault()
+    }
+
+    func payInstallmentMonth(installmentId: UUID, fromAccountId: UUID) {
+        guard let idx = installments.firstIndex(where: { $0.id == installmentId }),
+              installments[idx].paidMonths < installments[idx].totalMonths,
+              let accIdx = accounts.firstIndex(where: { $0.id == fromAccountId }) else { return }
+        let amt = installments[idx].monthlyAmount
+        installments[idx].paidMonths += 1
+        accounts[accIdx].balance = max(0, accounts[accIdx].balance - amt)
+        transactions.insert(FinanceTransaction(id: UUID(), accountId: fromAccountId, title: "Cicilan \(installments[idx].title)", merchant: installments[idx].provider, amount: amt, type: .expense, category: "Cicilan", timestamp: Date(), source: .manual, rawNotification: nil), at: 0)
+        saveVault()
+    }
+
+    func addCategory(name: String, sfSymbol: String, kind: TransactionType) {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
-        categories.append(CategoryItem(id: UUID(), name: clean, emoji: emoji.isEmpty ? "🏷️" : emoji, kind: kind))
+        categories.append(CategoryItem(id: UUID(), name: clean, sfSymbol: sfSymbol.isEmpty ? "tag.fill" : sfSymbol, kind: kind))
+        saveVault()
+    }
+
+    func deleteCategory(id: UUID) {
+        categories.removeAll { $0.id == id }
+        saveVault()
+    }
+
+    func toggleSubscriptionAutoRenew(id: UUID) {
+        guard let idx = subscriptions.firstIndex(where: { $0.id == id }) else { return }
+        subscriptions[idx].isAutoRenew.toggle()
         saveVault()
     }
 
@@ -235,15 +399,13 @@ final class FraxStore: ObservableObject {
         saveVault()
     }
 
-    func addTransaction(accountId: UUID, merchant: String, amount: Double, type: TransactionType, category: String, source: TransactionSource, note: String? = nil) {
+    func addTransaction(accountId: UUID, merchant: String, amount: Double, type: TransactionType, category: String, source: TransactionSource, note: String? = nil, date: Date = Date()) {
         guard let idx = accounts.firstIndex(where: { $0.id == accountId }) else { return }
-        let tx = FinanceTransaction(id: UUID(), accountId: accountId, title: merchant, merchant: merchant, amount: amount, type: type, category: category, timestamp: Date(), source: source, rawNotification: note)
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) {
-            transactions.insert(tx, at: 0)
-            let delta = type == .income ? amount : -amount
-            accounts[idx].balance = max(0, accounts[idx].balance + delta)
-            accounts[idx].lastSyncedAt = Date()
-        }
+        let tx = FinanceTransaction(id: UUID(), accountId: accountId, title: merchant, merchant: merchant, amount: amount, type: type, category: category, timestamp: date, source: source, rawNotification: note)
+        transactions.insert(tx, at: 0)
+        let delta = type == .income ? amount : -amount
+        accounts[idx].balance = max(0, accounts[idx].balance + delta)
+        accounts[idx].lastSyncedAt = Date()
         saveVault()
     }
 
@@ -266,17 +428,15 @@ final class FraxStore: ObservableObject {
             let revert = old.type == .income ? -old.amount : old.amount
             accounts[accIdx].balance = max(0, accounts[accIdx].balance + revert)
         }
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { transactions.remove(at: txIdx) }
+        transactions.remove(at: txIdx)
         saveVault()
     }
 
-    func transferFunds(from fromId: UUID, to toId: UUID, amount: Double) {
+    func transferFunds(from fromId: UUID, to toId: UUID, amount: Double, date: Date = Date()) {
         guard fromId != toId, let fromIdx = accounts.firstIndex(where: { $0.id == fromId }), let toIdx = accounts.firstIndex(where: { $0.id == toId }), amount > 0 else { return }
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) {
-            accounts[fromIdx].balance = max(0, accounts[fromIdx].balance - amount)
-            accounts[toIdx].balance += amount
-            transactions.insert(FinanceTransaction(id: UUID(), accountId: fromId, title: "Transfer ke \(accounts[toIdx].institution)", merchant: accounts[toIdx].institution, amount: amount, type: .transfer, category: "Transfer", timestamp: Date(), source: .manual, rawNotification: nil), at: 0)
-        }
+        accounts[fromIdx].balance = max(0, accounts[fromIdx].balance - amount)
+        accounts[toIdx].balance += amount
+        transactions.insert(FinanceTransaction(id: UUID(), accountId: fromId, title: "Transfer ke \(accounts[toIdx].institution)", merchant: accounts[toIdx].institution, amount: amount, type: .transfer, category: "Transfer", timestamp: date, source: .manual, rawNotification: nil), at: 0)
         saveVault()
     }
 
@@ -295,7 +455,7 @@ final class FraxStore: ObservableObject {
         let symbol = category == .ai ? "sparkles" : (category == .internet ? "wifi" : (category == .streaming ? "tv.fill" : "bolt.fill"))
         let hex = category == .ai ? "121316" : (category == .internet ? "1E293B" : (category == .streaming ? "991B1B" : "C9A24D"))
         let item = SubscriptionItem(id: UUID(), name: name, provider: provider, category: category, amount: amount, billingDay: billingDay, accountId: accountId, isAutoRenew: isAutoRenew, sfSymbol: symbol, accentHex: hex)
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { subscriptions.append(item) }
+        subscriptions.append(item)
         Task {
             let granted = await ReminderService.requestPermission()
             if granted { ReminderService.scheduleSubscriptionReminder(for: item) }
@@ -308,40 +468,43 @@ final class FraxStore: ObservableObject {
     func askFraxAI(_ question: String) -> String {
         let q = question.lowercased()
         if q.contains("aman") || q.contains("jajan") || q.contains("safe") {
-            return "Safe-to-Spend harianmu saat ini \(formatIDR(dailySafeToSpend)) dengan sisa runway \(runwayDays) hari setelah menyisihkan tagihan bulanan \(formatIDR(monthlySubscriptionTotal))."
+            return "Safe-to-Spend harianmu \(formatIDR(dailySafeToSpend)) dengan sisa runway \(runwayDays) hari (setelah tagihan \(formatIDR(monthlySubscriptionTotal)) & cicilan \(formatIDR(monthlyInstallmentTotal)))."
         }
         if q.contains("tagihan") || q.contains("langganan") {
             if let next = subscriptions.sorted(by: { $0.billingDay < $1.billingDay }).first {
-                return "Total langgananmu \(formatIDR(monthlySubscriptionTotal))/bulan. Terdekat: \(next.name) tanggal \(next.billingDay) (\(formatIDR(next.amount)))."
+                return "Total langganan \(formatIDR(monthlySubscriptionTotal))/bln. Terdekat: \(next.name) tanggal \(next.billingDay) (\(formatIDR(next.amount)))."
             }
-            return "Belum ada langganan rutin di kalendermu."
+            return "Belum ada langganan rutin tercatat."
         }
-        if q.contains("aset") || q.contains("analisa") || q.contains("skor") {
-            return "Total aset Frax-mu \(formatIDR(totalBalance)) di \(accounts.count) dompet. Skor kesehatan keuangan: \(financialHealthScore)/100 (\(financialHealthLabel)), tabungan \(savingsRatePercent)%, runway \(runwayDays) hari."
+        if q.contains("goal") || q.contains("target") {
+            return "Kamu punya \(goals.count) target aktif dengan rata-rata progres \(Int(averageGoalProgress * 100))%."
         }
-        return "Total kekayaan Frax-mu \(formatIDR(totalBalance)) di \(accounts.count) kartu. Pemasukan \(formatIDR(totalIncome)) dan pengeluaran \(formatIDR(totalExpense))."
+        if q.contains("cicilan") || q.contains("hutang") {
+            return "Total cicilan bulanan \(formatIDR(monthlyInstallmentTotal)) di \(installments.count) kontrak. Hutang berjalan \(formatIDR(totalPayableDebt)), piutang \(formatIDR(totalReceivableDebt))."
+        }
+        return "Kekayaan bersih Frax: \(formatIDR(netWorth)) (Kas \(formatCompactIDR(totalBalance)) + Investasi \(formatCompactIDR(totalAssetsValue)), ROI \(String(format: "+%.1f%%", totalAssetsROI))). Skor kesehatan: \(financialHealthScore)/100."
     }
 
     func sendChatMessage(_ text: String) {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
         chatMessages.append(ChatMessage(id: UUID(), isUser: true, text: clean, timestamp: Date()))
-        let reply = askFraxAI(clean)
-        chatMessages.append(ChatMessage(id: UUID(), isUser: false, text: reply, timestamp: Date()))
+        chatMessages.append(ChatMessage(id: UUID(), isUser: false, text: askFraxAI(clean), timestamp: Date()))
     }
 
     func resetChat() {
-        chatMessages = [ChatMessage(id: UUID(), isUser: false, text: "Halo! Saya Frax AI, asisten keuanganmu. Tanya apa saja soal keuanganmu 💰", timestamp: Date())]
+        chatMessages = [ChatMessage(id: UUID(), isUser: false, text: "Halo! Saya Frax AI, asisten keuanganmu. Tanyakan tentang net worth, budget, target tabungan, atau cicilanmu.", timestamp: Date())]
     }
 
     func setFaceIDEnabled(_ enabled: Bool) { faceIDEnabled = enabled; saveVault() }
     func setPinEnabled(_ enabled: Bool) { pinEnabled = enabled; saveVault() }
-    func resetAllData() { accounts = []; creditCards = []; transactions = []; subscriptions = []; saveVault() }
+    func resetAllData() { accounts = []; creditCards = []; transactions = []; subscriptions = []; assets = []; goals = []; budgets = []; debts = []; installments = []; saveVault() }
 
     private func encodeVault() -> Data? {
         try? JSONEncoder().encode(FraxPersistedVault(
             accounts: accounts, creditCards: creditCards, transactions: transactions,
-            subscriptions: subscriptions, categories: categories, faceIDEnabled: faceIDEnabled,
+            subscriptions: subscriptions, categories: categories, assets: assets, goals: goals,
+            budgets: budgets, debts: debts, installments: installments, faceIDEnabled: faceIDEnabled,
             pinEnabled: pinEnabled, autoDetectEnabled: autoDetectEnabled, hideBalances: hideBalances
         ))
     }
@@ -356,13 +519,18 @@ final class FraxStore: ObservableObject {
 
     private func loadVault() {
         guard let data = try? Data(contentsOf: vaultURL), let v = try? JSONDecoder().decode(FraxPersistedVault.self, from: data) else {
-            accounts = []; creditCards = []; transactions = []; subscriptions = []; return
+            return
         }
         accounts = v.accounts
         creditCards = v.creditCards ?? []
         transactions = v.transactions
         subscriptions = v.subscriptions
         categories = v.categories ?? DEFAULT_CATEGORIES
+        assets = v.assets ?? []
+        goals = v.goals ?? []
+        budgets = v.budgets ?? []
+        debts = v.debts ?? []
+        installments = v.installments ?? []
         faceIDEnabled = v.faceIDEnabled
         pinEnabled = v.pinEnabled ?? false
         autoDetectEnabled = v.autoDetectEnabled

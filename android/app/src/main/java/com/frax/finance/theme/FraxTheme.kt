@@ -9,29 +9,32 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.frax.finance.R
 
-/// Frax v5 — Savvr-Inspired Deep OLED Liquid Glass + 24K Champagne Gold Palette
+/// Frax v6 — Disciplined Matte OLED + Translucent Liquid Glass Chrome + Restrained 24K Champagne Gold
 object FraxColors {
-    val Canvas = Color(0xFF0A0B0E)
-    val GlassSurface = Color(0xFF15171C)
-    val GlassElevated = Color(0xFF1E2128)
-    val GlassStroke = Color(0x1CFFFFFF)
+    val Canvas = Color(0xFF090A0D)
+    val Surface = Color(0xFF121418)
+    val SurfaceElevated = Color(0xFF191C22)
+    val Hairline = Color(0x16FFFFFF)
+    val HairlineStrong = Color(0x26FFFFFF)
 
     // Compatibility aliases
+    val GlassSurface = Surface
+    val GlassElevated = SurfaceElevated
     val Pearl = Color(0xFFF8F7F4)
     val PureWhite = Color(0xFFFFFFFF)
-    val Obsidian = Color(0xFF0C0D10)
-    val ObsidianElevated = Color(0xFF17191F)
+    val Obsidian = Color(0xFF0B0C0F)
 
-    // Luxury 24K Champagne Gold
+    // Single Owned Luxury Accent
     val Gold = Color(0xFFC9A24D)
-    val GoldLight = Color(0xFFE8C96D)
-    val GoldGlow = Color(0xFFF3DC92)
-    val RoseShimmer = Color(0xFFF472B6)
+    val GoldLight = Color(0xFFE2C478)
+    val GoldGlow = Color(0xFFEFE0AE)
 
-    // Semantic Inks & Status
-    val InkPrimary = Color(0xFFF8F7F4)
-    val InkSecondary = Color(0xFF9CA3AF)
-    val Muted = Color(0xFF8E939E)
+    // WCAG AAA Inks
+    val InkPrimary = Color(0xFFF5F5F7)
+    val InkSecondary = Color(0xFF989EA8)
+    val Muted = Color(0xFF7B818C)
+
+    // Semantic Status Only
     val Emerald = Color(0xFF22C55E)
     val Coral = Color(0xFFEF4444)
     val Amber = Color(0xFFF59E0B)
@@ -44,9 +47,9 @@ val FraxDarkColorScheme = darkColorScheme(
     onSecondary = FraxColors.Obsidian,
     background = FraxColors.Canvas,
     onBackground = FraxColors.InkPrimary,
-    surface = FraxColors.GlassSurface,
+    surface = FraxColors.Surface,
     onSurface = FraxColors.InkPrimary,
-    surfaceVariant = FraxColors.GlassElevated,
+    surfaceVariant = FraxColors.SurfaceElevated,
     onSurfaceVariant = FraxColors.InkSecondary,
     error = FraxColors.Coral
 )

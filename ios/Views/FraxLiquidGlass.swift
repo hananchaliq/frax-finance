@@ -1,6 +1,16 @@
 import SwiftUI
 
-/// Native iOS 26 Liquid Glass Container with graceful refractive glass fallback on iOS 17–25
+/// Tactile press button style (make-interfaces-feel-better: 0.97 scale, crisp opacity, zero layout shift)
+struct FraxTactileButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
+            .opacity(configuration.isPressed ? 0.86 : 1.0)
+            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
+    }
+}
+
+/// Native iOS 26 GlassEffectContainer wrapper (liquid-glass-design skill: ALWAYS group sibling glass views!)
 struct FraxGlassContainer<Content: View>: View {
     let spacing: CGFloat
     @ViewBuilder let content: () -> Content
@@ -25,134 +35,84 @@ struct FraxGlassContainer<Content: View>: View {
     }
 }
 
-/// Refractive Liquid Glass Surface Modifier (Powers every card, tile, pill & floating sheet in Frax)
-struct FraxLiquidGlassCardModifier: ViewModifier {
-    var cornerRadius: CGFloat = 22
-    var glowColor: Color? = nil
-    var interactive: Bool = false
-    var useNativeGlass: Bool = false
+/// Clean Matte OLED Content Card (ui-unslop: NO muddy foggy top gradient, NO gratuitous radial glow blobs!)
+/// Reserves real Liquid Glass strictly for floating interactive chrome & navigation layers.
+struct FraxSurfaceCardModifier: ViewModifier {
+    var cornerRadius: CGFloat = 20
+    var elevated: Bool = false
 
     func body(content: Content) -> some View {
-        #if compiler(>=6.2)
-        if useNativeGlass, #available(iOS 26.0, *) {
-            content
-                .background {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .fill(FraxTheme.glassSurface.opacity(0.42))
-                }
-                .glassEffect(
-                    interactive ? .regular.tint(FraxTheme.obsidian.opacity(0.35)).interactive() : .regular.tint(FraxTheme.obsidian.opacity(0.35)),
-                    in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                )
-        } else {
-            fallbackGlass(content)
-        }
-        #else
-        fallbackGlass(content)
-        #endif
-    }
-
-    private func fallbackGlass(_ content: Content) -> some View {
         content
-            .background {
-                ZStack {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .fill(.ultraThinMaterial)
-                        .environment(\.colorScheme, .dark)
-
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    Color(hex: "1F222A").opacity(0.76),
-                                    Color(hex: "121419").opacity(0.88)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-
-                    if let glowColor {
-                        RadialGradient(
-                            colors: [glowColor.opacity(0.24), Color.clear],
-                            center: .topTrailing,
-                            startRadius: 8,
-                            endRadius: 200
-                        )
-                        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                    }
-
-                    // Specular top caustic sheen
-                    LinearGradient(
-                        colors: [Color.white.opacity(0.11), Color.clear],
-                        startPoint: .top,
-                        endPoint: .center
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                }
-            }
+            .background(
+                elevated ? FraxTheme.surfaceElevated : FraxTheme.surface,
+                in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            )
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(0.22),
-                                (glowColor ?? FraxTheme.goldLight).opacity(0.16),
-                                Color.white.opacity(0.05)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 0.9
-                    )
+                    .stroke(FraxTheme.hairline, lineWidth: 0.75)
             )
-            .shadow(color: .black.opacity(0.35), radius: 14, x: 0, y: 8)
     }
 }
 
 extension View {
-    func fraxGlassCard(cornerRadius: CGFloat = 22, glow: Color? = nil, interactive: Bool = false, nativeGlass: Bool = false) -> some View {
-        modifier(FraxLiquidGlassCardModifier(cornerRadius: cornerRadius, glowColor: glow, interactive: interactive, useNativeGlass: nativeGlass))
+    /// Clean Matte OLED card for content (zero AI-slop glow/fog)
+    func fraxGlassCard(cornerRadius: CGFloat = 20, glow: Color? = nil, interactive: Bool = false, nativeGlass: Bool = false) -> some View {
+        modifier(FraxSurfaceCardModifier(cornerRadius: cornerRadius))
     }
 
+    /// True Native iOS 26 Liquid Glass Capsule (ONLY for floating navigation bars, floating controls & interactive toolbars!)
     @ViewBuilder
-    func fraxNativeGlassCapsule(tint: Color = FraxTheme.obsidian.opacity(0.5), interactive: Bool = true) -> some View {
+    func fraxNativeGlassCapsule(tint: Color = Color(hex: "14161C").opacity(0.65), interactive: Bool = true) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             self.glassEffect(
                 interactive ? .regular.tint(tint).interactive() : .regular.tint(tint),
-                in: Capsule()
+                in: .capsule
             )
         } else {
             self
                 .background(.ultraThinMaterial, in: Capsule())
                 .background(tint, in: Capsule())
-                .overlay(
-                    Capsule().stroke(
-                        LinearGradient(colors: [.white.opacity(0.26), FraxTheme.goldLight.opacity(0.22), .white.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                        lineWidth: 0.9
-                    )
-                )
+                .overlay(Capsule().stroke(FraxTheme.hairlineStrong, lineWidth: 0.75))
         }
         #else
         self
             .background(.ultraThinMaterial, in: Capsule())
             .background(tint, in: Capsule())
-            .overlay(
-                Capsule().stroke(
-                    LinearGradient(colors: [.white.opacity(0.26), FraxTheme.goldLight.opacity(0.22), .white.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    lineWidth: 0.9
-                )
+            .overlay(Capsule().stroke(FraxTheme.hairlineStrong, lineWidth: 0.75))
+        #endif
+    }
+
+    /// True Native iOS 26 Liquid Glass Circle (for floating circular toolbar controls & center '+' FAB)
+    @ViewBuilder
+    func fraxNativeGlassCircle(tint: Color = Color(hex: "181B22").opacity(0.65), interactive: Bool = true) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            self.glassEffect(
+                interactive ? .regular.tint(tint).interactive() : .regular.tint(tint),
+                in: .circle
             )
+        } else {
+            self
+                .background(.ultraThinMaterial, in: Circle())
+                .background(tint, in: Circle())
+                .overlay(Circle().stroke(FraxTheme.hairlineStrong, lineWidth: 0.75))
+        }
+        #else
+        self
+            .background(.ultraThinMaterial, in: Circle())
+            .background(tint, in: Circle())
+            .overlay(Circle().stroke(FraxTheme.hairlineStrong, lineWidth: 0.75))
         #endif
     }
 }
 
-/// Exact Savvr-style Circular Liquid Glass Icon Button (Top bar 5 actions & header '+')
+/// Real Native Liquid Glass Circular Icon Control (44pt minimum accessible touch target!)
 struct FraxGlassCircleButton: View {
     let icon: String
-    var size: CGFloat = 38
+    var size: CGFloat = 40
     var isAccent: Bool = false
+    var accessibilityLabelText: String = ""
     let action: () -> Void
 
     var body: some View {
@@ -161,31 +121,22 @@ struct FraxGlassCircleButton: View {
             action()
         } label: {
             Image(systemName: icon)
-                .font(.system(size: size * 0.44, weight: isAccent ? .bold : .semibold))
-                .foregroundStyle(isAccent ? FraxTheme.obsidian : Color.white.opacity(0.88))
+                .font(.system(size: 16, weight: isAccent ? .bold : .semibold))
+                .foregroundStyle(isAccent ? FraxTheme.obsidian : FraxTheme.inkPrimary)
                 .frame(width: size, height: size)
-                .background {
-                    if isAccent {
-                        Circle()
-                            .fill(LinearGradient(colors: [FraxTheme.goldGlow, FraxTheme.goldLight, FraxTheme.gold], startPoint: .topLeading, endPoint: .bottomTrailing))
-                            .shadow(color: FraxTheme.goldLight.opacity(0.45), radius: 10, y: 2)
-                    } else {
-                        Circle()
-                            .fill(Color(hex: "1C1F26").opacity(0.82))
-                    }
-                }
-                .overlay(
-                    Circle().stroke(
-                        isAccent ? Color.white.opacity(0.45) : Color.white.opacity(0.14),
-                        lineWidth: 0.85
-                    )
+                .fraxNativeGlassCircle(
+                    tint: isAccent ? FraxTheme.goldLight.opacity(0.92) : Color(hex: "181B22").opacity(0.62),
+                    interactive: true
                 )
         }
-        .buttonStyle(.plain)
+        .frame(minWidth: 44, minHeight: 44)
+        .contentShape(Circle())
+        .buttonStyle(FraxTactileButtonStyle())
+        .accessibilityLabel(accessibilityLabelText.isEmpty ? icon : accessibilityLabelText)
     }
 }
 
-/// Exact Savvr-style Top 3-Segment / 2-Segment Liquid Glass Switcher with spring glide
+/// Concentric Segmented Control (outer radius 16pt = inner 12pt + 4pt padding — make-interfaces-feel-better!)
 struct FraxGlassSegmentedControl: View {
     let items: [String]
     @Binding var selectedIndex: Int
@@ -197,7 +148,7 @@ struct FraxGlassSegmentedControl: View {
                 let isActive = selectedIndex == idx
                 Button {
                     UISelectionFeedbackGenerator().selectionChanged()
-                    withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
                         selectedIndex = idx
                     }
                 } label: {
@@ -205,22 +156,22 @@ struct FraxGlassSegmentedControl: View {
                         .font(isActive ? FraxFont.bold(13) : FraxFont.medium(13))
                         .foregroundStyle(isActive ? FraxTheme.obsidian : FraxTheme.inkSecondary)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.82)
+                        .minimumScaleFactor(0.84)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 11)
+                        .frame(minHeight: 38)
                         .background {
                             if isActive {
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .fill(LinearGradient(colors: [FraxTheme.goldGlow, FraxTheme.goldLight], startPoint: .top, endPoint: .bottom))
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(FraxTheme.goldLight)
                                     .matchedGeometryEffect(id: "SEG_GLIDE", in: segNS)
-                                    .shadow(color: FraxTheme.goldLight.opacity(0.32), radius: 8, y: 2)
                             }
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(FraxTactileButtonStyle())
             }
         }
         .padding(4)
-        .fraxGlassCard(cornerRadius: 18)
+        .background(FraxTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(FraxTheme.hairline, lineWidth: 0.75))
     }
 }

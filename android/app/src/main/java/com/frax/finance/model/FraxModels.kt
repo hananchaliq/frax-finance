@@ -1,6 +1,9 @@
 package com.frax.finance.model
 
 import androidx.annotation.DrawableRes
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.frax.finance.R
 import java.text.NumberFormat
 import java.util.Locale
@@ -51,10 +54,75 @@ data class CreditCardAccount(
     val assetName: String = "card_bca_tahapan"
 )
 
+enum class AssetClass(val label: String) {
+    STOCK("Saham"),
+    GOLD("Emas"),
+    CRYPTO("Crypto"),
+    DEPOSIT("Deposito"),
+    MUTUAL_FUND("Reksa Dana")
+}
+
+data class AssetHolding(
+    val id: String = UUID.randomUUID().toString(),
+    val symbol: String,
+    val name: String,
+    val assetClass: AssetClass,
+    val investedAmount: Double,
+    val currentValue: Double,
+    val quantityLabel: String
+) {
+    val profitLoss: Double get() = currentValue - investedAmount
+    val roiPercent: Double get() = if (investedAmount > 0) ((currentValue - investedAmount) / investedAmount) * 100.0 else 0.0
+}
+
+data class SavingsGoal(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String,
+    val targetAmount: Double,
+    val savedAmount: Double,
+    val targetDateLabel: String
+) {
+    val progress: Float get() = if (targetAmount > 0) (savedAmount / targetAmount).toFloat().coerceIn(0f, 1f) else 0f
+}
+
+data class CategoryBudget(
+    val id: String = UUID.randomUUID().toString(),
+    val categoryName: String,
+    val monthlyLimit: Double
+)
+
+enum class DebtDirection(val label: String) { PAYABLE("Hutang"), RECEIVABLE("Piutang") }
+
+data class DebtItem(
+    val id: String = UUID.randomUUID().toString(),
+    val personName: String,
+    val note: String,
+    val totalAmount: Double,
+    val paidAmount: Double,
+    val dueDateLabel: String,
+    val direction: DebtDirection
+) {
+    val remaining: Double get() = (totalAmount - paidAmount).coerceAtLeast(0.0)
+    val progress: Float get() = if (totalAmount > 0) (paidAmount / totalAmount).toFloat().coerceIn(0f, 1f) else 0f
+}
+
+data class InstallmentItem(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String,
+    val provider: String,
+    val monthlyAmount: Double,
+    val paidMonths: Int,
+    val totalMonths: Int,
+    val billingDay: Int
+) {
+    val remainingMonths: Int get() = (totalMonths - paidMonths).coerceAtLeast(0)
+    val remainingTotal: Double get() = remainingMonths * monthlyAmount
+    val progress: Float get() = if (totalMonths > 0) (paidMonths.toFloat() / totalMonths.toFloat()).coerceIn(0f, 1f) else 0f
+}
+
 data class CategoryItem(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
-    val emoji: String,
     val kind: TransactionType = TransactionType.EXPENSE
 )
 
@@ -63,6 +131,13 @@ data class ChatMessage(
     val isUser: Boolean,
     val text: String,
     val timestampMillis: Long = System.currentTimeMillis()
+)
+
+data class CashflowBucket(
+    val id: String,
+    val label: String,
+    val income: Double,
+    val expense: Double
 )
 
 enum class TransactionType { EXPENSE, INCOME, TRANSFER }
@@ -126,33 +201,55 @@ data class BankBrandPreset(
 )
 
 val DEFAULT_CATEGORIES = listOf(
-    CategoryItem(name = "Belanja", emoji = "🛍️", kind = TransactionType.EXPENSE),
-    CategoryItem(name = "Hiburan", emoji = "🎬", kind = TransactionType.EXPENSE),
-    CategoryItem(name = "Kebutuhan Pokok", emoji = "🛒", kind = TransactionType.EXPENSE),
-    CategoryItem(name = "Kesehatan", emoji = "💊", kind = TransactionType.EXPENSE),
-    CategoryItem(name = "Makanan", emoji = "🍔", kind = TransactionType.EXPENSE),
-    CategoryItem(name = "Pendidikan", emoji = "📚", kind = TransactionType.EXPENSE),
-    CategoryItem(name = "Utilitas", emoji = "💡", kind = TransactionType.EXPENSE),
-    CategoryItem(name = "Langganan AI", emoji = "🤖", kind = TransactionType.EXPENSE),
-    CategoryItem(name = "Investasi", emoji = "📈", kind = TransactionType.INCOME),
-    CategoryItem(name = "Gaji Pokok", emoji = "💰", kind = TransactionType.INCOME)
+    CategoryItem(name = "Makanan", kind = TransactionType.EXPENSE),
+    CategoryItem(name = "Kebutuhan Pokok", kind = TransactionType.EXPENSE),
+    CategoryItem(name = "Belanja", kind = TransactionType.EXPENSE),
+    CategoryItem(name = "Transportasi", kind = TransactionType.EXPENSE),
+    CategoryItem(name = "Hiburan", kind = TransactionType.EXPENSE),
+    CategoryItem(name = "Kesehatan", kind = TransactionType.EXPENSE),
+    CategoryItem(name = "Utilitas", kind = TransactionType.EXPENSE),
+    CategoryItem(name = "Langganan AI", kind = TransactionType.EXPENSE),
+    CategoryItem(name = "Pendidikan", kind = TransactionType.EXPENSE),
+    CategoryItem(name = "Investasi", kind = TransactionType.INCOME),
+    CategoryItem(name = "Gaji Pokok", kind = TransactionType.INCOME)
 )
 
-fun emojiForCategory(category: String): String {
+/// 100% Vector Material Icons — ZERO Emojis as structural icons!
+fun iconForCategory(category: String): ImageVector {
     val l = category.lowercase()
     return when {
-        l.contains("makan") || l.contains("kopi") || l.contains("minum") -> "🍔"
-        l.contains("belanja") -> "🛍️"
-        l.contains("hiburan") || l.contains("stream") -> "🎬"
-        l.contains("pokok") -> "🛒"
-        l.contains("sehat") -> "💊"
-        l.contains("didik") -> "📚"
-        l.contains("listrik") || l.contains("util") || l.contains("air") -> "💡"
-        l.contains("ai") || l.contains("langganan") -> "🤖"
-        l.contains("invest") || l.contains("gaji") -> "📈"
-        l.contains("transfer") -> "⇄"
-        else -> "💳"
+        l.contains("makan") || l.contains("kopi") || l.contains("minum") -> Icons.Default.Restaurant
+        l.contains("belanja") -> Icons.Default.ShoppingBag
+        l.contains("transport") || l.contains("bensin") -> Icons.Default.DirectionsCar
+        l.contains("hiburan") || l.contains("stream") -> Icons.Default.Movie
+        l.contains("pokok") -> Icons.Default.ShoppingCart
+        l.contains("sehat") -> Icons.Default.MedicalServices
+        l.contains("didik") -> Icons.Default.MenuBook
+        l.contains("listrik") || l.contains("util") || l.contains("air") -> Icons.Default.Bolt
+        l.contains("ai") || l.contains("langganan") -> Icons.Default.AutoAwesome
+        l.contains("invest") -> Icons.Default.ShowChart
+        l.contains("gaji") -> Icons.Default.Payments
+        l.contains("cicilan") -> Icons.Default.EventRepeat
+        l.contains("goal") -> Icons.Default.Adjust
+        l.contains("transfer") -> Icons.Default.SwapHoriz
+        l.contains("cc") || l.contains("kredit") -> Icons.Default.CreditCard
+        else -> Icons.Default.LocalOffer
     }
+}
+
+fun iconForAccountType(type: AccountType): ImageVector = when (type) {
+    AccountType.BANK -> Icons.Default.AccountBalance
+    AccountType.EWALLET -> Icons.Default.Smartphone
+    AccountType.EMONEY -> Icons.Default.Contactless
+    AccountType.CASH -> Icons.Default.Payments
+}
+
+fun iconForAssetClass(assetClass: AssetClass): ImageVector = when (assetClass) {
+    AssetClass.STOCK -> Icons.Default.ShowChart
+    AssetClass.GOLD -> Icons.Default.Hexagon
+    AssetClass.CRYPTO -> Icons.Default.CurrencyBitcoin
+    AssetClass.DEPOSIT -> Icons.Default.AccountBalance
+    AssetClass.MUTUAL_FUND -> Icons.Default.PieChart
 }
 
 val ALL_ACCOUNT_PRESETS = listOf(

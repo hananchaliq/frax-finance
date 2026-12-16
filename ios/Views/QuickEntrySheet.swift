@@ -19,7 +19,8 @@ struct PendingConfirmation: Identifiable {
     let noteText: String
 }
 
-/// Exact Savvr "Tambah Transaksi" Liquid Glass Modal (savvr_08.png) + Voice AI & Receipt OCR!
+/// Complete Multi-Modal Tambah Transaksi (Pengeluaran / Pemasukan / Transfer Dari->Ke / Bayar CC + Voice AI + Apple Vision OCR)
+/// Zero emojis — 100% vector SF Symbols & accessible hit targets.
 struct QuickEntrySheet: View {
     @EnvironmentObject var store: FraxStore
     @Environment(\.dismiss) private var dismiss
@@ -28,11 +29,11 @@ struct QuickEntrySheet: View {
     @StateObject private var speech = SpeechInputService()
 
     @State private var txKind: Int = 0 // 0=Pengeluaran, 1=Pemasukan, 2=Transfer, 3=Bayar CC
-    @State private var sourceSegment: Int = 0 // 0=Dompet, 1=Kartu Kredit
     @State private var amountText: String = ""
     @State private var merchantNote: String = ""
     @State private var selectedAccountId: UUID?
     @State private var targetAccountId: UUID?
+    @State private var selectedCreditCardId: UUID?
     @State private var selectedCategory: String = "Makanan"
     @State private var isToday: Bool = true
     @State private var scanItem: PhotosPickerItem?
@@ -59,13 +60,12 @@ struct QuickEntrySheet: View {
             FraxTheme.canvas.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Header: "Tambah Transaksi" + Circular Glass 'X'
                 HStack {
                     Text("Tambah Transaksi")
                         .font(FraxFont.bold(22))
                         .foregroundStyle(FraxTheme.inkPrimary)
                     Spacer()
-                    FraxGlassCircleButton(icon: "xmark", size: 36) { dismiss() }
+                    FraxGlassCircleButton(icon: "xmark", size: 36, accessibilityLabelText: "Tutup") { dismiss() }
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 16)
@@ -73,30 +73,29 @@ struct QuickEntrySheet: View {
 
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 16) {
-                        // Exact Savvr 4 Type Pills: Pengeluaran (Red) | Pemasukan | Transfer | Bayar CC
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 ForEach(Array(txKindLabels.enumerated()), id: \.offset) { idx, label in
                                     let active = txKind == idx
                                     Button {
                                         UISelectionFeedbackGenerator().selectionChanged()
-                                        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) { txKind = idx }
+                                        withAnimation(.easeOut(duration: 0.2)) { txKind = idx }
                                     } label: {
                                         Text(label)
                                             .font(active ? FraxFont.bold(13) : FraxFont.medium(13))
                                             .foregroundStyle(active ? (idx == 0 ? .white : FraxTheme.obsidian) : FraxTheme.inkSecondary)
                                             .padding(.horizontal, 16)
                                             .padding(.vertical, 10)
-                                            .background(active ? (idx == 0 ? FraxTheme.coral : (idx == 1 ? FraxTheme.emerald : FraxTheme.goldLight)) : Color(hex: "1B1E24"), in: Capsule())
-                                            .overlay(Capsule().stroke(Color.white.opacity(active ? 0.25 : 0.1), lineWidth: 0.8))
+                                            .background(active ? (idx == 0 ? FraxTheme.coral : (idx == 1 ? FraxTheme.emerald : FraxTheme.goldLight)) : FraxTheme.surface, in: Capsule())
+                                            .overlay(Capsule().stroke(active ? Color.clear : FraxTheme.hairline, lineWidth: 0.75))
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(FraxTactileButtonStyle())
                                 }
                             }
                             .padding(.horizontal, 18)
                         }
 
-                        // Smart Input Bar: Manual | Asisten Suara | Foto Nota OCR | Tempel Mutasi
+                        // Multi-modal Capture Strip
                         HStack(spacing: 8) {
                             smartCaptureChip(title: "Manual", icon: "keyboard", active: mode == .manual) { mode = .manual }
                             smartCaptureChip(title: speech.isRecording ? "Stop" : "Suara", icon: "mic.fill", active: mode == .voice) {
@@ -111,8 +110,8 @@ struct QuickEntrySheet: View {
                                 .foregroundStyle(FraxTheme.goldLight)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 9)
-                                .background(FraxTheme.gold.opacity(0.14), in: Capsule())
-                                .overlay(Capsule().stroke(FraxTheme.goldLight.opacity(0.32), lineWidth: 0.8))
+                                .background(FraxTheme.surface, in: Capsule())
+                                .overlay(Capsule().stroke(FraxTheme.goldLight.opacity(0.32), lineWidth: 0.75))
                             }
                             .onChange(of: scanItem) { _, newItem in
                                 Task {
@@ -131,13 +130,11 @@ struct QuickEntrySheet: View {
 
                         if mode == .voice {
                             VStack(spacing: 8) {
-                                Text(speech.isRecording ? "Mendengarkan... ucapkan mis. \"kopi 35 ribu\"" : "Ketuk tombol Suara untuk mulai berbicara")
+                                Text(speech.isRecording ? "Mendengarkan... ucapkan mis. \"kopi 35 ribu\"" : "Ketuk Suara untuk mulai berbicara")
                                     .font(FraxFont.medium(12))
                                     .foregroundStyle(FraxTheme.goldLight)
                                 if !speech.transcript.isEmpty {
-                                    Text("\"\(speech.transcript)\"")
-                                        .font(FraxFont.bold(14))
-                                        .foregroundStyle(FraxTheme.inkPrimary)
+                                    Text("\"\(speech.transcript)\"").font(FraxFont.bold(14)).foregroundStyle(FraxTheme.inkPrimary)
                                 }
                             }
                             .frame(maxWidth: .infinity)
@@ -148,22 +145,20 @@ struct QuickEntrySheet: View {
                             TextEditor(text: $pasteText)
                                 .scrollContentBackground(.hidden)
                                 .foregroundStyle(FraxTheme.inkPrimary)
-                                .frame(height: 90)
+                                .frame(height: 88)
                                 .padding(10)
                                 .fraxGlassCard(cornerRadius: 16)
                                 .padding(.horizontal, 18)
                         }
 
-                        // Exact Savvr Giant "Jumlah Rp 0" Liquid Glass Card
+                        // Giant Jumlah Card
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Jumlah")
                                 .font(FraxFont.medium(13))
                                 .foregroundStyle(accentColorForKind)
                             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                Text("Rp")
-                                    .font(FraxFont.bold(24))
-                                    .foregroundStyle(FraxTheme.inkSecondary)
-                                TextField("", text: $amountText, prompt: Text("0").foregroundStyle(FraxTheme.inkSecondary.opacity(0.6)))
+                                Text("Rp").font(FraxFont.bold(24)).foregroundStyle(FraxTheme.inkSecondary)
+                                TextField("", text: $amountText, prompt: Text("0").foregroundStyle(FraxTheme.mutedInk))
                                     .font(FraxFont.extraBold(34))
                                     .monospacedDigit()
                                     .keyboardType(.numberPad)
@@ -174,13 +169,9 @@ struct QuickEntrySheet: View {
                         .fraxGlassCard(cornerRadius: 20)
                         .padding(.horizontal, 18)
 
-                        // Exact Savvr "Dompet | Kartu Kredit" Segmented Switch
-                        FraxGlassSegmentedControl(items: ["Dompet", "Kartu Kredit"], selectedIndex: $sourceSegment)
-                            .padding(.horizontal, 18)
-
-                        // Exact Savvr Dompet Pills + Selected Account Card
+                        // Source Wallet Selector (Vector SF Symbols, ZERO emojis!)
                         VStack(alignment: .leading, spacing: 10) {
-                            Text(sourceSegment == 0 ? "Dompet" : "Kartu Kredit")
+                            Text(txKind == 2 ? "Dari Dompet" : "Sumber Dana")
                                 .font(FraxFont.medium(13))
                                 .foregroundStyle(FraxTheme.inkSecondary)
                                 .padding(.horizontal, 18)
@@ -189,149 +180,165 @@ struct QuickEntrySheet: View {
                                 HStack(spacing: 8) {
                                     ForEach(store.accounts) { acc in
                                         let active = selectedAccount?.id == acc.id
-                                        Button {
-                                            selectedAccountId = acc.id
-                                        } label: {
+                                        Button { selectedAccountId = acc.id } label: {
                                             HStack(spacing: 6) {
-                                                Text(acc.type == .bank ? "🏛️" : "📱")
-                                                    .font(.system(size: 13))
-                                                Text(acc.institution)
-                                                    .font(active ? FraxFont.bold(13) : FraxFont.medium(13))
-                                                    .foregroundStyle(active ? FraxTheme.obsidian : FraxTheme.inkPrimary)
+                                                Image(systemName: symbolForAccountType(acc.type)).font(.system(size: 12, weight: .semibold))
+                                                Text(acc.institution).font(active ? FraxFont.bold(13) : FraxFont.medium(13))
                                             }
+                                            .foregroundStyle(active ? FraxTheme.obsidian : FraxTheme.inkPrimary)
                                             .padding(.horizontal, 14)
                                             .padding(.vertical, 10)
-                                            .background(active ? FraxTheme.goldLight : Color(hex: "1B1E24"), in: Capsule())
-                                            .overlay(Capsule().stroke(Color.white.opacity(active ? 0.35 : 0.1), lineWidth: 0.8))
+                                            .background(active ? FraxTheme.goldLight : FraxTheme.surface, in: Capsule())
+                                            .overlay(Capsule().stroke(active ? Color.clear : FraxTheme.hairline, lineWidth: 0.75))
                                         }
-                                        .buttonStyle(.plain)
+                                        .buttonStyle(FraxTactileButtonStyle())
                                     }
                                 }
-                                .padding(.horizontal, 18)
-                            }
-
-                            if let acc = selectedAccount {
-                                HStack(spacing: 12) {
-                                    Text(acc.type == .bank ? "🏛️" : "📱")
-                                        .font(.system(size: 18))
-                                        .frame(width: 42, height: 42)
-                                        .background(Color.white.opacity(0.08), in: Circle())
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(acc.institution)
-                                            .font(FraxFont.bold(15))
-                                            .foregroundStyle(FraxTheme.inkPrimary)
-                                        Text(formatCompactIDR(acc.balance, masked: store.hideBalances))
-                                            .font(FraxFont.medium(12))
-                                            .monospacedDigit()
-                                            .foregroundStyle(FraxTheme.inkSecondary)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundStyle(FraxTheme.inkSecondary)
-                                }
-                                .padding(14)
-                                .fraxGlassCard(cornerRadius: 18)
                                 .padding(.horizontal, 18)
                             }
                         }
 
-                        // Exact Savvr Kategori Chips
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack {
+                        // Real Destination Wallet Picker for Transfer
+                        if txKind == 2 {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("Ke Dompet Tujuan")
+                                    .font(FraxFont.medium(13))
+                                    .foregroundStyle(FraxTheme.inkSecondary)
+                                    .padding(.horizontal, 18)
+
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 8) {
+                                        ForEach(store.accounts.filter { $0.id != selectedAccount?.id }) { acc in
+                                            let active = targetAccountId == acc.id
+                                            Button { targetAccountId = acc.id } label: {
+                                                HStack(spacing: 6) {
+                                                    Image(systemName: symbolForAccountType(acc.type)).font(.system(size: 12, weight: .semibold))
+                                                    Text(acc.institution).font(active ? FraxFont.bold(13) : FraxFont.medium(13))
+                                                }
+                                                .foregroundStyle(active ? FraxTheme.obsidian : FraxTheme.inkPrimary)
+                                                .padding(.horizontal, 14)
+                                                .padding(.vertical, 10)
+                                                .background(active ? FraxTheme.goldLight : FraxTheme.surface, in: Capsule())
+                                                .overlay(Capsule().stroke(active ? Color.clear : FraxTheme.hairline, lineWidth: 0.75))
+                                            }
+                                            .buttonStyle(FraxTactileButtonStyle())
+                                        }
+                                    }
+                                    .padding(.horizontal, 18)
+                                }
+                            }
+                        }
+
+                        // Real Credit Card Picker for Bayar CC
+                        if txKind == 3 && !store.creditCards.isEmpty {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("Pilih Kartu Kredit")
+                                    .font(FraxFont.medium(13))
+                                    .foregroundStyle(FraxTheme.inkSecondary)
+                                    .padding(.horizontal, 18)
+
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 8) {
+                                        ForEach(store.creditCards) { cc in
+                                            let active = (selectedCreditCardId ?? store.creditCards.first?.id) == cc.id
+                                            Button { selectedCreditCardId = cc.id } label: {
+                                                HStack(spacing: 6) {
+                                                    Image(systemName: "creditcard.fill").font(.system(size: 12, weight: .semibold))
+                                                    Text("\(cc.cardTitle) • \(formatCompactIDR(cc.usedAmount))").font(active ? FraxFont.bold(13) : FraxFont.medium(13))
+                                                }
+                                                .foregroundStyle(active ? FraxTheme.obsidian : FraxTheme.inkPrimary)
+                                                .padding(.horizontal, 14)
+                                                .padding(.vertical, 10)
+                                                .background(active ? FraxTheme.goldLight : FraxTheme.surface, in: Capsule())
+                                                .overlay(Capsule().stroke(active ? Color.clear : FraxTheme.hairline, lineWidth: 0.75))
+                                            }
+                                            .buttonStyle(FraxTactileButtonStyle())
+                                        }
+                                    }
+                                    .padding(.horizontal, 18)
+                                }
+                            }
+                        }
+
+                        // Category Selector (Vector SF Symbols!)
+                        if txKind < 2 {
+                            VStack(alignment: .leading, spacing: 10) {
                                 Text("Kategori")
                                     .font(FraxFont.medium(13))
                                     .foregroundStyle(FraxTheme.inkSecondary)
-                                Spacer()
-                                Text("+ Tambah Kategori")
-                                    .font(FraxFont.bold(12))
-                                    .foregroundStyle(FraxTheme.goldLight)
-                            }
-                            .padding(.horizontal, 18)
+                                    .padding(.horizontal, 18)
 
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 8) {
-                                    ForEach(store.categories.prefix(8)) { cat in
-                                        let active = selectedCategory == cat.name
-                                        Button {
-                                            selectedCategory = cat.name
-                                        } label: {
-                                            HStack(spacing: 6) {
-                                                Text(cat.emoji).font(.system(size: 13))
-                                                Text(cat.name)
-                                                    .font(active ? FraxFont.bold(13) : FraxFont.medium(13))
-                                                    .foregroundStyle(active ? FraxTheme.obsidian : FraxTheme.inkPrimary)
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 8) {
+                                        ForEach(store.categories) { cat in
+                                            let active = selectedCategory == cat.name
+                                            Button { selectedCategory = cat.name } label: {
+                                                HStack(spacing: 6) {
+                                                    Image(systemName: cat.sfSymbol).font(.system(size: 12, weight: .semibold))
+                                                    Text(cat.name).font(active ? FraxFont.bold(13) : FraxFont.medium(13))
+                                                }
+                                                .foregroundStyle(active ? FraxTheme.obsidian : FraxTheme.inkPrimary)
+                                                .padding(.horizontal, 14)
+                                                .padding(.vertical, 10)
+                                                .background(active ? FraxTheme.goldLight : FraxTheme.surface, in: Capsule())
+                                                .overlay(Capsule().stroke(active ? Color.clear : FraxTheme.hairline, lineWidth: 0.75))
                                             }
-                                            .padding(.horizontal, 14)
-                                            .padding(.vertical, 10)
-                                            .background(active ? FraxTheme.goldLight : Color(hex: "1B1E24"), in: Capsule())
-                                            .overlay(Capsule().stroke(Color.white.opacity(active ? 0.35 : 0.1), lineWidth: 0.8))
+                                            .buttonStyle(FraxTactileButtonStyle())
                                         }
-                                        .buttonStyle(.plain)
                                     }
+                                    .padding(.horizontal, 18)
                                 }
-                                .padding(.horizontal, 18)
-                            }
 
-                            TextField("", text: $merchantNote, prompt: Text("Catatan / Nama Merchant (opsional)").foregroundStyle(FraxTheme.inkSecondary))
-                                .font(FraxFont.medium(14))
-                                .foregroundStyle(FraxTheme.inkPrimary)
-                                .padding(14)
-                                .fraxGlassCard(cornerRadius: 16)
-                                .padding(.horizontal, 18)
+                                TextField("", text: $merchantNote, prompt: Text("Catatan / Nama Merchant (opsional)").foregroundStyle(FraxTheme.inkSecondary))
+                                    .font(FraxFont.medium(14))
+                                    .foregroundStyle(FraxTheme.inkPrimary)
+                                    .padding(14)
+                                    .fraxGlassCard(cornerRadius: 14)
+                                    .padding(.horizontal, 18)
+                            }
                         }
 
-                        // Exact Savvr "Tanggal" Hari Ini | Kemarin + Date/Time Badges
+                        // Date Selector
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("Tanggal")
-                                .font(FraxFont.medium(13))
-                                .foregroundStyle(FraxTheme.inkSecondary)
+                            Text("Tanggal").font(FraxFont.medium(13)).foregroundStyle(FraxTheme.inkSecondary)
                             HStack(spacing: 8) {
                                 dateChip(title: "Hari Ini", active: isToday) { isToday = true }
                                 dateChip(title: "Kemarin", active: !isToday) { isToday = false }
                                 Spacer()
-                                Text(Date().formatted(date: .abbreviated, time: .shortened))
+                                let chosenDate = isToday ? Date() : (Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date())
+                                Text(chosenDate.formatted(date: .abbreviated, time: .shortened))
                                     .font(FraxFont.medium(12))
                                     .monospacedDigit()
                                     .foregroundStyle(FraxTheme.inkSecondary)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 8)
-                                    .background(Color(hex: "1B1E24"), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                             }
                         }
                         .padding(.horizontal, 18)
 
                         if let statusMsg {
-                            Text(statusMsg)
-                                .font(FraxFont.medium(12))
-                                .foregroundStyle(FraxTheme.coral)
-                                .padding(.horizontal, 18)
+                            Text(statusMsg).font(FraxFont.medium(12)).foregroundStyle(FraxTheme.coral).padding(.horizontal, 18)
                         }
                     }
                     .padding(.bottom, 24)
                 }
 
-                // Fixed Gold Save CTA
-                Button {
-                    saveTransaction()
-                } label: {
+                Button(action: saveTransaction) {
                     Text("Simpan Transaksi")
                         .font(FraxFont.bold(16))
                         .foregroundStyle(FraxTheme.obsidian)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
-                        .background(LinearGradient(colors: [FraxTheme.goldGlow, FraxTheme.goldLight], startPoint: .leading, endPoint: .trailing), in: Capsule())
-                        .shadow(color: FraxTheme.goldLight.opacity(0.35), radius: 10, y: 4)
+                        .background(FraxTheme.goldLight, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(FraxTactileButtonStyle())
                 .padding(.horizontal, 18)
                 .padding(.vertical, 12)
-                .background(Color(hex: "0E1014").opacity(0.95))
+                .background(FraxTheme.canvas)
             }
         }
         .onAppear {
             selectedAccountId = store.accounts.first?.id
             targetAccountId = store.accounts.dropFirst().first?.id
+            selectedCreditCardId = store.creditCards.first?.id
         }
         .onDisappear { speech.stopRecording() }
         .sheet(item: $pendingConfirmation, onDismiss: { dismiss() }) { item in
@@ -348,10 +355,10 @@ struct QuickEntrySheet: View {
             .foregroundStyle(active ? FraxTheme.obsidian : FraxTheme.inkSecondary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 9)
-            .background(active ? FraxTheme.goldLight : Color(hex: "1B1E24"), in: Capsule())
-            .overlay(Capsule().stroke(Color.white.opacity(0.1), lineWidth: 0.8))
+            .background(active ? FraxTheme.goldLight : FraxTheme.surface, in: Capsule())
+            .overlay(Capsule().stroke(active ? Color.clear : FraxTheme.hairline, lineWidth: 0.75))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(FraxTactileButtonStyle())
     }
 
     private func dateChip(title: String, active: Bool, action: @escaping () -> Void) -> some View {
@@ -361,14 +368,16 @@ struct QuickEntrySheet: View {
                 .foregroundStyle(active ? FraxTheme.obsidian : FraxTheme.inkSecondary)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 9)
-                .background(active ? FraxTheme.goldLight : Color(hex: "1B1E24"), in: Capsule())
+                .background(active ? FraxTheme.goldLight : FraxTheme.surface, in: Capsule())
+                .overlay(Capsule().stroke(active ? Color.clear : FraxTheme.hairline, lineWidth: 0.75))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(FraxTactileButtonStyle())
     }
 
     private func saveTransaction() {
+        let txDate = isToday ? Date() : (Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date())
         if mode == .voice, let parsed = SpeechInputService.parseSpokenTransaction(speech.transcript), let accId = selectedAccount?.id {
-            store.addTransaction(accountId: accId, merchant: parsed.merchant, amount: parsed.amount, type: parsed.type, category: selectedCategory, source: .voice, note: speech.transcript)
+            store.addTransaction(accountId: accId, merchant: parsed.merchant, amount: parsed.amount, type: parsed.type, category: selectedCategory, source: .voice, note: speech.transcript, date: txDate)
             dismiss(); return
         }
         if mode == .paste, let parsed = EmailMutasiParser.parse(pasteText) {
@@ -380,12 +389,12 @@ struct QuickEntrySheet: View {
             return
         }
         if txKind == 2, let toId = targetAccountId ?? store.accounts.first(where: { $0.id != accId })?.id {
-            store.transferFunds(from: accId, to: toId, amount: amt)
-        } else if txKind == 3, let firstCC = store.creditCards.first {
-            store.payCreditCard(cardId: firstCC.id, fromAccountId: accId, amount: amt)
+            store.transferFunds(from: accId, to: toId, amount: amt, date: txDate)
+        } else if txKind == 3, let ccId = selectedCreditCardId ?? store.creditCards.first?.id {
+            store.payCreditCard(cardId: ccId, fromAccountId: accId, amount: amt)
         } else {
             let type: TransactionType = txKind == 1 ? .income : .expense
-            store.addTransaction(accountId: accId, merchant: merchantNote.isEmpty ? selectedCategory : merchantNote, amount: amt, type: type, category: selectedCategory, source: .manual)
+            store.addTransaction(accountId: accId, merchant: merchantNote.isEmpty ? selectedCategory : merchantNote, amount: amt, type: type, category: selectedCategory, source: .manual, date: txDate)
         }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         dismiss()
