@@ -125,7 +125,7 @@ struct AuthView: View {
                         .background(FraxTheme.surface, in: Capsule())
                         .overlay(Capsule().stroke(FraxTheme.gold.opacity(0.4), lineWidth: 0.8))
                         .shadow(color: FraxTheme.obsidian.opacity(0.10), radius: 8, y: 4)
-                        .offset(x: -88, y: -56)
+                        .offset(x: -92, y: -74)
 
                         HStack(spacing: 5) {
                             Circle().fill(FraxTheme.emerald).frame(width: 6, height: 6)
@@ -136,9 +136,9 @@ struct AuthView: View {
                         .background(FraxTheme.surface, in: Capsule())
                         .overlay(Capsule().stroke(FraxTheme.hairlineStrong, lineWidth: 0.8))
                         .shadow(color: FraxTheme.obsidian.opacity(0.10), radius: 8, y: 4)
-                        .offset(x: 84, y: 54)
+                        .offset(x: 90, y: 68)
                     }
-                    .frame(height: 162)
+                    .frame(height: 184)
                     .padding(.top, 4)
 
                     // 3. Headline

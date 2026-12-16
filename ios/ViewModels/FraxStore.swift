@@ -84,10 +84,10 @@ final class FraxStore: ObservableObject {
     private func loadShowcaseForCI() {
         currentUser = FraxUserSession(email: "member@frax.app", displayName: "Frax Member", passwordHash: "ci", vaultId: "ci")
         isBiometricUnlocked = true
-        let p1 = ALL_ACCOUNT_PRESETS[1]  // BCA Prioritas
-        let p2 = ALL_ACCOUNT_PRESETS[3]  // Mandiri Livin' Gold
-        let p3 = ALL_ACCOUNT_PRESETS[9]  // BSI Hasanah
-        let p4 = ALL_ACCOUNT_PRESETS[21] // Shopee Pay
+        let p1 = ALL_ACCOUNT_PRESETS.first { $0.name == "BCA Prioritas" } ?? ALL_ACCOUNT_PRESETS[1]
+        let p2 = ALL_ACCOUNT_PRESETS.first { $0.name == "Mandiri Livin' Gold" } ?? ALL_ACCOUNT_PRESETS[3]
+        let p3 = ALL_ACCOUNT_PRESETS.first { $0.name == "Bank NTT" } ?? ALL_ACCOUNT_PRESETS[9]
+        let p4 = ALL_ACCOUNT_PRESETS.first { $0.name == "Shopee Pay" } ?? ALL_ACCOUNT_PRESETS[0]
         let a1 = WalletAccount(id: UUID(), name: "Prioritas", institution: p1.name, type: p1.type, finish: .brand, last4: "4821", balance: 18_500_000, startHex: p1.startHex, endHex: p1.endHex, assetName: p1.assetName, networkBadge: p1.networkBadge, hasEmvChip: p1.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
         let a2 = WalletAccount(id: UUID(), name: "Tabungan Emas", institution: p2.name, type: p2.type, finish: .brand, last4: "9012", balance: 7_250_000, startHex: p2.startHex, endHex: p2.endHex, assetName: p2.assetName, networkBadge: p2.networkBadge, hasEmvChip: p2.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
         let a3 = WalletAccount(id: UUID(), name: "Tabungan Tenun", institution: p3.name, type: p3.type, finish: .brand, last4: "7734", balance: 4_840_000, startHex: "2B1215", endHex: "5C1F26", assetName: "proc_tenun_ende", networkBadge: p3.networkBadge, hasEmvChip: p3.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())

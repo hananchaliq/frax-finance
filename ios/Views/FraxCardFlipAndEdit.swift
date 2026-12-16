@@ -273,11 +273,11 @@ struct FloatingCard3DOverlay: View {
                     }
                 }
 
-                // Sleek Obsidian Liquid Glass Action Bar right below the Floating Card
+                // Sleek Obsidian Liquid Glass Action Bar right below the Floating Card (Zero text truncation!)
                 HStack(spacing: 10) {
                     floatingActionPill(
                         icon: isFlipped ? "creditcard.fill" : "chart.bar.fill",
-                        title: isFlipped ? "Sisi Depan" : "Balik Grafik",
+                        title: isFlipped ? "Depan" : "Grafik",
                         accent: true
                     ) {
                         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -286,7 +286,7 @@ struct FloatingCard3DOverlay: View {
                         }
                     }
 
-                    floatingActionPill(icon: "pencil.line", title: "Edit & Hapus", accent: false) {
+                    floatingActionPill(icon: "pencil.line", title: "Edit", accent: false) {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
                         onEdit()
                     }
@@ -330,11 +330,12 @@ struct FloatingCard3DOverlay: View {
                 Image(systemName: icon)
                     .font(.system(size: 13, weight: .bold))
                 Text(title)
-                    .font(FraxFont.bold(12.5))
+                    .font(FraxFont.bold(13))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
             .foregroundStyle(accent ? FraxTheme.obsidian : FraxTheme.darkInkPrimary)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 12)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
             .background(accent ? FraxTheme.goldLight : FraxTheme.darkCard.opacity(0.95), in: Capsule())

@@ -89,12 +89,12 @@ struct FraxLaunchSplashView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous).stroke(FraxTheme.goldLight.opacity(0.45), lineWidth: 1.0))
                         .shadow(color: Color.black.opacity(0.65), radius: 20, x: 0, y: 10)
-                        .offset(y: 44)
+                        .offset(y: 62)
                         .scaleEffect(stageVisible ? 1.0 : 0.72)
                         .opacity(stageVisible ? 1.0 : 0)
                         .changeEffect(.shine, value: shineTrigger)
                 }
-                .frame(height: 240)
+                .frame(height: 256)
 
                 VStack(spacing: 7) {
                     Text("Frax")
