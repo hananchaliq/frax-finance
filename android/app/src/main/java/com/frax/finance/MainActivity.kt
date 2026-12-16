@@ -31,8 +31,8 @@ import com.frax.finance.theme.FraxDarkColorScheme
 import com.frax.finance.theme.FraxTypography
 import com.frax.finance.ui.*
 import com.frax.finance.viewmodel.FraxViewModel
+import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,7 +84,7 @@ class MainActivity : FragmentActivity() {
                             }
                         }
                     } else {
-                        val hazeState = rememberHazeState()
+                        val hazeState = remember { HazeState() }
                         Box(modifier = Modifier.fillMaxSize().background(FraxColors.Canvas)) {
                             Box(modifier = Modifier.fillMaxSize().hazeSource(state = hazeState)) {
                                 when (selectedTab) {
