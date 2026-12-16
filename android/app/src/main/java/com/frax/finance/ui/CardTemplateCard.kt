@@ -22,36 +22,46 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.frax.finance.model.*
 import com.frax.finance.theme.FraxColors
+import com.frax.finance.theme.OutfitFont
 
 @Composable
 fun EmvGoldChip() {
     Box(
         modifier = Modifier
-            .width(38.dp)
-            .height(27.dp)
+            .width(40.dp)
+            .height(29.dp)
             .shadow(3.dp, RoundedCornerShape(6.dp))
             .clip(RoundedCornerShape(6.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFFF9E69E), Color(0xFFC9A24D), Color(0xFF8F6A1A))))
-            .border(0.8.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFFFBF0B2), Color(0xFFD2AB4E), Color(0xFF8A6414))))
+            .border(0.8.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(6.dp))
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val pinColor = Color(0xFF5E4211).copy(alpha = 0.55f)
-            drawLine(pinColor, Offset(0f, size.height * 0.35f), Offset(size.width, size.height * 0.35f), strokeWidth = 1.5f)
-            drawLine(pinColor, Offset(0f, size.height * 0.65f), Offset(size.width, size.height * 0.65f), strokeWidth = 1.5f)
-            drawLine(pinColor, Offset(size.width * 0.34f, 0f), Offset(size.width * 0.34f, size.height), strokeWidth = 1.5f)
-            drawLine(pinColor, Offset(size.width * 0.66f, 0f), Offset(size.width * 0.66f, size.height), strokeWidth = 1.5f)
+            val pinColor = Color(0xFF5E4211).copy(alpha = 0.6f)
+            drawLine(pinColor, Offset(0f, size.height * 0.35f), Offset(size.width, size.height * 0.35f), strokeWidth = 1.6f)
+            drawLine(pinColor, Offset(0f, size.height * 0.65f), Offset(size.width, size.height * 0.65f), strokeWidth = 1.6f)
+            drawLine(pinColor, Offset(size.width * 0.34f, 0f), Offset(size.width * 0.34f, size.height), strokeWidth = 1.6f)
+            drawLine(pinColor, Offset(size.width * 0.66f, 0f), Offset(size.width * 0.66f, size.height), strokeWidth = 1.6f)
+            drawRoundRect(
+                color = pinColor,
+                topLeft = Offset(size.width * 0.32f, size.height * 0.25f),
+                size = Size(size.width * 0.36f, size.height * 0.5f),
+                cornerRadius = CornerRadius(4f, 4f),
+                style = Stroke(1.6f)
+            )
         }
     }
 }
@@ -64,10 +74,8 @@ fun CardTemplateCard(
     type: AccountType,
     finish: CardFinish,
     balance: Double,
-    startHex: Long,
-    endHex: Long,
+    assetName: String = "card_bca_tahapan",
     networkBadge: String = "GPN",
-    pattern: CardPattern = CardPattern.WAVES,
     hasEmvChip: Boolean = true,
     customImageBase64: String? = null,
     masked: Boolean = false,
@@ -75,13 +83,7 @@ fun CardTemplateCard(
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val gradColors = when (finish) {
-        CardFinish.OBSIDIAN -> listOf(Color(0xFF101114), Color(0xFF252831))
-        CardFinish.GOLD -> listOf(Color(0xFF785515), Color(0xFFD9B25F))
-        CardFinish.PEARL -> listOf(Color(0xFF2A2D34), Color(0xFF4B515E))
-        CardFinish.BRAND -> listOf(Color(startHex), Color(endHex))
-    }
-
+    val resolvedAsset = finish.overrideAsset ?: assetName
     val customBitmap = remember(customImageBase64) {
         customImageBase64?.let {
             try {
@@ -94,81 +96,69 @@ fun CardTemplateCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(186.dp)
+            .height(188.dp)
             .shadow(14.dp, RoundedCornerShape(22.dp))
             .clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(gradColors))
-            .border(1.2.dp, FraxColors.GoldLight.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
+            .border(1.2.dp, FraxColors.GoldLight.copy(alpha = 0.65f), RoundedCornerShape(22.dp))
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
     ) {
+        // Real High-Res Textured Card Artwork Image
         if (customBitmap != null) {
             Image(bitmap = customBitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        } else {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                when (pattern) {
-                    CardPattern.STRIPES -> {
-                        for (i in 0..9) {
-                            val x = size.width * 0.42f + i * 32f
-                            drawLine(Color.White.copy(alpha = 0.09f), Offset(x, 0f), Offset(x - 130f, size.height), strokeWidth = 3f)
-                        }
-                    }
-                    CardPattern.GUILLOCHE -> {
-                        val c = Offset(size.width * 0.85f, size.height * 0.68f)
-                        drawCircle(FraxColors.GoldLight.copy(alpha = 0.25f), 200f, c, style = Stroke(2.5f))
-                        drawCircle(FraxColors.GoldLight.copy(alpha = 0.16f), 140f, c, style = Stroke(2f))
-                        drawCircle(Color.White.copy(alpha = 0.12f), 85f, c, style = Stroke(2f))
-                    }
-                    else -> {
-                        drawCircle(Color.White.copy(alpha = 0.08f), 200f, Offset(size.width * 0.85f, size.height * 0.72f))
-                        drawCircle(Color.White.copy(alpha = 0.05f), 140f, Offset(size.width * 0.92f, size.height * 0.22f))
-                    }
-                }
-            }
-        }
-
-        // Guaranteed Contrast Gradient Scrim
-        Box(
-            modifier = Modifier.fillMaxSize().background(
-                Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.34f), Color.Black.copy(alpha = 0.06f), Color.Black.copy(alpha = 0.44f)))
+            Box(
+                modifier = Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.36f), Color.Black.copy(alpha = 0.08f), Color.Black.copy(alpha = 0.46f)))
+                )
             )
-        )
+        } else {
+            Image(
+                painter = painterResource(id = cardDrawableForAsset(resolvedAsset)),
+                contentDescription = institution,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
 
         Column(modifier = Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(modifier = Modifier.size(28.dp).clip(CircleShape).background(FraxColors.GoldLight), contentAlignment = Alignment.Center) {
-                        Text(institution.take(3).uppercase(), fontSize = 9.sp, fontWeight = FontWeight.Black, color = FraxColors.Obsidian)
+                        Text(institution.take(3).uppercase(), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, fontFamily = OutfitFont, color = FraxColors.Obsidian)
                     }
-                    Text(institution, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = com.frax.finance.theme.PlusJakartaSans, color = Color.White, maxLines = 1)
+                    Text(institution, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = OutfitFont, color = Color.White, maxLines = 1)
                 }
-                Text(formatIDR(balance, masked), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(formatIDR(balance, masked), fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = OutfitFont, color = Color.White)
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (hasEmvChip) {
                         EmvGoldChip()
-                        Icon(Icons.Default.Wifi, contentDescription = null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(18.dp).rotate(90f))
+                        Icon(Icons.Default.Wifi, contentDescription = null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp).rotate(90f))
                     } else {
-                        Text("VAULT CASH", fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp, color = FraxColors.GoldLight)
+                        Text("VAULT CASH", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp, color = FraxColors.GoldLight)
                     }
                 }
                 Text(
                     text = networkBadge,
                     fontSize = 10.sp,
-                    fontWeight = FontWeight.Black,
+                    fontWeight = FontWeight.ExtraBold,
                     color = Color.White,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.18f)).padding(horizontal = 8.dp, vertical = 3.dp)
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color.Black.copy(alpha = 0.34f))
+                        .border(0.6.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
                 )
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                 Column {
-                    Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.92f))
+                    Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.94f))
                     Text(
                         text = if (last4 == "0000") type.label.uppercase() else "•••• •••• •••• $last4",
                         fontSize = 11.sp,
-                        color = Color.White.copy(alpha = 0.78f)
+                        color = Color.White.copy(alpha = 0.82f)
                     )
                 }
                 if (onCustomize != null) {

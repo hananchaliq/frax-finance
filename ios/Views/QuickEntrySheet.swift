@@ -88,7 +88,7 @@ struct QuickEntrySheet: View {
             }.pickerStyle(.segmented).padding(.horizontal)
 
             Text(formatIDR(Double(amountDisplay) ?? 0))
-                .font(.system(size: 36, weight: .bold, design: .rounded)).monospacedDigit()
+                .font(FraxFont.extraBold(36)).monospacedDigit()
                 .foregroundStyle(txType == .income ? FraxTheme.emerald : FraxTheme.coral)
 
             HStack(spacing: 8) {

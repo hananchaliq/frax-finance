@@ -31,7 +31,7 @@ import java.util.Calendar
 
 @Composable
 fun CalendarScreen(state: FraxUiState, vm: FraxViewModel) {
-    var selectedDay by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.DAY_OF_MONTH)) }
+    var selectedDay by remember { mutableIntStateOf(if (state.subscriptions.any { it.billingDay == 20 }) 20 else Calendar.getInstance().get(Calendar.DAY_OF_MONTH)) }
     var showAdd by remember { mutableStateOf(false) }
 
     Column(
@@ -90,18 +90,14 @@ fun CalendarScreen(state: FraxUiState, vm: FraxViewModel) {
             Text("Aman! Tidak ada tagihan di tanggal $selectedDay.", fontSize = 13.sp, color = FraxColors.Muted)
         } else {
             daySubs.forEach { sub ->
-                val acc = state.accounts.find { it.id == sub.accountId }
-                Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(FraxColors.PureWhite).padding(14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(sub.name, fontWeight = FontWeight.SemiBold, color = FraxColors.Obsidian)
-                        Text("Tgl ${sub.billingDay} • ${acc?.institution ?: "Multi-Akun"}", fontSize = 12.sp, color = FraxColors.Muted)
-                    }
-                    Text(formatIDR(sub.amount, state.hideBalances), fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
-                }
+                SubscriptionRowCard(sub = sub, state = state)
+            }
+        }
+
+        if (state.subscriptions.isNotEmpty()) {
+            Text("Semua Langganan & Pengingat H-1", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
+            state.subscriptions.sortedBy { it.billingDay }.forEach { sub ->
+                SubscriptionRowCard(sub = sub, state = state)
             }
         }
     }
@@ -144,6 +140,26 @@ fun CalendarScreen(state: FraxUiState, vm: FraxViewModel) {
             },
             dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Batal") } }
         )
+    }
+}
+
+@Composable
+private fun SubscriptionRowCard(sub: SubscriptionItem, state: FraxUiState) {
+    val acc = state.accounts.find { it.id == sub.accountId }
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(FraxColors.PureWhite).padding(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SubscriptionBrandIcon(name = sub.name, provider = sub.provider, accentHex = sub.accentHex, size = 42.dp)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(sub.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.Obsidian)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Tgl ${sub.billingDay} • ${acc?.institution ?: "Multi-Akun"}", fontSize = 11.sp, color = FraxColors.Muted)
+                Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = FraxColors.Gold, modifier = Modifier.size(13.dp))
+            }
+        }
+        Text(formatIDR(sub.amount, state.hideBalances), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
     }
 }
 

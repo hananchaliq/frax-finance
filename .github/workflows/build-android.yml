@@ -1,4 +1,4 @@
-name: Build Frax Android APK
+name: Build Frax Android APK & Live Emulator Screenshots
 
 on:
   push:
@@ -30,7 +30,65 @@ jobs:
         working-directory: android
         run: cp app/build/outputs/apk/debug/app-debug.apk Frax-Android.apk
 
+      - name: Enable KVM group perms
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Boot Android Emulator & Capture Real Screenshots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            set -e
+            mkdir -p android/screenshots
+            adb install -r android/Frax-Android.apk
+            adb shell pm grant com.frax.finance android.permission.POST_NOTIFICATIONS || true
+
+            # 1. Clean Auth Launch
+            adb shell am force-stop com.frax.finance
+            adb shell am start -W -n com.frax.finance/.MainActivity
+            sleep 4
+            adb exec-out screencap -p > android/screenshots/android-auth.png
+
+            # 2. Home Vault Showcase
+            adb shell am force-stop com.frax.finance
+            adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --ei ci_tab 0
+            sleep 4
+            adb exec-out screencap -p > android/screenshots/android-home.png
+
+            # 3. Stacked EMV Gold-Chip Cards Showcase
+            adb shell am force-stop com.frax.finance
+            adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --ei ci_tab 1
+            sleep 4
+            adb exec-out screencap -p > android/screenshots/android-wallet.png
+
+            # 4. Overhauled Tambah Kartu Showcase
+            adb shell am force-stop com.frax.finance
+            adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --ei ci_tab 1 --ez ci_add_card true
+            sleep 4
+            adb exec-out screencap -p > android/screenshots/android-add-card.png
+
+            # 5. Calendar with CDN Brand Subscription Icons & Reminders
+            adb shell am force-stop com.frax.finance
+            adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --ei ci_tab 2
+            sleep 6
+            adb exec-out screencap -p > android/screenshots/android-calendar.png
+
+            ls -lh android/screenshots/
+
       - uses: actions/upload-artifact@v4
         with:
           name: Frax-Android-apk
           path: android/Frax-Android.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Frax-Android-screenshots
+          path: android/screenshots/*.png

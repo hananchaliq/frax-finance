@@ -25,7 +25,7 @@ struct ConfirmTransactionSheet: View {
             VStack(spacing: 16) {
                 Text(merchant).font(.subheadline.weight(.medium)).foregroundStyle(.secondary).padding(.top, 8)
                 Text("\(type == .income ? "+" : "-") \(formatIDR(amount))")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .font(FraxFont.extraBold(34))
                     .monospacedDigit()
                     .foregroundStyle(type == .income ? FraxTheme.emerald : FraxTheme.coral)
 

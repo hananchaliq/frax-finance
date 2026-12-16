@@ -1,0 +1,11 @@
+*.ipa
+*.apk
+screenshots/
+ios/build/
+ios/simbuild/
+ios/*.xcodeproj/
+android/.gradle/
+android/app/build/
+android/build/
+android/screenshots/
+.DS_Store

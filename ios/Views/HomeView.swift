@@ -132,7 +132,7 @@ struct HomeView: View {
                                     .font(.caption2)
                                     .foregroundStyle(.white.opacity(0.68))
                                 Text(formatIDR(store.dailySafeToSpend, masked: store.hideBalances))
-                                    .font(.subheadline.weight(.bold))
+                                    .font(FraxFont.bold(15))
                                     .monospacedDigit()
                                     .foregroundStyle(FraxTheme.goldLight)
                             }
@@ -178,9 +178,9 @@ struct HomeView: View {
                                     .font(.title2)
                                     .foregroundStyle(FraxTheme.emerald)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("Pemasukan").font(.caption).foregroundStyle(.secondary)
+                                    Text("Pemasukan").font(FraxFont.medium(12)).foregroundStyle(FraxTheme.mutedInk)
                                     Text(formatIDR(store.totalIncome, masked: store.hideBalances))
-                                        .font(.headline.weight(.bold))
+                                        .font(FraxFont.bold(17))
                                         .monospacedDigit()
                                         .foregroundStyle(FraxTheme.obsidian)
                                 }
@@ -194,9 +194,9 @@ struct HomeView: View {
                                     .font(.title2)
                                     .foregroundStyle(FraxTheme.coral)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("Pengeluaran").font(.caption).foregroundStyle(.secondary)
+                                    Text("Pengeluaran").font(FraxFont.medium(12)).foregroundStyle(FraxTheme.mutedInk)
                                     Text(formatIDR(store.totalExpense, masked: store.hideBalances))
-                                        .font(.headline.weight(.bold))
+                                        .font(FraxFont.bold(17))
                                         .monospacedDigit()
                                         .foregroundStyle(FraxTheme.obsidian)
                                 }
@@ -306,7 +306,7 @@ struct HomeView: View {
                                                 Spacer()
                                                 VStack(alignment: .trailing, spacing: 2) {
                                                     Text("\(tx.type == .income ? "+" : "-") \(formatIDR(tx.amount, masked: store.hideBalances))")
-                                                        .font(.subheadline.weight(.bold))
+                                                        .font(FraxFont.bold(14))
                                                         .monospacedDigit()
                                                         .foregroundStyle(tx.type == .income ? FraxTheme.emerald : FraxTheme.obsidian)
                                                     Text(tx.timestamp.formatted(date: .omitted, time: .shortened))

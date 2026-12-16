@@ -32,7 +32,7 @@ struct AuthView: View {
                             .shadow(color: FraxTheme.obsidian.opacity(0.25), radius: 16, x: 0, y: 10)
 
                         Text("F")
-                            .font(.system(size: 42, weight: .black, design: .serif))
+                            .font(FraxFont.extraBold(42))
                             .foregroundStyle(
                                 LinearGradient(colors: [FraxTheme.goldLight, FraxTheme.gold], startPoint: .top, endPoint: .bottom)
                             )
@@ -43,8 +43,8 @@ struct AuthView: View {
                             .font(FraxFont.extraBold(34))
                             .foregroundStyle(FraxTheme.obsidian)
                         Text("Private Wealth & Real-Time Vault")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .font(FraxFont.medium(14))
+                            .foregroundStyle(FraxTheme.mutedInk)
                     }
 
                     // 30% Obsidian Auth Card (Guaranteed High Contrast!)
@@ -56,7 +56,7 @@ struct AuthView: View {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { isRegister = true }
                             } label: {
                                 Text("Buat Brankas")
-                                    .font(.subheadline.weight(.bold))
+                                    .font(FraxFont.bold(14))
                                     .foregroundStyle(isRegister ? FraxTheme.obsidian : Color.white.opacity(0.72))
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 10)
@@ -69,7 +69,7 @@ struct AuthView: View {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { isRegister = false }
                             } label: {
                                 Text("Masuk")
-                                    .font(.subheadline.weight(.bold))
+                                    .font(FraxFont.bold(14))
                                     .foregroundStyle(!isRegister ? FraxTheme.obsidian : Color.white.opacity(0.72))
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 10)
@@ -114,7 +114,7 @@ struct AuthView: View {
                             submit()
                         } label: {
                             Text(isRegister ? "Buat Akun & Kunci Brankas" : "Masuk ke Frax")
-                                .font(.headline.weight(.semibold))
+                                .font(FraxFont.bold(15))
                                 .foregroundStyle(FraxTheme.obsidian)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 15)
@@ -138,7 +138,7 @@ struct AuthView: View {
                         showRestoreSheet = true
                     } label: {
                         Label("Pindah HP? Pulihkan Vault Terenkripsi (FRAX1)", systemImage: "arrow.triangle.2.circlepath.circle.fill")
-                            .font(.subheadline.weight(.semibold))
+                            .font(FraxFont.semiBold(13))
                             .foregroundStyle(FraxTheme.obsidian)
                             .padding(.horizontal, 18)
                             .padding(.vertical, 12)

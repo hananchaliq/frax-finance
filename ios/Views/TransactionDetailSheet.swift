@@ -18,7 +18,7 @@ struct TransactionDetailSheet: View {
             VStack(spacing: 18) {
                 Text(transaction.title).font(.subheadline.weight(.medium)).foregroundStyle(.secondary).padding(.top, 8)
                 Text("\(transaction.type == .income ? "+" : "-") \(formatIDR(transaction.amount))")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .font(FraxFont.extraBold(34))
                     .monospacedDigit()
                     .foregroundStyle(transaction.type == .income ? FraxTheme.emerald : FraxTheme.coral)
 

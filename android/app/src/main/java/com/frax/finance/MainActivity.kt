@@ -1,6 +1,8 @@
 package com.frax.finance
 
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
@@ -35,11 +37,20 @@ import com.frax.finance.viewmodel.FraxViewModel
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+        )
         setContent {
             val vm: FraxViewModel = viewModel()
+            val ciShowcase = intent?.getBooleanExtra("ci_showcase", false) ?: false
+            val ciTab = intent?.getIntExtra("ci_tab", 0) ?: 0
+            val ciAddCard = intent?.getBooleanExtra("ci_add_card", false) ?: false
+            LaunchedEffect(ciShowcase) {
+                if (ciShowcase) vm.enableCiShowcase()
+            }
             val state by vm.state.collectAsState()
-            var selectedTab by remember { mutableIntStateOf(0) }
+            var selectedTab by remember { mutableIntStateOf(ciTab) }
             var showSpeedDial by remember { mutableStateOf(false) }
             var quickEntryMode by remember { mutableStateOf<Int?>(null) }
             var showConnections by remember { mutableStateOf(false) }
@@ -69,7 +80,7 @@ class MainActivity : FragmentActivity() {
                                     onOpenQuickEntry = { quickEntryMode = 0 },
                                     onOpenConnections = { showConnections = true }
                                 )
-                                1 -> WalletScreen(state = state, vm = vm, onNavigateCalendar = { selectedTab = 2 })
+                                1 -> WalletScreen(state = state, vm = vm, onNavigateCalendar = { selectedTab = 2 }, initialOpenAddCard = ciAddCard)
                                 2 -> CalendarScreen(state = state, vm = vm)
                                 else -> AnalyticsScreen(state = state, vm = vm)
                             }

@@ -11,19 +11,25 @@ struct CardCustomizerSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Material Kartu Frax") {
+                Section("7 Material & Tekstur Kartu Frax") {
                     ForEach(CardFinish.allCases, id: \.self) { finish in
                         Button {
                             UISelectionFeedbackGenerator().selectionChanged()
                             store.updateCardStyle(accountId: account.id, finish: finish, startHex: nil, endHex: nil, imageData: nil)
                             dismiss()
                         } label: {
-                            HStack {
+                            HStack(spacing: 12) {
+                                Image(finish.overrideAssetName ?? account.assetName)
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: 52, height: 34)
+                                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                                 Text(finish.rawValue)
-                                    .foregroundStyle(.primary)
+                                    .font(FraxFont.semiBold(14))
+                                    .foregroundStyle(FraxTheme.obsidian)
                                 Spacer()
                                 if account.finish == finish && account.customImageData == nil {
-                                    Image(systemName: "checkmark").foregroundStyle(FraxTheme.gold)
+                                    Image(systemName: "checkmark.circle.fill").foregroundStyle(FraxTheme.gold)
                                 }
                             }
                         }
@@ -33,6 +39,7 @@ struct CardCustomizerSheet: View {
                 Section("Foto Kartu Fisik Asli") {
                     PhotosPicker(selection: $selectedPhoto, matching: .images) {
                         Label("Upload Foto Kartu dari Galeri", systemImage: "photo.on.rectangle.angled")
+                            .font(FraxFont.semiBold(14))
                     }
                 }
             }

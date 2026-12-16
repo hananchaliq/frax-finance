@@ -1,32 +1,33 @@
 import SwiftUI
 
-/// Realistic 3D EMV Gold Chip with metallic bevel and clipped contact grid
+/// Realistic 3D EMV Gold Chip with metallic bevel & clipped contact pads
 struct EMVGoldChipView: View {
     var body: some View {
         ZStack {
             LinearGradient(
-                colors: [Color(hex: "F9E69E"), Color(hex: "C9A24D"), Color(hex: "8F6A1A")],
+                colors: [Color(hex: "FBF0B2"), Color(hex: "D2AB4E"), Color(hex: "8A6414")],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
-
-            // Contact pin lines strictly inside chip bounds
             VStack(spacing: 7) {
-                Rectangle().fill(Color(hex: "5E4211").opacity(0.55)).frame(height: 0.9)
-                Rectangle().fill(Color(hex: "5E4211").opacity(0.55)).frame(height: 0.9)
+                Rectangle().fill(Color(hex: "5E4211").opacity(0.6)).frame(height: 0.9)
+                Rectangle().fill(Color(hex: "5E4211").opacity(0.6)).frame(height: 0.9)
             }
             HStack(spacing: 12) {
-                Rectangle().fill(Color(hex: "5E4211").opacity(0.55)).frame(width: 0.9)
-                Rectangle().fill(Color(hex: "5E4211").opacity(0.55)).frame(width: 0.9)
+                Rectangle().fill(Color(hex: "5E4211").opacity(0.6)).frame(width: 0.9)
+                Rectangle().fill(Color(hex: "5E4211").opacity(0.6)).frame(width: 0.9)
             }
+            RoundedRectangle(cornerRadius: 3)
+                .stroke(Color(hex: "5E4211").opacity(0.55), lineWidth: 0.9)
+                .frame(width: 14, height: 14)
         }
-        .frame(width: 38, height: 28)
+        .frame(width: 40, height: 29)
         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .stroke(Color.white.opacity(0.55), lineWidth: 0.8)
+                .stroke(Color.white.opacity(0.65), lineWidth: 0.8)
         )
-        .shadow(color: .black.opacity(0.35), radius: 2, x: 0, y: 1)
+        .shadow(color: .black.opacity(0.4), radius: 3, x: 0, y: 1.5)
     }
 }
 
@@ -37,43 +38,37 @@ struct CardTemplateView: View {
     let type: AccountType
     let finish: CardFinish
     let balance: Double
-    let startHex: String
-    let endHex: String
+    let assetName: String
     let networkBadge: String
-    let pattern: CardPattern
     let hasEmvChip: Bool
     let customImageData: Data?
     let masked: Bool
     var onCustomize: (() -> Void)? = nil
 
-    private var gradientColors: [Color] {
-        switch finish {
-        case .obsidian: return [Color(hex: "101114"), Color(hex: "252831")]
-        case .gold: return [Color(hex: "785515"), Color(hex: "D9B25F")]
-        case .pearl: return [Color(hex: "2A2D34"), Color(hex: "4B515E")] // Slate pearl so white text stays crisp!
-        case .brand: return [Color(hex: startHex), Color(hex: endHex)]
-        }
+    private var resolvedAsset: String {
+        finish.overrideAssetName ?? assetName
     }
 
     var body: some View {
         ZStack {
+            // Real high-res textured card artwork (never flat color!)
             if let data = customImageData, let uiImage = UIImage(data: data) {
-                Image(uiImage: uiImage).resizable().scaledToFill()
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .scaledToFill()
+                LinearGradient(
+                    colors: [Color.black.opacity(0.36), Color.black.opacity(0.08), Color.black.opacity(0.45)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
             } else {
-                LinearGradient(colors: gradientColors, startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .overlay(patternLayer)
-                    .clipped()
+                Image(resolvedAsset)
+                    .resizable()
+                    .scaledToFill()
             }
 
-            // Guaranteed contrast scrim so white/gold typography ALWAYS pops cleanly
-            LinearGradient(
-                colors: [Color.black.opacity(0.32), Color.black.opacity(0.06), Color.black.opacity(0.42)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-
             VStack(alignment: .leading, spacing: 0) {
-                // Top Row: Brand Name + Balance
+                // Top Row: Official-Style Brand Badge + Unified Tabular Balance
                 HStack(alignment: .center) {
                     brandHeader
                     Spacer()
@@ -81,46 +76,48 @@ struct CardTemplateView: View {
                         .font(FraxFont.bold(17))
                         .monospacedDigit()
                         .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.4), radius: 2, y: 1)
                 }
 
                 Spacer()
 
-                // Middle Row: Realistic EMV Gold Chip + NFC Contactless + Network Badge
+                // Middle Row: Realistic 3D EMV Gold Chip + NFC Contactless + Network Badge
                 HStack(alignment: .center) {
                     if hasEmvChip {
                         EMVGoldChipView()
                         Image(systemName: "wave.3.right")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.8))
+                            .foregroundStyle(.white.opacity(0.85))
                             .padding(.leading, 6)
                     } else {
                         Text("VAULT CASH")
-                            .font(.caption2.weight(.black))
-                            .tracking(1.4)
+                            .font(FraxFont.extraBold(10))
+                            .tracking(1.6)
                             .foregroundStyle(FraxTheme.goldLight)
                     }
                     Spacer()
                     Text(networkBadge)
-                        .font(.system(size: 11, weight: .black, design: .rounded))
-                        .tracking(1.0)
-                        .foregroundStyle(.white.opacity(0.92))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .font(FraxFont.extraBold(10))
+                        .tracking(1.1)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(.black.opacity(0.34), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(.white.opacity(0.25), lineWidth: 0.6))
                 }
 
                 Spacer()
 
-                // Bottom Row: Label + Masked Card Digits + Style Button
+                // Bottom Row: Label + Masked Digits + Style Button
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(label)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.9))
+                            .font(FraxFont.semiBold(12))
+                            .foregroundStyle(.white.opacity(0.95))
                         Text(last4 == "0000" ? type.rawValue.uppercased() : "•••• •••• •••• \(last4)")
-                            .font(.caption2.weight(.semibold))
+                            .font(FraxFont.medium(11))
                             .monospacedDigit()
-                            .foregroundStyle(.white.opacity(0.78))
+                            .foregroundStyle(.white.opacity(0.82))
                     }
 
                     Spacer()
@@ -131,9 +128,9 @@ struct CardTemplateView: View {
                                 Image(systemName: "paintbrush.fill")
                                 Text("Style")
                             }
-                            .font(.caption2.weight(.bold))
+                            .font(FraxFont.bold(11))
                             .foregroundStyle(FraxTheme.obsidian)
-                            .padding(.horizontal, 10)
+                            .padding(.horizontal, 11)
                             .padding(.vertical, 5)
                             .background(FraxTheme.goldLight, in: Capsule())
                         }
@@ -142,20 +139,20 @@ struct CardTemplateView: View {
             }
             .padding(18)
         }
-        .frame(height: 186)
+        .frame(height: 188)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .stroke(
                     LinearGradient(
-                        colors: [FraxTheme.goldLight.opacity(0.65), Color.white.opacity(0.22)],
+                        colors: [FraxTheme.goldLight.opacity(0.7), Color.white.opacity(0.24)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
                     lineWidth: 1.2
                 )
         )
-        .shadow(color: FraxTheme.obsidian.opacity(0.28), radius: 14, x: 0, y: 8)
+        .shadow(color: FraxTheme.obsidian.opacity(0.3), radius: 14, x: 0, y: 8)
     }
 
     private var brandHeader: some View {
@@ -170,13 +167,13 @@ struct CardTemplateView: View {
                     .font(.caption.weight(.black))
                     .foregroundStyle(FraxTheme.goldLight)
                     .frame(width: 28, height: 28)
-                    .background(.white.opacity(0.16), in: Circle())
+                    .background(.black.opacity(0.28), in: Circle())
             } else if lower.contains("gopay") {
                 Image(systemName: "wallet.bifold.fill")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(.white)
                     .frame(width: 28, height: 28)
-                    .background(.white.opacity(0.22), in: Circle())
+                    .background(.white.opacity(0.24), in: Circle())
             } else if lower.contains("shopee") {
                 Text("S")
                     .font(FraxFont.extraBold(14))
@@ -202,33 +199,7 @@ struct CardTemplateView: View {
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
-        }
-    }
-
-    @ViewBuilder
-    private var patternLayer: some View {
-        switch pattern {
-        case .stripes:
-            HStack(spacing: 24) {
-                ForEach(0..<10, id: \.self) { _ in
-                    Rectangle().fill(.white.opacity(0.08)).frame(width: 2, height: 260).rotationEffect(.degrees(30))
-                }
-            }.offset(x: 36)
-        case .guilloche:
-            ZStack {
-                Circle().stroke(FraxTheme.goldLight.opacity(0.26), lineWidth: 1.5).frame(width: 230, height: 230).offset(x: 110, y: 35)
-                Circle().stroke(FraxTheme.goldLight.opacity(0.18), lineWidth: 1).frame(width: 170, height: 170).offset(x: 110, y: 35)
-                Circle().stroke(Color.white.opacity(0.14), lineWidth: 1).frame(width: 110, height: 110).offset(x: 110, y: 35)
-            }
-        case .bag:
-            Image(systemName: "bag.fill").font(.system(size: 140)).foregroundStyle(.white.opacity(0.11)).offset(x: 112, y: 20)
-        case .heritage:
-            Image(systemName: "seal.fill").font(.system(size: 150)).foregroundStyle(FraxTheme.goldLight.opacity(0.12)).offset(x: 110, y: 18)
-        case .rings, .waves:
-            ZStack {
-                Circle().fill(.white.opacity(0.08)).frame(width: 220, height: 220).offset(x: 115, y: 35)
-                Circle().fill(.white.opacity(0.05)).frame(width: 150, height: 150).offset(x: 140, y: -20)
-            }
+                .shadow(color: .black.opacity(0.4), radius: 2, y: 1)
         }
     }
 }

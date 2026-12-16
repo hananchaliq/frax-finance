@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,8 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -38,6 +40,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import com.frax.finance.model.*
 import com.frax.finance.theme.FraxColors
+import com.frax.finance.theme.OutfitFont
 import com.frax.finance.viewmodel.FraxUiState
 import com.frax.finance.viewmodel.FraxViewModel
 
@@ -45,10 +48,11 @@ import com.frax.finance.viewmodel.FraxViewModel
 fun WalletScreen(
     state: FraxUiState,
     vm: FraxViewModel,
-    onNavigateCalendar: () -> Unit
+    onNavigateCalendar: () -> Unit,
+    initialOpenAddCard: Boolean = false
 ) {
     var selectedCardId by remember { mutableStateOf<String?>(null) }
-    var showAddSheet by remember { mutableStateOf(false) }
+    var showAddSheet by remember { mutableStateOf(initialOpenAddCard) }
     var customizingAccount by remember { mutableStateOf<WalletAccount?>(null) }
     var showTransfer by remember { mutableStateOf(false) }
 
@@ -57,7 +61,7 @@ fun WalletScreen(
             .fillMaxSize()
             .background(FraxColors.Pearl)
             .verticalScroll(rememberScrollState())
-            .padding(top = 14.dp, bottom = 104.dp),
+            .padding(top = 14.dp, bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         Row(
@@ -66,8 +70,8 @@ fun WalletScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text("Total Saldo Kartu", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = FraxColors.Muted)
-                Text(formatIDR(state.totalBalance, state.hideBalances), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, fontFamily = com.frax.finance.theme.PlusJakartaSans, color = FraxColors.Obsidian)
+                Text("Total Saldo Kartu", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.Muted)
+                Text(formatIDR(state.totalBalance, state.hideBalances), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, fontFamily = OutfitFont, color = FraxColors.Obsidian)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 IconButton(onClick = { vm.toggleHideBalances() }, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(FraxColors.PureWhite)) {
@@ -82,9 +86,10 @@ fun WalletScreen(
             }
         }
 
+        // Langganan Carousel with Live CDN Brand Icons
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Langganan", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
+                Text("Langganan", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
                 Text("${formatIDR(state.monthlySubTotal, state.hideBalances)}/bln ›", fontSize = 12.sp, color = FraxColors.Muted, modifier = Modifier.clickable { onNavigateCalendar() })
             }
 
@@ -100,11 +105,14 @@ fun WalletScreen(
             } else {
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     state.subscriptions.forEach { sub ->
-                        Column(modifier = Modifier.width(142.dp).height(94.dp).clip(RoundedCornerShape(18.dp)).background(Color(sub.accentHex)).padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                            Text(sub.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White, maxLines = 1)
+                        Column(modifier = Modifier.width(152.dp).height(102.dp).clip(RoundedCornerShape(18.dp)).background(Color(sub.accentHex)).padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                SubscriptionBrandIcon(name = sub.name, provider = sub.provider, accentHex = sub.accentHex, size = 24.dp)
+                                Text(sub.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                             Column {
-                                Text(formatIDR(sub.amount, state.hideBalances), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
-                                Text("Tgl ${sub.billingDay}", fontSize = 10.sp, color = Color.White.copy(alpha = 0.8f))
+                                Text(formatIDR(sub.amount, state.hideBalances), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
+                                Text("Tgl ${sub.billingDay}", fontSize = 11.sp, color = Color.White.copy(alpha = 0.82f))
                             }
                         }
                     }
@@ -112,25 +120,26 @@ fun WalletScreen(
             }
         }
 
+        // Stacked Textured EMV Cards
         Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Kartu Terkoneksi", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
+            Text("Kartu Terkoneksi", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
 
             if (state.accounts.isEmpty()) {
                 Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(FraxColors.PureWhite).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(Icons.Default.Wallet, contentDescription = null, tint = FraxColors.Gold, modifier = Modifier.size(44.dp))
                     Text("Belum Ada Kartu", fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
-                    Text("Tersedia 32 template kartu realistis dengan chip emas EMV & NFC, plus upload foto kartu asli.", fontSize = 12.sp, color = FraxColors.Muted, textAlign = TextAlign.Center)
+                    Text("Tersedia 32 template kartu bertekstur dengan chip emas EMV & 7 material mewah, plus foto kartu asli.", fontSize = 12.sp, color = FraxColors.Muted, textAlign = TextAlign.Center)
                     Button(onClick = { showAddSheet = true }, shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = FraxColors.GoldLight, contentColor = FraxColors.Obsidian)) {
                         Text("Tambah Kartu Pertama", fontWeight = FontWeight.Bold)
                     }
                 }
             } else {
-                val stackHeight = if (selectedCardId != null) (220 + state.accounts.size * 56 + 60).dp else (194 + (state.accounts.size - 1).coerceAtLeast(0) * 56).dp
+                val stackHeight = if (selectedCardId != null) (220 + state.accounts.size * 56 + 60).dp else (196 + (state.accounts.size - 1).coerceAtLeast(0) * 56).dp
                 Box(modifier = Modifier.fillMaxWidth().height(stackHeight)) {
                     state.accounts.forEachIndexed { index, account ->
                         val isSelected = selectedCardId == account.id
                         val hasSelection = selectedCardId != null
-                        val targetOffset = when { isSelected -> 0.dp; hasSelection -> (142 + index * 56).dp; else -> (index * 56).dp }
+                        val targetOffset = when { isSelected -> 0.dp; hasSelection -> (144 + index * 56).dp; else -> (index * 56).dp }
                         val offsetY by animateDpAsState(targetValue = targetOffset, animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow), label = "cardY")
                         CardTemplateCard(
                             institution = account.institution,
@@ -139,10 +148,8 @@ fun WalletScreen(
                             type = account.type,
                             finish = account.finish,
                             balance = account.balance,
-                            startHex = account.startHex,
-                            endHex = account.endHex,
+                            assetName = account.assetName,
                             networkBadge = account.networkBadge,
-                            pattern = account.pattern,
                             hasEmvChip = account.hasEmvChip,
                             customImageBase64 = account.customImageBase64,
                             masked = state.hideBalances,
@@ -172,11 +179,22 @@ fun WalletScreen(
             onDismissRequest = { customizingAccount = null },
             title = { Text("Styling ${acc.institution}") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CardFinish.entries.forEach { f ->
-                        Button(onClick = { vm.updateCardStyle(acc.id, f, null); customizingAccount = null }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = FraxColors.Pearl, contentColor = FraxColors.Obsidian)) { Text(f.label) }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(FraxColors.Pearl).clickable {
+                                vm.updateCardStyle(acc.id, f, null); customizingAccount = null
+                            }.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Image(painter = painterResource(id = cardDrawableForAsset(f.overrideAsset ?: acc.assetName)), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(48.dp, 30.dp).clip(RoundedCornerShape(6.dp)))
+                            Text(f.label, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = FraxColors.Obsidian)
+                        }
                     }
-                    Button(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = FraxColors.GoldLight, contentColor = FraxColors.Obsidian)) { Text("Upload Foto Kartu Asli") }
+                    Button(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = FraxColors.GoldLight, contentColor = FraxColors.Obsidian)) {
+                        Text("Upload Foto Kartu Asli", fontWeight = FontWeight.Bold)
+                    }
                 }
             },
             confirmButton = { TextButton(onClick = { customizingAccount = null }) { Text("Tutup") } }
@@ -200,33 +218,32 @@ fun WalletScreen(
     }
 }
 
-/// Full-Screen spacious Tambah Kartu Sheet (matching iOS 1:1, replacing cramped AlertDialog)
+/// Clean Full-Screen Tambah Kartu Sheet (1:1 Parity with iOS):
+/// Visual Card Artwork Carousel + 'Lihat Semua (32)' + 7 Luxury Finishes + Immediately Visible Inputs + Fixed CTA.
 @Composable
 fun AddAccountFullScreenSheet(onDismiss: () -> Unit, vm: FraxViewModel) {
     var category by remember { mutableStateOf(AccountType.BANK) }
     var brand by remember { mutableStateOf(ALL_ACCOUNT_PRESETS.first()) }
     var finish by remember { mutableStateOf(CardFinish.BRAND) }
-    var search by remember { mutableStateOf("") }
     var label by remember { mutableStateOf("Rekening Utama") }
     var last4 by remember { mutableStateOf("") }
     var balance by remember { mutableStateOf("") }
+    var showCatalog by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf("") }
 
-    val brands = remember(category, search) {
-        ALL_ACCOUNT_PRESETS.filter { it.type == category && (search.isBlank() || it.name.contains(search, true)) }
-    }
+    val brands = remember(category) { ALL_ACCOUNT_PRESETS.filter { it.type == category } }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(modifier = Modifier.fillMaxSize().background(FraxColors.Pearl)) {
-            // Top Nav Bar
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Batal", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.Obsidian, modifier = Modifier.clickable { onDismiss() })
+                Text("Batal", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.Obsidian, modifier = Modifier.clickable { onDismiss() })
                 Text("Tambah Kartu", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
                 Spacer(Modifier.width(42.dp))
             }
 
             Column(
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(15.dp)
             ) {
                 CardTemplateCard(
                     institution = brand.name,
@@ -235,10 +252,8 @@ fun AddAccountFullScreenSheet(onDismiss: () -> Unit, vm: FraxViewModel) {
                     type = brand.type,
                     finish = finish,
                     balance = balance.filter { it.isDigit() }.toDoubleOrNull() ?: 0.0,
-                    startHex = brand.startHex,
-                    endHex = brand.endHex,
+                    assetName = brand.assetName,
                     networkBadge = brand.networkBadge,
-                    pattern = brand.pattern,
                     hasEmvChip = brand.hasEmvChip
                 )
 
@@ -248,7 +263,7 @@ fun AddAccountFullScreenSheet(onDismiss: () -> Unit, vm: FraxViewModel) {
                         val active = category == cat
                         Text(
                             text = cat.label,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (active) FraxColors.Obsidian else FraxColors.Muted,
                             textAlign = TextAlign.Center,
@@ -261,64 +276,62 @@ fun AddAccountFullScreenSheet(onDismiss: () -> Unit, vm: FraxViewModel) {
                     }
                 }
 
-                // Finish Material Pills
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CardFinish.entries.forEach { f ->
-                        val active = finish == f
-                        Text(
-                            text = f.label,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (active) FraxColors.GoldLight else FraxColors.Obsidian,
-                            modifier = Modifier.clip(CircleShape).background(if (active) FraxColors.Obsidian else FraxColors.PureWhite).clickable { finish = f }.padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
+                // Visual Mini-Card Artwork Carousel + 'Lihat Semua (32)'
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Desain Kartu ${category.label}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
+                        Text("Lihat Semua (${ALL_ACCOUNT_PRESETS.size}) ›", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.Gold, modifier = Modifier.clickable { showCatalog = true })
                     }
-                }
-
-                // Search + 2-Column Grid of Templates
-                OutlinedTextField(
-                    value = search,
-                    onValueChange = { search = it },
-                    placeholder = { Text("Cari bank / e-wallet / e-money...", color = FraxColors.Muted) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = FraxColors.Obsidian, unfocusedTextColor = FraxColors.Obsidian, focusedContainerColor = FraxColors.PureWhite, unfocusedContainerColor = FraxColors.PureWhite)
-                )
-
-                brands.chunked(2).forEach { pair ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        pair.forEach { preset ->
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        brands.forEach { preset ->
                             val selected = preset == brand
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (selected) FraxColors.Obsidian else FraxColors.PureWhite)
-                                    .border(1.dp, if (selected) FraxColors.Gold else Color.Black.copy(alpha = 0.06f), RoundedCornerShape(14.dp))
-                                    .clickable { brand = preset }
-                                    .padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Box(modifier = Modifier.size(30.dp).clip(CircleShape).background(Color(preset.badgeHex)), contentAlignment = Alignment.Center) {
-                                    Text(preset.shortCode, fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1)
+                            Column(modifier = Modifier.width(112.dp).clickable { brand = preset }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(112.dp, 68.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .border(if (selected) 2.2.dp else 0.dp, if (selected) FraxColors.Gold else Color.Transparent, RoundedCornerShape(12.dp))
+                                ) {
+                                    Image(painter = painterResource(id = cardDrawableForAsset(preset.assetName)), contentDescription = preset.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                    Text(preset.shortCode, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.48f)).padding(horizontal = 6.dp, vertical = 2.dp))
                                 }
-                                Text(preset.name, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (selected) FraxColors.GoldLight else FraxColors.Obsidian, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(preset.name, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = if (selected) FraxColors.Obsidian else FraxColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
 
-                OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Label Rekening") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = FraxColors.Obsidian, unfocusedTextColor = FraxColors.Obsidian, focusedContainerColor = FraxColors.PureWhite, unfocusedContainerColor = FraxColors.PureWhite))
-                if (category != AccountType.CASH) {
-                    OutlinedTextField(value = last4, onValueChange = { last4 = it.take(4) }, label = { Text("4 Digit Terakhir") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = FraxColors.Obsidian, unfocusedTextColor = FraxColors.Obsidian, focusedContainerColor = FraxColors.PureWhite, unfocusedContainerColor = FraxColors.PureWhite))
+                // 7 Luxury Material Finishes
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Styling & Material (${CardFinish.entries.size} Pilihan)", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CardFinish.entries.forEach { f ->
+                            val active = finish == f
+                            Text(
+                                text = f.label,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (active) FraxColors.GoldLight else FraxColors.Obsidian,
+                                modifier = Modifier.clip(CircleShape).background(if (active) FraxColors.Obsidian else FraxColors.PureWhite).clickable { finish = f }.padding(horizontal = 13.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
                 }
-                OutlinedTextField(value = balance, onValueChange = { balance = it }, label = { Text("Saldo Awal (Rp)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = FraxColors.Obsidian, unfocusedTextColor = FraxColors.Obsidian, focusedContainerColor = FraxColors.PureWhite, unfocusedContainerColor = FraxColors.PureWhite))
-                Spacer(Modifier.height(12.dp))
+
+                // Immediately Visible Inputs
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Informasi Kartu & Saldo", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Label Kartu") }, singleLine = true, modifier = Modifier.weight(1f), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = FraxColors.Obsidian, unfocusedTextColor = FraxColors.Obsidian, focusedContainerColor = FraxColors.PureWhite, unfocusedContainerColor = FraxColors.PureWhite))
+                        if (category != AccountType.CASH) {
+                            OutlinedTextField(value = last4, onValueChange = { last4 = it.take(4) }, label = { Text("4 Digit") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.width(100.dp), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = FraxColors.Obsidian, unfocusedTextColor = FraxColors.Obsidian, focusedContainerColor = FraxColors.PureWhite, unfocusedContainerColor = FraxColors.PureWhite))
+                        }
+                    }
+                    OutlinedTextField(value = balance, onValueChange = { balance = it }, label = { Text("Saldo Awal (Rp)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = FraxColors.Obsidian, unfocusedTextColor = FraxColors.Obsidian, focusedContainerColor = FraxColors.PureWhite, unfocusedContainerColor = FraxColors.PureWhite))
+                }
+                Spacer(Modifier.height(10.dp))
             }
 
-            // Fixed Bottom CTA
             Box(modifier = Modifier.fillMaxWidth().background(FraxColors.Pearl).padding(horizontal = 18.dp, vertical = 12.dp)) {
                 Button(
                     onClick = {
@@ -333,5 +346,33 @@ fun AddAccountFullScreenSheet(onDismiss: () -> Unit, vm: FraxViewModel) {
                 }
             }
         }
+    }
+
+    if (showCatalog) {
+        AlertDialog(
+            onDismissRequest = { showCatalog = false },
+            title = { Text("Semua Template (${ALL_ACCOUNT_PRESETS.size})") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = search, onValueChange = { search = it }, placeholder = { Text("Cari 32 bank / e-wallet...") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    ALL_ACCOUNT_PRESETS.filter { search.isBlank() || it.name.contains(search, true) }.forEach { item ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(FraxColors.Pearl).clickable {
+                                category = item.type; brand = item; showCatalog = false
+                            }.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Image(painter = painterResource(id = cardDrawableForAsset(item.assetName)), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(52.dp, 34.dp).clip(RoundedCornerShape(6.dp)))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(item.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = FraxColors.Obsidian)
+                                Text("${item.type.label} • ${item.networkBadge}", fontSize = 11.sp, color = FraxColors.Muted)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showCatalog = false }) { Text("Tutup") } }
+        )
     }
 }

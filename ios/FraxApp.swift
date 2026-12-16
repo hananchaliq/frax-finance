@@ -1,3 +1,4 @@
+import CoreText
 import SwiftUI
 import UIKit
 
@@ -6,20 +7,13 @@ struct FraxApp: App {
     @StateObject private var store = FraxStore.shared
 
     init() {
-        // High-contrast native iOS Liquid Glass TabBar (Obsidian icons + Luxury Gold active)
-        let appearance = UITabBarAppearance()
-        appearance.configureWithDefaultBackground()
-
-        let activeGold = UIColor(red: 176/255, green: 132/255, blue: 38/255, alpha: 1.0)
-        let obsidianInk = UIColor(red: 18/255, green: 19/255, blue: 22/255, alpha: 0.85)
-
-        appearance.stackedLayoutAppearance.selected.iconColor = activeGold
-        appearance.stackedLayoutAppearance.selected.titleTextAttributes = [.foregroundColor: activeGold]
-        appearance.stackedLayoutAppearance.normal.iconColor = obsidianInk
-        appearance.stackedLayoutAppearance.normal.titleTextAttributes = [.foregroundColor: obsidianInk]
-
-        UITabBar.appearance().standardAppearance = appearance
-        UITabBar.appearance().scrollEdgeAppearance = appearance
+        // Bulletproof runtime font registration for Outfit (guaranteed zero default fallback)
+        let fontNames = ["Outfit-Regular", "Outfit-Medium", "Outfit-SemiBold", "Outfit-Bold", "Outfit-ExtraBold"]
+        for name in fontNames {
+            if let url = Bundle.main.url(forResource: name, withExtension: "ttf") {
+                CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+            }
+        }
     }
 
     var body: some Scene {

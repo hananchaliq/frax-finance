@@ -18,7 +18,7 @@ struct AnalyticsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Analitik & Frax AI")
-                        .font(.title.weight(.bold))
+                        .font(FraxFont.extraBold(28))
                         .foregroundStyle(FraxTheme.obsidian)
                         .padding(.horizontal)
 
@@ -26,15 +26,17 @@ struct AnalyticsView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
                             Image(systemName: "sparkles").foregroundStyle(FraxTheme.goldLight)
-                            Text("Frax AI Assistant").font(.headline.weight(.bold)).foregroundStyle(.white)
+                            Text("Frax AI Assistant").font(FraxFont.bold(16)).foregroundStyle(.white)
                         }
-                        Text(aiAnswer).font(.subheadline).foregroundStyle(.white.opacity(0.85))
+                        Text(aiAnswer).font(FraxFont.regular(13)).foregroundStyle(.white.opacity(0.85))
 
                         HStack(spacing: 8) {
-                            TextField("Tanya: aman jajan berapa?", text: $aiQuestion)
+                            TextField("", text: $aiQuestion, prompt: Text("Tanya: aman jajan berapa?").foregroundStyle(.white.opacity(0.55)))
+                                .font(FraxFont.medium(13))
                                 .padding(10)
-                                .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 .foregroundStyle(.white)
+                                .tint(FraxTheme.goldLight)
                             Button {
                                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                                 aiAnswer = store.askFraxAI(aiQuestion)
@@ -55,9 +57,9 @@ struct AnalyticsView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Safe-to-Spend Harian").font(.caption).foregroundStyle(.secondary)
+                                Text("Safe-to-Spend Harian").font(FraxFont.medium(12)).foregroundStyle(FraxTheme.mutedInk)
                                 Text(formatIDR(store.dailySafeToSpend, masked: store.hideBalances))
-                                    .font(.title3.weight(.bold)).monospacedDigit().foregroundStyle(FraxTheme.emerald)
+                                    .font(FraxFont.extraBold(22)).monospacedDigit().foregroundStyle(FraxTheme.emerald)
                             }
                             Spacer()
                             Text("50 / 30 / 20")
@@ -87,17 +89,17 @@ struct AnalyticsView: View {
 
                     // Category Breakdown
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Pengeluaran per Kategori").font(.headline).foregroundStyle(FraxTheme.obsidian)
+                        Text("Pengeluaran per Kategori").font(FraxFont.bold(16)).foregroundStyle(FraxTheme.obsidian)
                         if categoryBreakdown.isEmpty {
-                            Text("Belum ada data pengeluaran.").font(.caption).foregroundStyle(.secondary)
+                            Text("Belum ada data pengeluaran.").font(FraxFont.regular(12)).foregroundStyle(FraxTheme.mutedInk)
                         } else {
                             let maxVal = max(1, categoryBreakdown.first?.amount ?? 1)
                             ForEach(categoryBreakdown, id: \.category) { item in
                                 VStack(alignment: .leading, spacing: 6) {
                                     HStack {
-                                        Text(item.category).font(.subheadline.weight(.medium))
+                                        Text(item.category).font(FraxFont.medium(14))
                                         Spacer()
-                                        Text(formatIDR(item.amount, masked: store.hideBalances)).font(.subheadline.weight(.bold)).monospacedDigit()
+                                        Text(formatIDR(item.amount, masked: store.hideBalances)).font(FraxFont.bold(14)).monospacedDigit()
                                     }
                                     GeometryReader { geo in
                                         RoundedRectangle(cornerRadius: 4).fill(FraxTheme.gold).frame(width: geo.size.width * CGFloat(item.amount / maxVal))

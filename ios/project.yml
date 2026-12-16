@@ -10,14 +10,23 @@ targets:
       - path: .
         excludes:
           - "project.yml"
-    resources:
-      - path: Fonts
+          - "Fonts/**"
+      - path: Fonts/Outfit-Regular.ttf
+        buildPhase: resources
+      - path: Fonts/Outfit-Medium.ttf
+        buildPhase: resources
+      - path: Fonts/Outfit-SemiBold.ttf
+        buildPhase: resources
+      - path: Fonts/Outfit-Bold.ttf
+        buildPhase: resources
+      - path: Fonts/Outfit-ExtraBold.ttf
+        buildPhase: resources
     info:
       path: Info.plist
       properties:
         CFBundleDisplayName: Frax
-        CFBundleShortVersionString: "3.0.0"
-        CFBundleVersion: "5"
+        CFBundleShortVersionString: "4.0.0"
+        CFBundleVersion: "7"
         NSFaceIDUsageDescription: "Buka kunci Brankas Frax dengan Face ID"
         NSPhotoLibraryUsageDescription: "Pilih foto kartu asli atau scan nota dari galeri"
         NSMicrophoneUsageDescription: "Gunakan asisten suara Frax untuk mencatat transaksi"
@@ -28,15 +37,15 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIAppFonts:
-          - PlusJakartaSans-Regular.ttf
-          - PlusJakartaSans-Medium.ttf
-          - PlusJakartaSans-SemiBold.ttf
-          - PlusJakartaSans-Bold.ttf
-          - PlusJakartaSans-ExtraBold.ttf
+          - Outfit-Regular.ttf
+          - Outfit-Medium.ttf
+          - Outfit-SemiBold.ttf
+          - Outfit-Bold.ttf
+          - Outfit-ExtraBold.ttf
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: com.frax.finance
         PRODUCT_NAME: Frax
-        MARKETING_VERSION: "3.0.0"
-        CURRENT_PROJECT_VERSION: "5"
+        MARKETING_VERSION: "4.0.0"
+        CURRENT_PROJECT_VERSION: "7"

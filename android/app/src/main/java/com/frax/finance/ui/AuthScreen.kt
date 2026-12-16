@@ -57,13 +57,13 @@ fun AuthScreen(vm: FraxViewModel) {
                 text = "F",
                 fontSize = 42.sp,
                 fontWeight = FontWeight.ExtraBold,
-                fontFamily = com.frax.finance.theme.PlusJakartaSans,
+                fontFamily = com.frax.finance.theme.OutfitFont,
                 color = FraxColors.GoldLight
             )
         }
 
         Spacer(Modifier.height(14.dp))
-        Text("Frax", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, fontFamily = com.frax.finance.theme.PlusJakartaSans, color = FraxColors.Obsidian)
+        Text("Frax", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, fontFamily = com.frax.finance.theme.OutfitFont, color = FraxColors.Obsidian)
         Text("Private Wealth & Real-Time Vault", fontSize = 13.sp, color = FraxColors.Muted)
 
         Spacer(Modifier.height(24.dp))
@@ -109,34 +109,47 @@ fun AuthScreen(vm: FraxViewModel) {
                 }
             }
 
+            val darkFieldColors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                focusedContainerColor = Color.White.copy(alpha = 0.12f),
+                unfocusedContainerColor = Color.White.copy(alpha = 0.09f),
+                focusedBorderColor = FraxColors.GoldLight,
+                unfocusedBorderColor = Color.White.copy(alpha = 0.18f),
+                cursorColor = FraxColors.GoldLight
+            )
+
             if (isRegister) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Nama Tampilan", color = Color.White.copy(alpha = 0.7f)) },
+                    placeholder = { Text("Nama Tampilan", color = Color.White.copy(alpha = 0.55f)) },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                    colors = darkFieldColors
                 )
             }
 
             OutlinedTextField(
                 value = email,
                 onValueChange = { email = it },
-                label = { Text("Email", color = Color.White.copy(alpha = 0.7f)) },
+                placeholder = { Text("Email", color = Color.White.copy(alpha = 0.55f)) },
                 singleLine = true,
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
-                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                colors = darkFieldColors
             )
 
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
-                label = { Text("Kata Sandi Brankas", color = Color.White.copy(alpha = 0.7f)) },
+                placeholder = { Text("Kata Sandi Brankas", color = Color.White.copy(alpha = 0.55f)) },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
-                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                colors = darkFieldColors
             )
 
             if (errorMsg != null) {

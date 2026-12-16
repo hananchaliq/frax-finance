@@ -29,7 +29,7 @@ final class FraxStore: ObservableObject {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let suffix = currentUser?.email.replacingOccurrences(of: "@", with: "_") ?? "guest"
-        return dir.appendingPathComponent("frax_vault_\(suffix).json")
+        return dir.appendingPathComponent("frax_vault_v4_\(suffix).json")
     }
 
     init() {
@@ -45,17 +45,17 @@ final class FraxStore: ObservableObject {
     private func loadShowcaseForCI() {
         currentUser = FraxUserSession(email: "preview@frax.app", displayName: "Frax Member", passwordHash: "ci", vaultId: "ci")
         isBiometricUnlocked = true
-        let p1 = ALL_ACCOUNT_PRESETS[1] // BCA Prioritas
-        let p2 = ALL_ACCOUNT_PRESETS[3] // Mandiri Livin' Gold
-        let p3 = ALL_ACCOUNT_PRESETS[18] // gopay Plus
-        let p4 = ALL_ACCOUNT_PRESETS[21] // Shopee Pay
-        let a1 = WalletAccount(id: UUID(), name: "Prioritas", institution: p1.name, type: p1.type, finish: .brand, last4: "4821", balance: 18_500_000, startHex: p1.startHex, endHex: p1.endHex, networkBadge: p1.networkBadge, pattern: p1.pattern, hasEmvChip: p1.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
-        let a2 = WalletAccount(id: UUID(), name: "Tabungan Emas", institution: p2.name, type: p2.type, finish: .brand, last4: "9012", balance: 7_250_000, startHex: p2.startHex, endHex: p2.endHex, networkBadge: p2.networkBadge, pattern: p2.pattern, hasEmvChip: p2.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
-        let a3 = WalletAccount(id: UUID(), name: "Dompet Harian", institution: p3.name, type: p3.type, finish: .brand, last4: "7734", balance: 1_840_000, startHex: p3.startHex, endHex: p3.endHex, networkBadge: p3.networkBadge, pattern: p3.pattern, hasEmvChip: p3.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
-        let a4 = WalletAccount(id: UUID(), name: "ShopeePay", institution: p4.name, type: p4.type, finish: .brand, last4: "3319", balance: 960_000, startHex: p4.startHex, endHex: p4.endHex, networkBadge: p4.networkBadge, pattern: p4.pattern, hasEmvChip: p4.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
+        let p1 = ALL_ACCOUNT_PRESETS[1]  // BCA Prioritas (Carbon)
+        let p2 = ALL_ACCOUNT_PRESETS[3]  // Mandiri Livin' Gold (Gold Waves)
+        let p3 = ALL_ACCOUNT_PRESETS[9]  // BSI Hasanah (Batik Emerald)
+        let p4 = ALL_ACCOUNT_PRESETS[21] // Shopee Pay (Scarlet Bag)
+        let a1 = WalletAccount(id: UUID(), name: "Prioritas", institution: p1.name, type: p1.type, finish: .brand, last4: "4821", balance: 18_500_000, startHex: p1.startHex, endHex: p1.endHex, assetName: p1.assetName, networkBadge: p1.networkBadge, hasEmvChip: p1.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
+        let a2 = WalletAccount(id: UUID(), name: "Tabungan Emas", institution: p2.name, type: p2.type, finish: .brand, last4: "9012", balance: 7_250_000, startHex: p2.startHex, endHex: p2.endHex, assetName: p2.assetName, networkBadge: p2.networkBadge, hasEmvChip: p2.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
+        let a3 = WalletAccount(id: UUID(), name: "Tabungan Syariah", institution: p3.name, type: p3.type, finish: .brand, last4: "7734", balance: 4_840_000, startHex: p3.startHex, endHex: p3.endHex, assetName: p3.assetName, networkBadge: p3.networkBadge, hasEmvChip: p3.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
+        let a4 = WalletAccount(id: UUID(), name: "ShopeePay", institution: p4.name, type: p4.type, finish: .brand, last4: "3319", balance: 960_000, startHex: p4.startHex, endHex: p4.endHex, assetName: p4.assetName, networkBadge: p4.networkBadge, hasEmvChip: p4.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
         accounts = [a1, a2, a3, a4]
         transactions = [
-            FinanceTransaction(id: UUID(), accountId: a3.id, title: "Kopi Kenangan", merchant: "Kopi Kenangan", amount: 38_000, type: .expense, category: "Makan & Minum", timestamp: Date(), source: .autoDetect, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a4.id, title: "Kopi Kenangan", merchant: "Kopi Kenangan", amount: 38_000, type: .expense, category: "Makan & Minum", timestamp: Date(), source: .autoDetect, rawNotification: nil),
             FinanceTransaction(id: UUID(), accountId: a1.id, title: "Transfer Masuk", merchant: "Klien", amount: 5_000_000, type: .income, category: "Gaji Pokok", timestamp: Date().addingTimeInterval(-3600), source: .apiSync, rawNotification: nil)
         ]
         subscriptions = [
@@ -68,17 +68,12 @@ final class FraxStore: ObservableObject {
 
     func register(email: String, name: String, password: String) {
         currentUser = AuthSyncService.shared.register(email: email, displayName: name, password: password)
-        loadVault()
-        isBiometricUnlocked = true
-        saveVault()
+        loadVault(); isBiometricUnlocked = true; saveVault()
     }
 
     func login(email: String, password: String) -> Bool {
         if let session = AuthSyncService.shared.login(email: email, password: password) {
-            currentUser = session
-            loadVault()
-            isBiometricUnlocked = true
-            return true
+            currentUser = session; loadVault(); isBiometricUnlocked = true; return true
         }
         return false
     }
@@ -93,14 +88,9 @@ final class FraxStore: ObservableObject {
     func restoreVaultToken(_ token: String, passphrase: String) -> Bool {
         guard let data = AuthSyncService.shared.importEncryptedVault(token, passphrase: passphrase),
               let decoded = try? JSONDecoder().decode(FraxPersistedVault.self, from: data) else { return false }
-        accounts = decoded.accounts
-        transactions = decoded.transactions
-        subscriptions = decoded.subscriptions
-        faceIDEnabled = decoded.faceIDEnabled
-        autoDetectEnabled = decoded.autoDetectEnabled
-        hideBalances = decoded.hideBalances
-        saveVault()
-        return true
+        accounts = decoded.accounts; transactions = decoded.transactions; subscriptions = decoded.subscriptions
+        faceIDEnabled = decoded.faceIDEnabled; autoDetectEnabled = decoded.autoDetectEnabled; hideBalances = decoded.hideBalances
+        saveVault(); return true
     }
 
     var totalBalance: Double { accounts.reduce(0) { $0 + $1.balance } }
@@ -120,7 +110,7 @@ final class FraxStore: ObservableObject {
         let acc = WalletAccount(
             id: UUID(), name: name, institution: preset.name, type: preset.type, finish: finish,
             last4: last4, balance: balance, startHex: preset.startHex, endHex: preset.endHex,
-            networkBadge: preset.networkBadge, pattern: preset.pattern, hasEmvChip: preset.hasEmvChip,
+            assetName: preset.assetName, networkBadge: preset.networkBadge, hasEmvChip: preset.hasEmvChip,
             customImageData: nil, isConnected: true, lastSyncedAt: Date()
         )
         withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { accounts.append(acc) }
