@@ -120,10 +120,14 @@ class MainActivity : FragmentActivity() {
 
                                 Box(
                                     modifier = Modifier
-                                        .size(56.dp)
-                                        .shadow(14.dp, RoundedCornerShape(18.dp))
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(if (showSpeedDial) FraxColors.Obsidian else FraxColors.GoldLight)
+                                        .size(58.dp)
+                                        .shadow(14.dp, RoundedCornerShape(20.dp))
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(
+                                            if (showSpeedDial) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(FraxColors.Obsidian, FraxColors.Obsidian))
+                                            else androidx.compose.ui.graphics.Brush.linearGradient(listOf(FraxColors.GoldLight, FraxColors.Gold))
+                                        )
+                                        .border(1.dp, if (showSpeedDial) FraxColors.Gold.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
                                         .clickable { showSpeedDial = !showSpeedDial },
                                     contentAlignment = Alignment.Center
                                 ) {

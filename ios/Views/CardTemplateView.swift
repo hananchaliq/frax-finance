@@ -50,96 +50,99 @@ struct CardTemplateView: View {
     }
 
     var body: some View {
-        ZStack {
-            // Real high-res textured card artwork (never flat color!)
+        VStack(alignment: .leading, spacing: 0) {
+            // Top Row: Official-Style Brand Badge + Unified Tabular Balance
+            HStack(alignment: .center) {
+                brandHeader
+                Spacer()
+                Text(formatIDR(balance, masked: masked))
+                    .font(FraxFont.bold(17))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
+            }
+
+            Spacer(minLength: 8)
+
+            // Middle Row: Realistic 3D EMV Gold Chip + NFC Contactless + Network Badge
+            HStack(alignment: .center) {
+                if hasEmvChip {
+                    EMVGoldChipView()
+                    Image(systemName: "wave.3.right")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .padding(.leading, 6)
+                } else {
+                    Text("VAULT CASH")
+                        .font(FraxFont.extraBold(10))
+                        .tracking(1.6)
+                        .foregroundStyle(FraxTheme.goldLight)
+                }
+                Spacer()
+                Text(networkBadge)
+                    .font(FraxFont.extraBold(10))
+                    .tracking(1.1)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(.black.opacity(0.34), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(.white.opacity(0.25), lineWidth: 0.6))
+            }
+
+            Spacer(minLength: 8)
+
+            // Bottom Row: Label + Masked Digits + Style Button
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(label)
+                        .font(FraxFont.semiBold(12))
+                        .foregroundStyle(.white.opacity(0.95))
+                    Text(last4 == "0000" ? type.rawValue.uppercased() : "•••• •••• •••• \(last4)")
+                        .font(FraxFont.medium(11))
+                        .monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.84))
+                }
+
+                Spacer()
+
+                if let onCustomize {
+                    Button(action: onCustomize) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "paintbrush.fill")
+                            Text("Style")
+                        }
+                        .font(FraxFont.bold(11))
+                        .foregroundStyle(FraxTheme.obsidian)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 5)
+                        .background(FraxTheme.goldLight, in: Capsule())
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 16)
+        .frame(maxWidth: .infinity)
+        .frame(height: 188)
+        .background {
+            // Real high-res textured card artwork (background modifier never expands VStack bounds!)
             if let data = customImageData, let uiImage = UIImage(data: data) {
-                Image(uiImage: uiImage)
-                    .resizable()
-                    .scaledToFill()
-                LinearGradient(
-                    colors: [Color.black.opacity(0.36), Color.black.opacity(0.08), Color.black.opacity(0.45)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
+                ZStack {
+                    Image(uiImage: uiImage)
+                        .resizable()
+                        .scaledToFill()
+                    LinearGradient(
+                        colors: [Color.black.opacity(0.36), Color.black.opacity(0.08), Color.black.opacity(0.48)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
             } else {
                 Image(resolvedAsset)
                     .resizable()
                     .scaledToFill()
             }
-
-            VStack(alignment: .leading, spacing: 0) {
-                // Top Row: Official-Style Brand Badge + Unified Tabular Balance
-                HStack(alignment: .center) {
-                    brandHeader
-                    Spacer()
-                    Text(formatIDR(balance, masked: masked))
-                        .font(FraxFont.bold(17))
-                        .monospacedDigit()
-                        .foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.4), radius: 2, y: 1)
-                }
-
-                Spacer()
-
-                // Middle Row: Realistic 3D EMV Gold Chip + NFC Contactless + Network Badge
-                HStack(alignment: .center) {
-                    if hasEmvChip {
-                        EMVGoldChipView()
-                        Image(systemName: "wave.3.right")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.85))
-                            .padding(.leading, 6)
-                    } else {
-                        Text("VAULT CASH")
-                            .font(FraxFont.extraBold(10))
-                            .tracking(1.6)
-                            .foregroundStyle(FraxTheme.goldLight)
-                    }
-                    Spacer()
-                    Text(networkBadge)
-                        .font(FraxFont.extraBold(10))
-                        .tracking(1.1)
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(.black.opacity(0.34), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(.white.opacity(0.25), lineWidth: 0.6))
-                }
-
-                Spacer()
-
-                // Bottom Row: Label + Masked Digits + Style Button
-                HStack(alignment: .bottom) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(label)
-                            .font(FraxFont.semiBold(12))
-                            .foregroundStyle(.white.opacity(0.95))
-                        Text(last4 == "0000" ? type.rawValue.uppercased() : "•••• •••• •••• \(last4)")
-                            .font(FraxFont.medium(11))
-                            .monospacedDigit()
-                            .foregroundStyle(.white.opacity(0.82))
-                    }
-
-                    Spacer()
-
-                    if let onCustomize {
-                        Button(action: onCustomize) {
-                            HStack(spacing: 4) {
-                                Image(systemName: "paintbrush.fill")
-                                Text("Style")
-                            }
-                            .font(FraxFont.bold(11))
-                            .foregroundStyle(FraxTheme.obsidian)
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 5)
-                            .background(FraxTheme.goldLight, in: Capsule())
-                        }
-                    }
-                }
-            }
-            .padding(18)
         }
-        .frame(height: 188)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 22, style: .continuous)

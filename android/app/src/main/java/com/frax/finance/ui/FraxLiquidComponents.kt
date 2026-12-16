@@ -106,10 +106,10 @@ fun FraxLiquidNavBar(
     val haptic = LocalHapticFeedback.current
     Row(
         modifier = modifier
-            .shadow(16.dp, RoundedCornerShape(32.dp))
-            .clip(RoundedCornerShape(32.dp))
-            .background(FraxColors.Obsidian.copy(alpha = 0.92f))
-            .border(1.dp, FraxColors.Gold.copy(alpha = 0.35f), RoundedCornerShape(32.dp))
+            .shadow(18.dp, RoundedCornerShape(30.dp))
+            .clip(RoundedCornerShape(30.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF1C1E24).copy(alpha = 0.94f), FraxColors.Obsidian.copy(alpha = 0.98f))))
+            .border(1.dp, FraxColors.GoldLight.copy(alpha = 0.42f), RoundedCornerShape(30.dp))
             .padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -121,7 +121,10 @@ fun FraxLiquidNavBar(
                     .weight(1f)
                     .height(46.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(if (active) FraxColors.GoldLight else Color.Transparent)
+                    .background(
+                        if (active) Brush.verticalGradient(listOf(FraxColors.GoldLight, FraxColors.Gold))
+                        else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                    )
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onSelect(index)
@@ -132,14 +135,14 @@ fun FraxLiquidNavBar(
                     Icon(
                         imageVector = icon,
                         contentDescription = label,
-                        tint = if (active) FraxColors.Obsidian else Color.White.copy(alpha = 0.75f),
-                        modifier = Modifier.size(19.dp)
+                        tint = if (active) FraxColors.Obsidian else Color.White.copy(alpha = 0.76f),
+                        modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = label,
                         fontSize = 10.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        color = if (active) FraxColors.Obsidian else Color.White.copy(alpha = 0.7f)
+                        color = if (active) FraxColors.Obsidian else Color.White.copy(alpha = 0.76f)
                     )
                 }
             }

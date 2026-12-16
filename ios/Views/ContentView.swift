@@ -5,11 +5,25 @@ struct LaunchEntryWrapper: Identifiable {
     let mode: QuickEntryMode
 }
 
+private struct FraxNavItem: Identifiable {
+    let id: Int
+    let title: String
+    let icon: String
+}
+
 struct ContentView: View {
     @EnvironmentObject var store: FraxStore
     @State private var selectedTab: Int = 0
     @State private var showSpeedDial: Bool = false
     @State private var activeQuickEntry: LaunchEntryWrapper?
+    @Namespace private var navNamespace
+
+    private let navItems: [FraxNavItem] = [
+        FraxNavItem(id: 0, title: "Beranda", icon: "house.fill"),
+        FraxNavItem(id: 1, title: "Kartu", icon: "wallet.bifold.fill"),
+        FraxNavItem(id: 2, title: "Tagihan", icon: "doc.text.fill"),
+        FraxNavItem(id: 3, title: "Analitik", icon: "chart.bar.fill")
+    ]
 
     var body: some View {
         Group {
@@ -35,39 +49,39 @@ struct ContentView: View {
                 .environment(\.colorScheme, .light)
                 .task { store.isBiometricUnlocked = await BiometricAuth.authenticate() }
             } else {
-                ZStack(alignment: .bottomTrailing) {
-                    // DARK OBSIDIAN Native iOS Liquid Glass TabView:
-                    // TabView inherits .dark -> iOS 26 renders native floating Liquid Glass pill in DARK OBSIDIAN SMOKE!
-                    // Each tab view explicitly uses .light -> keeps 60% Pearl White canvas crisp!
-                    TabView(selection: $selectedTab) {
-                        HomeView(
-                            onNavigateToWallet: { selectedTab = 1 },
-                            onNavigateToAnalytics: { selectedTab = 3 },
-                            onOpenQuickEntry: { activeQuickEntry = LaunchEntryWrapper(mode: .manual) }
-                        )
-                        .environment(\.colorScheme, .light)
-                        .tabItem { Label("Beranda", systemImage: "house.fill") }
-                        .tag(0)
-
-                        WalletView(onNavigateToCalendar: { selectedTab = 2 })
-                            .environment(\.colorScheme, .light)
-                            .tabItem { Label("Kartu", systemImage: "wallet.bifold.fill") }
-                            .tag(1)
-
-                        CalendarView()
-                            .environment(\.colorScheme, .light)
-                            .tabItem { Label("Tagihan", systemImage: "doc.text.fill") }
-                            .tag(2)
-
-                        AnalyticsView()
-                            .environment(\.colorScheme, .light)
-                            .tabItem { Label("Analitik", systemImage: "chart.bar.fill") }
-                            .tag(3)
+                ZStack(alignment: .bottom) {
+                    // Active Tab Content (60% Pearl White canvas)
+                    Group {
+                        switch selectedTab {
+                        case 0:
+                            HomeView(
+                                onNavigateToWallet: { selectTab(1) },
+                                onNavigateToAnalytics: { selectTab(3) },
+                                onOpenQuickEntry: { activeQuickEntry = LaunchEntryWrapper(mode: .manual) }
+                            )
+                        case 1:
+                            WalletView(onNavigateToCalendar: { selectTab(2) })
+                        case 2:
+                            CalendarView()
+                        default:
+                            AnalyticsView()
+                        }
                     }
-                    .environment(\.colorScheme, .dark)
-                    .tint(FraxTheme.goldLight)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .environment(\.colorScheme, .light)
 
-                    // Floating Speed-Dial Menu above Native Dark Liquid Glass TabBar
+                    // Dim backdrop when Speed-Dial is open
+                    if showSpeedDial {
+                        Color.black.opacity(0.22)
+                            .ignoresSafeArea()
+                            .onTapGesture {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                                    showSpeedDial = false
+                                }
+                            }
+                    }
+
+                    // Bottom Dock: Dark Obsidian Liquid Glass NavBar + Integrated Gold Squircle FAB (1:1 Android parity!)
                     VStack(alignment: .trailing, spacing: 10) {
                         if showSpeedDial {
                             speedDialItem(title: "Asisten Suara", icon: "mic.fill", mode: .voice)
@@ -75,26 +89,36 @@ struct ContentView: View {
                             speedDialItem(title: "Input Manual", icon: "square.and.pencil", mode: .manual)
                         }
 
-                        Button {
-                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                            withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
-                                showSpeedDial.toggle()
+                        HStack(spacing: 10) {
+                            darkLiquidNavBar
+
+                            Button {
+                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
+                                    showSpeedDial.toggle()
+                                }
+                            } label: {
+                                Image(systemName: showSpeedDial ? "xmark" : "plus")
+                                    .font(.title2.weight(.bold))
+                                    .foregroundStyle(showSpeedDial ? .white : FraxTheme.obsidian)
+                                    .frame(width: 58, height: 58)
+                                    .background(
+                                        showSpeedDial
+                                            ? AnyShapeStyle(FraxTheme.obsidian)
+                                            : AnyShapeStyle(LinearGradient(colors: [FraxTheme.goldLight, FraxTheme.gold], startPoint: .topLeading, endPoint: .bottomTrailing)),
+                                        in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                            .stroke(showSpeedDial ? FraxTheme.gold.opacity(0.55) : Color.white.opacity(0.45), lineWidth: 1)
+                                    )
+                                    .shadow(color: FraxTheme.obsidian.opacity(0.32), radius: 14, x: 0, y: 6)
                             }
-                        } label: {
-                            Image(systemName: showSpeedDial ? "xmark" : "plus")
-                                .font(.title2.weight(.bold))
-                                .foregroundStyle(showSpeedDial ? .white : FraxTheme.obsidian)
-                                .frame(width: 54, height: 54)
-                                .background(
-                                    showSpeedDial ? AnyShapeStyle(FraxTheme.obsidian) : AnyShapeStyle(LinearGradient(colors: [FraxTheme.goldLight, FraxTheme.gold], startPoint: .top, endPoint: .bottom)),
-                                    in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                )
-                                .shadow(color: FraxTheme.obsidian.opacity(0.28), radius: 10, x: 0, y: 5)
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
-                    .padding(.trailing, 18)
-                    .padding(.bottom, 74)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 10)
                 }
                 .sheet(item: $activeQuickEntry) { item in
                     QuickEntrySheet(mode: item.mode)
@@ -111,6 +135,83 @@ struct ContentView: View {
                 }
             }
         }
+    }
+
+    private func selectTab(_ idx: Int) {
+        UISelectionFeedbackGenerator().selectionChanged()
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
+            selectedTab = idx
+            showSpeedDial = false
+        }
+    }
+
+    /// Signature Dark Obsidian Liquid Glass Floating Capsule NavBar
+    private var darkLiquidNavBar: some View {
+        HStack(spacing: 4) {
+            ForEach(navItems) { item in
+                let isActive = selectedTab == item.id
+                Button {
+                    selectTab(item.id)
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: item.icon)
+                            .font(.system(size: 17, weight: isActive ? .bold : .semibold))
+                        Text(item.title)
+                            .font(isActive ? FraxFont.bold(10) : FraxFont.medium(10))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(isActive ? FraxTheme.obsidian : Color.white.opacity(0.76))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 46)
+                    .background {
+                        if isActive {
+                            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: [FraxTheme.goldLight, FraxTheme.gold],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
+                                .matchedGeometryEffect(id: "FRAX_ACTIVE_TAB", in: navNamespace)
+                                .shadow(color: FraxTheme.gold.opacity(0.35), radius: 6, y: 2)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(6)
+        .background {
+            ZStack {
+                RoundedRectangle(cornerRadius: 30, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .environment(\.colorScheme, .dark)
+                RoundedRectangle(cornerRadius: 30, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color(hex: "1C1E24").opacity(0.92),
+                                FraxTheme.obsidian.opacity(0.96)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+            }
+        }
+        .overlay(
+            RoundedRectangle(cornerRadius: 30, style: .continuous)
+                .stroke(
+                    LinearGradient(
+                        colors: [FraxTheme.goldLight.opacity(0.48), FraxTheme.gold.opacity(0.18)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
+        )
+        .shadow(color: FraxTheme.obsidian.opacity(0.36), radius: 18, x: 0, y: 8)
     }
 
     private func speedDialItem(title: String, icon: String, mode: QuickEntryMode) -> some View {
