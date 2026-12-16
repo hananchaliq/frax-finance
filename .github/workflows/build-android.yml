@@ -52,6 +52,22 @@ jobs:
           script: |
             set -e
             mkdir -p android/screenshots
+            # Suppress & dismiss any AOSP Quickstep/Launcher ANR dialogs from cold emulator boot
+            adb shell settings put global hide_error_dialogs 1 || true
+            adb shell settings put secure anr_show_background 0 || true
+            adb shell am force-stop com.android.launcher3 || true
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
+            # If an ANR dialog was already displayed before hide_error_dialogs took effect, dismiss it cleanly
+            for i in 1 2 3; do
+              if adb shell dumpsys window | grep -qi "Application Not Responding"; then
+                echo "Dismissing lingering system ANR dialog (attempt $i)..."
+                adb shell input tap 540 1205 || true
+                adb shell input keyevent KEYCODE_DPAD_DOWN || true
+                adb shell input keyevent KEYCODE_ENTER || true
+                sleep 1
+              fi
+            done
+
             adb install -r android/Frax-Android.apk
             adb shell pm grant com.frax.finance android.permission.POST_NOTIFICATIONS || true
 
