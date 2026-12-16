@@ -42,36 +42,37 @@ struct FraxCard3DThicknessModifier: ViewModifier {
     var sheenOffset: CGFloat = 0
 
     func body(content: Content) -> some View {
-        ZStack {
-            // Extruded metallic laminated core layers (visible 3D physical thickness at bottom/side edge!)
-            RoundedRectangle(cornerRadius: 21, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [Color(hex: "1B1E26"), coreColor.opacity(0.78), Color(hex: "101218")],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
+        content
+            .overlay {
+                // Subtle dynamic studio specular highlight gliding over laminated PVC/metal surface
+                LinearGradient(
+                    colors: [Color.clear, Color.white.opacity(0.16), Color.clear],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
                 )
-                .offset(y: thickness)
-                .shadow(color: Color.black.opacity(0.36), radius: 14, x: 0, y: 9)
+                .offset(x: sheenOffset)
+                .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
+                .allowsHitTesting(false)
+            }
+            // Strictly `.background` so extruded metallic thickness layers ALWAYS lock 1:1 to exact card bounds!
+            .background {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 21, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [Color(hex: "1B1E26"), coreColor.opacity(0.82), Color(hex: "101218")],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .offset(y: thickness)
+                        .shadow(color: Color.black.opacity(0.36), radius: 14, x: 0, y: 9)
 
-            RoundedRectangle(cornerRadius: 21, style: .continuous)
-                .fill(coreColor.opacity(0.45))
-                .offset(y: thickness * 0.52)
-
-            content
-                .overlay {
-                    // Subtle dynamic studio specular highlight gliding over laminated PVC/metal surface
-                    LinearGradient(
-                        colors: [Color.clear, Color.white.opacity(0.16), Color.clear],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                    .offset(x: sheenOffset)
-                    .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
-                    .allowsHitTesting(false)
+                    RoundedRectangle(cornerRadius: 21, style: .continuous)
+                        .fill(coreColor.opacity(0.45))
+                        .offset(y: thickness * 0.52)
                 }
-        }
+            }
     }
 }
 

@@ -203,6 +203,7 @@ struct AuthView: View {
                     }
                     .padding(.horizontal, 26)
                     .frame(height: 244)
+                    .padding(.top, 10)
 
                     // Interactive Card Switcher Cue Pill
                     HStack(spacing: 6) {
