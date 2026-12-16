@@ -46,7 +46,7 @@ struct CalendarView: View {
                             Spacer()
                             Button("Tutup") { dismiss() }
                                 .font(FraxFont.semiBold(15))
-                                .foregroundStyle(FraxTheme.goldLight)
+                                .foregroundStyle(FraxTheme.goldDeep)
                         }
                         .padding(.horizontal, 18)
                         .padding(.top, 12)
@@ -71,14 +71,14 @@ struct CalendarView: View {
                     }
                     .padding(.horizontal, 18)
 
-                    // Unified 2-Column Summary Strip
+                    // 30% Deep Obsidian 2-Column Summary Strip
                     HStack(spacing: 0) {
                         calendarSummaryCol(icon: "arrow.down.left", color: FraxTheme.emerald, title: "Pemasukan", amount: store.totalIncome)
-                        Rectangle().fill(FraxTheme.hairline).frame(width: 0.75, height: 40)
+                        Rectangle().fill(FraxTheme.darkHairline).frame(width: 0.75, height: 40)
                         calendarSummaryCol(icon: "calendar.badge.clock", color: FraxTheme.coral, title: "Tagihan / Bln", amount: store.monthlySubscriptionTotal)
                     }
                     .padding(.vertical, 14)
-                    .fraxGlassCard(cornerRadius: 20)
+                    .fraxDarkCard(cornerRadius: 20)
                     .padding(.horizontal, 18)
 
                     // Weekday Row
@@ -104,7 +104,7 @@ struct CalendarView: View {
                                 Text("\(day)")
                                     .font(isSelected ? FraxFont.bold(13) : FraxFont.medium(13))
                                     .monospacedDigit()
-                                    .foregroundStyle(isSelected ? FraxTheme.obsidian : FraxTheme.inkPrimary)
+                                    .foregroundStyle(isSelected ? FraxTheme.goldLight : FraxTheme.inkPrimary)
 
                                 if let first = subs.first {
                                     SubscriptionBrandIconView(
@@ -119,7 +119,7 @@ struct CalendarView: View {
                                 }
 
                                 Circle()
-                                    .fill(subs.isEmpty ? Color.clear : (isSelected ? FraxTheme.obsidian : FraxTheme.goldLight))
+                                    .fill(subs.isEmpty ? Color.clear : (isSelected ? FraxTheme.goldLight : FraxTheme.goldDeep))
                                     .frame(width: 4, height: 4)
                             }
                             .frame(height: 56)
@@ -127,13 +127,17 @@ struct CalendarView: View {
                             .background {
                                 if isSelected {
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(FraxTheme.goldLight)
+                                        .fill(FraxTheme.darkCard)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                                .stroke(FraxTheme.goldLight.opacity(0.45), lineWidth: 1)
+                                        )
                                 } else if !subs.isEmpty {
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                                         .fill(FraxTheme.surface)
                                         .overlay(
                                             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                                .stroke(FraxTheme.goldLight.opacity(0.35), lineWidth: 0.75)
+                                                .stroke(FraxTheme.gold.opacity(0.45), lineWidth: 0.9)
                                         )
                                 }
                             }
@@ -215,10 +219,10 @@ struct CalendarView: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 5) {
                 Image(systemName: icon).font(.system(size: 11, weight: .bold)).foregroundStyle(color)
-                Text(title).font(FraxFont.medium(12)).foregroundStyle(FraxTheme.inkSecondary)
+                Text(title).font(FraxFont.medium(12)).foregroundStyle(FraxTheme.darkInkSecondary)
             }
             Text(formatIDR(amount, masked: store.hideBalances))
-                .font(FraxFont.bold(16)).monospacedDigit().foregroundStyle(FraxTheme.inkPrimary)
+                .font(FraxFont.bold(16)).monospacedDigit().foregroundStyle(FraxTheme.darkInkPrimary)
                 .lineLimit(1).minimumScaleFactor(0.75)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -233,7 +237,7 @@ struct CalendarView: View {
                 Text(sub.name).font(FraxFont.semiBold(14)).foregroundStyle(FraxTheme.inkPrimary)
                 HStack(spacing: 5) {
                     Text("Tgl \(sub.billingDay) • \(acc?.institution ?? "Multi-Akun")")
-                    Image(systemName: "bell.badge.fill").foregroundStyle(FraxTheme.goldLight)
+                    Image(systemName: "bell.badge.fill").foregroundStyle(FraxTheme.goldDeep)
                 }
                 .font(FraxFont.medium(11))
                 .foregroundStyle(FraxTheme.inkSecondary)
@@ -267,7 +271,10 @@ struct AddSubscriptionSheet: View {
                     Picker("Kategori", selection: $category) {
                         ForEach(SubscriptionCategory.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
-                    TextField("Nominal per Bulan (Rp)", text: $amountText).keyboardType(.numberPad)
+                    TextField("Nominal per Bulan (Rp)", text: Binding(
+                        get: { amountText },
+                        set: { amountText = formatLiveRupiahInput($0) }
+                    )).keyboardType(.numberPad)
                     Stepper("Jatuh Tempo: Tgl \(billingDay)", value: $billingDay, in: 1...31)
                     HStack {
                         Text("Pengingat H-1 & Auto-Renew")
@@ -290,14 +297,14 @@ struct AddSubscriptionSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Batal") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Simpan") {
-                        let amt = Double(amountText.filter(\.isNumber)) ?? 0
+                        let amt = parseRupiahDigits(amountText)
                         store.addSubscription(name: name.isEmpty ? category.rawValue : name, provider: provider, category: category, amount: amt, billingDay: billingDay, accountId: selectedAccountId ?? UUID(), isAutoRenew: isAutoRenew)
                         dismiss()
                     }
-                    .foregroundStyle(FraxTheme.goldLight)
+                    .foregroundStyle(FraxTheme.goldDeep)
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
     }
 }

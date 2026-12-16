@@ -16,6 +16,7 @@ private struct FraxPersistedVault: Codable {
     var pinEnabled: Bool?
     var autoDetectEnabled: Bool
     var hideBalances: Bool
+    var userProfile: FraxUserProfile?
 }
 
 @MainActor
@@ -44,6 +45,9 @@ final class FraxStore: ObservableObject {
     @Published var pinEnabled: Bool = false
     @Published var autoDetectEnabled: Bool = true
     @Published var hideBalances: Bool = false
+    @Published var userProfile: FraxUserProfile?
+    @Published var needsOnboarding: Bool = false
+    @Published var isSyncingVault: Bool = false
     @Published var lastSyncBanner: String?
 
     private var vaultURL: URL {
@@ -72,7 +76,7 @@ final class FraxStore: ObservableObject {
         let p4 = ALL_ACCOUNT_PRESETS[21] // Shopee Pay
         let a1 = WalletAccount(id: UUID(), name: "Prioritas", institution: p1.name, type: p1.type, finish: .brand, last4: "4821", balance: 18_500_000, startHex: p1.startHex, endHex: p1.endHex, assetName: p1.assetName, networkBadge: p1.networkBadge, hasEmvChip: p1.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
         let a2 = WalletAccount(id: UUID(), name: "Tabungan Emas", institution: p2.name, type: p2.type, finish: .brand, last4: "9012", balance: 7_250_000, startHex: p2.startHex, endHex: p2.endHex, assetName: p2.assetName, networkBadge: p2.networkBadge, hasEmvChip: p2.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
-        let a3 = WalletAccount(id: UUID(), name: "Tabungan Syariah", institution: p3.name, type: p3.type, finish: .brand, last4: "7734", balance: 4_840_000, startHex: p3.startHex, endHex: p3.endHex, assetName: p3.assetName, networkBadge: p3.networkBadge, hasEmvChip: p3.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
+        let a3 = WalletAccount(id: UUID(), name: "Tabungan Tenun", institution: p3.name, type: p3.type, finish: .brand, last4: "7734", balance: 4_840_000, startHex: "2B1215", endHex: "5C1F26", assetName: "proc_tenun_ende", networkBadge: p3.networkBadge, hasEmvChip: p3.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
         let a4 = WalletAccount(id: UUID(), name: "ShopeePay", institution: p4.name, type: p4.type, finish: .brand, last4: "3319", balance: 960_000, startHex: p4.startHex, endHex: p4.endHex, assetName: p4.assetName, networkBadge: p4.networkBadge, hasEmvChip: p4.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
         accounts = [a1, a2, a3, a4]
 
@@ -137,20 +141,65 @@ final class FraxStore: ObservableObject {
         ]
     }
 
-    // MARK: - Auth & Vault Sync
+    // MARK: - Auth, Onboarding & Automatic Account Cloud Sync
     func register(email: String, name: String, password: String) {
-        currentUser = AuthSyncService.shared.register(email: email, displayName: name, password: password)
-        loadVault(); isBiometricUnlocked = true; saveVault()
+        isSyncingVault = true
+        let session = AuthSyncService.shared.register(email: email, displayName: name, password: password)
+        currentUser = session
+        loadVault()
+        isBiometricUnlocked = true
+        needsOnboarding = !(userProfile?.completedOnboarding ?? false)
+        saveVault()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [weak self] in
+            self?.isSyncingVault = false
+        }
     }
 
     func login(email: String, password: String) -> Bool {
-        if let session = AuthSyncService.shared.login(email: email, password: password) {
-            currentUser = session; loadVault(); isBiometricUnlocked = true; return true
+        guard let result = AuthSyncService.shared.login(email: email, password: password) else { return false }
+        isSyncingVault = true
+        currentUser = result.session
+        if let cloudData = result.cloudVaultData {
+            applyDecodedVault(from: cloudData)
+            lastSyncBanner = "Data akun & riwayat berhasil dipulihkan otomatis dari Cloud."
+        } else {
+            loadVault()
         }
-        return false
+        isBiometricUnlocked = true
+        needsOnboarding = !(userProfile?.completedOnboarding ?? false)
+        Task {
+            if let remoteData = await AuthSyncService.shared.pullRemoteCloudBackup(session: result.session) {
+                applyDecodedVault(from: remoteData)
+                lastSyncBanner = "Sinkronisasi Cloud Akun terbaru selesai."
+            }
+            try? await Task.sleep(nanoseconds: 550_000_000)
+            isSyncingVault = false
+        }
+        return true
     }
 
-    func logout() { AuthSyncService.shared.logout(); currentUser = nil }
+    func completeOnboarding(profile: FraxUserProfile, enableFaceID: Bool) {
+        isSyncingVault = true
+        userProfile = profile
+        faceIDEnabled = enableFaceID
+        needsOnboarding = false
+        saveVault()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [weak self] in
+            self?.isSyncingVault = false
+        }
+    }
+
+    func triggerManualCloudSync() {
+        guard let session = currentUser, let data = encodeVault() else { return }
+        isSyncingVault = true
+        Task {
+            lastSyncBanner = await AuthSyncService.shared.pushCloudBackup(data, session: session)
+            try? await Task.sleep(nanoseconds: 550_000_000)
+            isSyncingVault = false
+        }
+    }
+
+    func logout() { AuthSyncService.shared.logout(); currentUser = nil; needsOnboarding = false }
 
     func exportVaultToken(passphrase: String) -> String? {
         guard let data = encodeVault() else { return nil }
@@ -158,8 +207,13 @@ final class FraxStore: ObservableObject {
     }
 
     func restoreVaultToken(_ token: String, passphrase: String) -> Bool {
-        guard let data = AuthSyncService.shared.importEncryptedVault(token, passphrase: passphrase),
-              let decoded = try? JSONDecoder().decode(FraxPersistedVault.self, from: data) else { return false }
+        guard let data = AuthSyncService.shared.importEncryptedVault(token, passphrase: passphrase) else { return false }
+        applyDecodedVault(from: data)
+        saveVault(); return true
+    }
+
+    private func applyDecodedVault(from data: Data) {
+        guard let decoded = try? JSONDecoder().decode(FraxPersistedVault.self, from: data) else { return }
         accounts = decoded.accounts
         creditCards = decoded.creditCards ?? []
         transactions = decoded.transactions
@@ -174,7 +228,7 @@ final class FraxStore: ObservableObject {
         pinEnabled = decoded.pinEnabled ?? false
         autoDetectEnabled = decoded.autoDetectEnabled
         hideBalances = decoded.hideBalances
-        saveVault(); return true
+        userProfile = decoded.userProfile
     }
 
     // MARK: - Live Computed Wealth & Forecasting Metrics (Zero Hardcoded Numbers!)
@@ -293,12 +347,17 @@ final class FraxStore: ObservableObject {
     // MARK: - Actions (Accounts, Cards, Assets, Goals, Budgets, Debts, Installments, Subs)
     func toggleHideBalances() { withAnimation(.easeInOut(duration: 0.2)) { hideBalances.toggle() }; saveVault() }
 
-    func addAccount(name: String, preset: BankBrandPreset, finish: CardFinish, last4: String, balance: Double) {
+    func addAccount(name: String, preset: BankBrandPreset, finish: CardFinish, last4: String, balance: Double, designAssetId: String? = nil, customImageData: Data? = nil) {
+        let chosenAsset = designAssetId ?? preset.assetName
+        let designMeta = FraxCardDesignCatalog.item(for: chosenAsset)
         let acc = WalletAccount(
             id: UUID(), name: name, institution: preset.name, type: preset.type, finish: finish,
-            last4: last4, balance: balance, startHex: preset.startHex, endHex: preset.endHex,
-            assetName: preset.assetName, networkBadge: preset.networkBadge, hasEmvChip: preset.hasEmvChip,
-            customImageData: nil, isConnected: true, lastSyncedAt: Date()
+            last4: last4, balance: balance,
+            startHex: designMeta?.startHex ?? preset.startHex,
+            endHex: designMeta?.endHex ?? preset.endHex,
+            assetName: chosenAsset,
+            networkBadge: preset.networkBadge, hasEmvChip: preset.hasEmvChip,
+            customImageData: customImageData, isConnected: true, lastSyncedAt: Date()
         )
         withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) { accounts.append(acc) }
         saveVault()
@@ -391,9 +450,13 @@ final class FraxStore: ObservableObject {
         saveVault()
     }
 
-    func updateCardStyle(accountId: UUID, finish: CardFinish?, startHex: String?, endHex: String?, imageData: Data?) {
+    func updateCardStyle(accountId: UUID, finish: CardFinish?, startHex: String?, endHex: String?, imageData: Data?, designAssetId: String? = nil) {
         guard let idx = accounts.firstIndex(where: { $0.id == accountId }) else { return }
         if let finish { accounts[idx].finish = finish }
+        if let designAssetId {
+            accounts[idx].assetName = designAssetId
+            accounts[idx].finish = .brand
+        }
         if let startHex, let endHex { accounts[idx].startHex = startHex; accounts[idx].endHex = endHex }
         accounts[idx].customImageData = imageData
         saveVault()
@@ -505,35 +568,26 @@ final class FraxStore: ObservableObject {
             accounts: accounts, creditCards: creditCards, transactions: transactions,
             subscriptions: subscriptions, categories: categories, assets: assets, goals: goals,
             budgets: budgets, debts: debts, installments: installments, faceIDEnabled: faceIDEnabled,
-            pinEnabled: pinEnabled, autoDetectEnabled: autoDetectEnabled, hideBalances: hideBalances
+            pinEnabled: pinEnabled, autoDetectEnabled: autoDetectEnabled, hideBalances: hideBalances,
+            userProfile: userProfile
         ))
     }
 
     private func saveVault() {
         guard !ProcessInfo.processInfo.arguments.contains("-UITestShowcase"), let data = encodeVault() else { return }
         try? data.write(to: vaultURL, options: [.atomic, .completeFileProtection])
-        if let email = currentUser?.email {
-            Task { lastSyncBanner = await AuthSyncService.shared.pushCloudBackup(data, email: email) }
+        if let session = currentUser {
+            _ = AuthSyncService.shared.syncAccountCloudVault(data, session: session)
+            Task { lastSyncBanner = await AuthSyncService.shared.pushCloudBackup(data, session: session) }
         }
     }
 
     private func loadVault() {
-        guard let data = try? Data(contentsOf: vaultURL), let v = try? JSONDecoder().decode(FraxPersistedVault.self, from: data) else {
-            return
+        if let data = try? Data(contentsOf: vaultURL) {
+            applyDecodedVault(from: data)
+        } else if let session = currentUser,
+                  let cloudData = AuthSyncService.shared.pullAccountCloudVault(email: session.email, passwordHash: session.passwordHash) {
+            applyDecodedVault(from: cloudData)
         }
-        accounts = v.accounts
-        creditCards = v.creditCards ?? []
-        transactions = v.transactions
-        subscriptions = v.subscriptions
-        categories = v.categories ?? DEFAULT_CATEGORIES
-        assets = v.assets ?? []
-        goals = v.goals ?? []
-        budgets = v.budgets ?? []
-        debts = v.debts ?? []
-        installments = v.installments ?? []
-        faceIDEnabled = v.faceIDEnabled
-        pinEnabled = v.pinEnabled ?? false
-        autoDetectEnabled = v.autoDetectEnabled
-        hideBalances = v.hideBalances
     }
 }

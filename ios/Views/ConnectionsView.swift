@@ -34,8 +34,23 @@ struct ConnectionsView: View {
                     }
                 }
 
-                Section("Pindah HP & Cloud Sync (iOS ↔ Android)") {
-                    TextField("URL Cloud Sync HTTPS (opsional)", text: $cloudUrl)
+                Section("Pindah HP & Cloud Akun Otomatis (AES-256)") {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Sinkronisasi Cloud Akun")
+                                .font(.subheadline.weight(.semibold))
+                            Text("Saldo, kartu & riwayat terenkripsi otomatis ikut ke HP baru saat kamu login dengan email ini.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Button(store.isSyncingVault ? "Menyinkronkan Brankas..." : "Sinkronkan Brankas ke Cloud Sekarang") {
+                        store.triggerManualCloudSync()
+                        syncStatusMessage = "Brankas AES-256 tersinkron ke Cloud Akun!"
+                    }
+                    .disabled(store.isSyncingVault)
+
+                    TextField("URL Cloud Sync Lintas OS (opsional)", text: $cloudUrl)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     SecureField("API Key Cloud (Supabase / Custom)", text: $cloudApiKey)
                     Button("Simpan Cloud Sync") {
@@ -44,8 +59,8 @@ struct ConnectionsView: View {
                         syncStatusMessage = "Cloud Sync tersimpan di Keychain."
                     }
 
-                    SecureField("Passphrase Backup Terenkripsi (AES-GCM)", text: $vaultPassphrase)
-                    Button("Buat Token Pindah HP (FRAX1)") {
+                    SecureField("Passphrase Backup Offline (AES-GCM)", text: $vaultPassphrase)
+                    Button("Buat Token Backup Offline (FRAX1)") {
                         if !vaultPassphrase.isEmpty, let tok = store.exportVaultToken(passphrase: vaultPassphrase) {
                             exportedToken = tok
                             UIPasteboard.general.string = tok

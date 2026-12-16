@@ -12,12 +12,12 @@ struct FraxLiquidToggle: View {
                 .fill(
                     isOn
                     ? LinearGradient(colors: [FraxTheme.gold, FraxTheme.goldLight], startPoint: .leading, endPoint: .trailing)
-                    : LinearGradient(colors: [Color.white.opacity(0.18), Color.white.opacity(0.12)], startPoint: .leading, endPoint: .trailing)
+                    : LinearGradient(colors: [Color(hex: "D5D2C9"), Color(hex: "C8C4BA")], startPoint: .leading, endPoint: .trailing)
                 )
                 .frame(width: 56, height: 32)
                 .overlay(
                     Capsule()
-                        .stroke(isOn ? FraxTheme.goldGlow.opacity(0.9) : Color.white.opacity(0.22), lineWidth: 1)
+                        .stroke(isOn ? FraxTheme.goldDeep.opacity(0.45) : FraxTheme.hairlineStrong, lineWidth: 1)
                 )
 
             // Liquid glass droplet thumb

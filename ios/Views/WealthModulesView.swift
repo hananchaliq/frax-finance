@@ -20,15 +20,15 @@ struct PortfolioAssetsSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     modalHeader(title: "Portofolio Aset", onAdd: { showAdd = true }, onDismiss: { dismiss() })
 
-                    // Summary Matte OLED Card
+                    // 30% Deep Obsidian Summary Card
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Nilai Portofolio Saat Ini")
                             .font(FraxFont.medium(13))
-                            .foregroundStyle(FraxTheme.inkSecondary)
+                            .foregroundStyle(FraxTheme.darkInkSecondary)
                         Text(formatIDR(store.totalAssetsValue, masked: store.hideBalances))
                             .font(FraxFont.extraBold(32))
                             .monospacedDigit()
-                            .foregroundStyle(FraxTheme.inkPrimary)
+                            .foregroundStyle(FraxTheme.darkInkPrimary)
 
                         let pl = store.totalAssetsValue - store.totalAssetsInvested
                         HStack(spacing: 12) {
@@ -42,17 +42,17 @@ struct PortfolioAssetsSheet: View {
                             .foregroundStyle(pl >= 0 ? FraxTheme.emerald : FraxTheme.coral)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
-                            .background((pl >= 0 ? FraxTheme.emerald : FraxTheme.coral).opacity(0.14), in: Capsule())
+                            .background((pl >= 0 ? FraxTheme.emerald : FraxTheme.coral).opacity(0.18), in: Capsule())
 
                             Text("Modal \(formatCompactIDR(store.totalAssetsInvested, masked: store.hideBalances))")
                                 .font(FraxFont.medium(12))
                                 .monospacedDigit()
-                                .foregroundStyle(FraxTheme.inkSecondary)
+                                .foregroundStyle(FraxTheme.darkInkSecondary)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(18)
-                    .fraxGlassCard(cornerRadius: 20)
+                    .fraxDarkCard(cornerRadius: 20)
                     .padding(.horizontal, 18)
 
                     // Holdings List (single cohesive container with hairlines — zero card clutter!)
@@ -61,7 +61,7 @@ struct PortfolioAssetsSheet: View {
                             HStack(spacing: 14) {
                                 Image(systemName: item.assetClass.sfSymbol)
                                     .font(.system(size: 16, weight: .semibold))
-                                    .foregroundStyle(FraxTheme.goldLight)
+                                    .foregroundStyle(FraxTheme.goldDeep)
                                     .frame(width: 40, height: 40)
                                     .background(FraxTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
@@ -120,8 +120,14 @@ struct PortfolioAssetsSheet: View {
                             ForEach(AssetClass.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                         }
                         TextField("Jumlah / Unit (cth: 5 Gram, 10 Lot)", text: $qtyLabel)
-                        TextField("Modal Awal (Rp)", text: $investedText).keyboardType(.numberPad)
-                        TextField("Nilai Saat Ini (Rp)", text: $currentText).keyboardType(.numberPad)
+                        TextField("Modal Awal (Rp)", text: Binding(
+                            get: { investedText },
+                            set: { investedText = formatLiveRupiahInput($0) }
+                        )).keyboardType(.numberPad)
+                        TextField("Nilai Saat Ini (Rp)", text: Binding(
+                            get: { currentText },
+                            set: { currentText = formatLiveRupiahInput($0) }
+                        )).keyboardType(.numberPad)
                     }
                 }
                 .navigationTitle("Tambah Aset")
@@ -130,17 +136,18 @@ struct PortfolioAssetsSheet: View {
                     ToolbarItem(placement: .cancellationAction) { Button("Batal") { showAdd = false } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Simpan") {
-                            let inv = Double(investedText.filter(\.isNumber)) ?? 0
-                            let cur = Double(currentText.filter(\.isNumber)) ?? inv
+                            let inv = parseRupiahDigits(investedText)
+                            let curRaw = parseRupiahDigits(currentText)
+                            let cur = curRaw > 0 ? curRaw : inv
                             store.addAsset(symbol: symbol.isEmpty ? "ASET" : symbol, name: name.isEmpty ? assetClass.rawValue : name, assetClass: assetClass, invested: inv, current: cur, qty: qtyLabel.isEmpty ? "1 Unit" : qtyLabel)
                             symbol = ""; name = ""; investedText = ""; currentText = ""; qtyLabel = ""
                             showAdd = false
                         }
-                        .foregroundStyle(FraxTheme.goldLight)
+                        .foregroundStyle(FraxTheme.goldDeep)
                     }
                 }
             }
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(.light)
         }
     }
 }
@@ -169,18 +176,18 @@ struct GoalsSheet: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Terkumpul di \(store.goals.count) Target")
                             .font(FraxFont.medium(13))
-                            .foregroundStyle(FraxTheme.inkSecondary)
+                            .foregroundStyle(FraxTheme.darkInkSecondary)
                         Text(formatIDR(totalSaved, masked: store.hideBalances))
                             .font(FraxFont.extraBold(30))
                             .monospacedDigit()
-                            .foregroundStyle(FraxTheme.inkPrimary)
+                            .foregroundStyle(FraxTheme.darkInkPrimary)
                         Text("Dari total target \(formatCompactIDR(totalTarget, masked: store.hideBalances))")
                             .font(FraxFont.medium(12))
-                            .foregroundStyle(FraxTheme.inkSecondary)
+                            .foregroundStyle(FraxTheme.goldLight)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(18)
-                    .fraxGlassCard(cornerRadius: 20)
+                    .fraxDarkCard(cornerRadius: 20)
                     .padding(.horizontal, 18)
 
                     VStack(spacing: 12) {
@@ -189,7 +196,7 @@ struct GoalsSheet: View {
                                 HStack(spacing: 12) {
                                     Image(systemName: goal.sfSymbol)
                                         .font(.system(size: 16, weight: .semibold))
-                                        .foregroundStyle(FraxTheme.goldLight)
+                                        .foregroundStyle(FraxTheme.goldDeep)
                                         .frame(width: 40, height: 40)
                                         .background(FraxTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                                     VStack(alignment: .leading, spacing: 2) {
@@ -202,7 +209,7 @@ struct GoalsSheet: View {
                                     }
                                     Spacer()
                                     Button {
-                                        topUpAmount = "500000"
+                                        topUpAmount = formatLiveRupiahInput("500000")
                                         topUpGoal = goal
                                     } label: {
                                         Text("Setor")
@@ -217,8 +224,8 @@ struct GoalsSheet: View {
 
                                 GeometryReader { geo in
                                     ZStack(alignment: .leading) {
-                                        Capsule().fill(Color.white.opacity(0.08))
-                                        Capsule().fill(FraxTheme.goldLight)
+                                        Capsule().fill(FraxTheme.surfaceElevated)
+                                        Capsule().fill(FraxTheme.gold)
                                             .frame(width: max(8, geo.size.width * goal.progress))
                                     }
                                 }
@@ -242,9 +249,13 @@ struct GoalsSheet: View {
             }
         }
         .alert("Setor ke \(topUpGoal?.title ?? "")", isPresented: Binding(get: { topUpGoal != nil }, set: { if !$0 { topUpGoal = nil } })) {
-            TextField("Nominal setor (Rp)", text: $topUpAmount).keyboardType(.numberPad)
+            TextField("Nominal setor (Rp)", text: Binding(
+                get: { topUpAmount },
+                set: { topUpAmount = formatLiveRupiahInput($0) }
+            )).keyboardType(.numberPad)
             Button("Konfirmasi") {
-                if let g = topUpGoal, let acc = store.accounts.first, let amt = Double(topUpAmount.filter(\.isNumber)), amt > 0 {
+                let amt = parseRupiahDigits(topUpAmount)
+                if let g = topUpGoal, let acc = store.accounts.first, amt > 0 {
                     store.contributeToGoal(goalId: g.id, fromAccountId: acc.id, amount: amt)
                 }
                 topUpGoal = nil
@@ -253,10 +264,14 @@ struct GoalsSheet: View {
         }
         .alert("Tambah Target Tabungan", isPresented: $showAdd) {
             TextField("Nama target (cth: Rumah Pertama)", text: $newTitle)
-            TextField("Nominal target (Rp)", text: $newTarget).keyboardType(.numberPad)
+            TextField("Nominal target (Rp)", text: Binding(
+                get: { newTarget },
+                set: { newTarget = formatLiveRupiahInput($0) }
+            )).keyboardType(.numberPad)
             TextField("Target waktu (cth: Des 2027)", text: $newDate)
             Button("Simpan") {
-                let target = Double(newTarget.filter(\.isNumber)) ?? 5_000_000
+                let rawT = parseRupiahDigits(newTarget)
+                let target = rawT > 0 ? rawT : 5_000_000
                 store.addGoal(title: newTitle.isEmpty ? "Target Baru" : newTitle, target: target, saved: 0, dateLabel: newDate, symbol: "target")
                 newTitle = ""; newTarget = ""
             }
@@ -325,8 +340,8 @@ struct BudgetSheet: View {
                         .padding(.horizontal, 18)
                     }
 
-                    // Finnit-Inspired 44-Tick Precision Semicircular Budget Gauge + Live "HARI INI" Needle
-                    VStack(spacing: 8) {
+                    // 30% Deep Obsidian Card — Finnit-Inspired 44-Tick Precision Semicircular Budget Gauge + Live "HARI INI" Needle
+                    VStack(spacing: 10) {
                         FraxTickRadialGauge(
                             progress: spentRatio,
                             tickCount: 44,
@@ -344,37 +359,37 @@ struct BudgetSheet: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("Aman / Hari")
                                     .font(FraxFont.medium(11))
-                                    .foregroundStyle(FraxTheme.inkSecondary)
+                                    .foregroundStyle(FraxTheme.darkInkSecondary)
                                 FraxRollingText(
                                     text: formatCompactIDR(remaining / Double(daysLeft), masked: store.hideBalances),
                                     font: FraxFont.bold(16),
-                                    color: FraxTheme.inkPrimary
+                                    color: FraxTheme.darkInkPrimary
                                 )
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 16)
 
-                            Rectangle().fill(FraxTheme.hairline).frame(width: 0.75, height: 34)
+                            Rectangle().fill(FraxTheme.darkHairline).frame(width: 0.75, height: 34)
 
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("Batas Bulanan")
                                     .font(FraxFont.medium(11))
-                                    .foregroundStyle(FraxTheme.inkSecondary)
+                                    .foregroundStyle(FraxTheme.darkInkSecondary)
                                 FraxRollingText(
                                     text: formatCompactIDR(totalLimit, masked: store.hideBalances),
                                     font: FraxFont.bold(16),
-                                    color: FraxTheme.inkPrimary
+                                    color: FraxTheme.goldLight
                                 )
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 16)
                         }
                         .padding(.vertical, 12)
-                        .background(FraxTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .background(FraxTheme.darkCardElevated, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                     .frame(maxWidth: .infinity)
                     .padding(16)
-                    .fraxGlassCard(cornerRadius: 22)
+                    .fraxDarkCard(cornerRadius: 22)
                     .padding(.horizontal, 18)
 
                     VStack(spacing: 0) {
@@ -386,7 +401,7 @@ struct BudgetSheet: View {
                                 HStack {
                                     Image(systemName: symbolForCategory(budget.categoryName))
                                         .font(.system(size: 14, weight: .semibold))
-                                        .foregroundStyle(FraxTheme.goldLight)
+                                        .foregroundStyle(FraxTheme.goldDeep)
                                         .frame(width: 32, height: 32)
                                         .background(FraxTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                                     Text(budget.categoryName)
@@ -401,7 +416,7 @@ struct BudgetSheet: View {
 
                                 GeometryReader { geo in
                                     ZStack(alignment: .leading) {
-                                        Capsule().fill(Color.white.opacity(0.08))
+                                        Capsule().fill(FraxTheme.surfaceElevated)
                                         Capsule().fill(barColor)
                                             .frame(width: max(6, geo.size.width * ratio))
                                     }
@@ -431,9 +446,13 @@ struct BudgetSheet: View {
         }
         .alert("Atur Batas Anggaran", isPresented: $showAdd) {
             TextField("Kategori (cth: Makanan, Belanja)", text: $catName)
-            TextField("Batas Bulanan (Rp)", text: $limitText).keyboardType(.numberPad)
+            TextField("Batas Bulanan (Rp)", text: Binding(
+                get: { limitText },
+                set: { limitText = formatLiveRupiahInput($0) }
+            )).keyboardType(.numberPad)
             Button("Simpan") {
-                let lim = Double(limitText.filter(\.isNumber)) ?? 1_000_000
+                let rawL = parseRupiahDigits(limitText)
+                let lim = rawL > 0 ? rawL : 1_000_000
                 store.setBudget(categoryName: catName, limit: lim)
                 limitText = ""
             }
@@ -450,11 +469,11 @@ struct BudgetSheet: View {
                 Image(systemName: icon).font(.system(size: 11, weight: .semibold))
                 Text(title).font(active ? FraxFont.bold(12) : FraxFont.medium(12))
             }
-            .foregroundStyle(active ? FraxTheme.obsidian : FraxTheme.inkSecondary)
+            .foregroundStyle(active ? FraxTheme.goldLight : FraxTheme.inkSecondary)
             .padding(.horizontal, 13)
             .padding(.vertical, 8)
-            .background(active ? activeTint : FraxTheme.surface, in: Capsule())
-            .overlay(Capsule().stroke(active ? Color.clear : FraxTheme.hairline, lineWidth: 0.75))
+            .background(active ? FraxTheme.darkCard : FraxTheme.surface, in: Capsule())
+            .overlay(Capsule().stroke(active ? FraxTheme.goldLight.opacity(0.3) : FraxTheme.hairline, lineWidth: 0.75))
         }
         .buttonStyle(FraxTactileButtonStyle())
     }
@@ -490,7 +509,7 @@ struct DebtsSheet: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(segment == 0 ? "Sisa Kewajiban Hutang" : "Sisa Piutang Belum Masuk")
                             .font(FraxFont.medium(13))
-                            .foregroundStyle(FraxTheme.inkSecondary)
+                            .foregroundStyle(FraxTheme.darkInkSecondary)
                         Text(formatIDR(totalRem, masked: store.hideBalances))
                             .font(FraxFont.extraBold(28))
                             .monospacedDigit()
@@ -498,7 +517,7 @@ struct DebtsSheet: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(18)
-                    .fraxGlassCard(cornerRadius: 20)
+                    .fraxDarkCard(cornerRadius: 20)
                     .padding(.horizontal, 18)
 
                     VStack(spacing: 12) {
@@ -531,8 +550,8 @@ struct DebtsSheet: View {
 
                                 GeometryReader { geo in
                                     ZStack(alignment: .leading) {
-                                        Capsule().fill(Color.white.opacity(0.08))
-                                        Capsule().fill(segment == 0 ? FraxTheme.goldLight : FraxTheme.emerald)
+                                        Capsule().fill(FraxTheme.surfaceElevated)
+                                        Capsule().fill(segment == 0 ? FraxTheme.gold : FraxTheme.emerald)
                                             .frame(width: max(6, geo.size.width * item.progress))
                                     }
                                 }
@@ -558,9 +577,12 @@ struct DebtsSheet: View {
         .alert("Tambah \(segment == 0 ? "Hutang" : "Piutang")", isPresented: $showAdd) {
             TextField("Nama pihak", text: $person)
             TextField("Keterangan", text: $note)
-            TextField("Total Nominal (Rp)", text: $totalText).keyboardType(.numberPad)
+            TextField("Total Nominal (Rp)", text: Binding(
+                get: { totalText },
+                set: { totalText = formatLiveRupiahInput($0) }
+            )).keyboardType(.numberPad)
             Button("Simpan") {
-                let amt = Double(totalText.filter(\.isNumber)) ?? 0
+                let amt = parseRupiahDigits(totalText)
                 if amt > 0 {
                     store.addDebt(person: person.isEmpty ? "Pihak Lain" : person, note: note.isEmpty ? "Catatan" : note, total: amt, due: "Bulan Depan", direction: segment == 0 ? .payable : .receivable)
                 }
@@ -592,15 +614,15 @@ struct InstallmentsSheet: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Komitmen Cicilan per Bulan")
                             .font(FraxFont.medium(13))
-                            .foregroundStyle(FraxTheme.inkSecondary)
+                            .foregroundStyle(FraxTheme.darkInkSecondary)
                         Text(formatIDR(store.monthlyInstallmentTotal, masked: store.hideBalances))
                             .font(FraxFont.extraBold(28))
                             .monospacedDigit()
-                            .foregroundStyle(FraxTheme.inkPrimary)
+                            .foregroundStyle(FraxTheme.darkInkPrimary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(18)
-                    .fraxGlassCard(cornerRadius: 20)
+                    .fraxDarkCard(cornerRadius: 20)
                     .padding(.horizontal, 18)
 
                     VStack(spacing: 12) {
@@ -636,8 +658,8 @@ struct InstallmentsSheet: View {
 
                                 GeometryReader { geo in
                                     ZStack(alignment: .leading) {
-                                        Capsule().fill(Color.white.opacity(0.08))
-                                        Capsule().fill(FraxTheme.goldLight)
+                                        Capsule().fill(FraxTheme.surfaceElevated)
+                                        Capsule().fill(FraxTheme.gold)
                                             .frame(width: max(6, geo.size.width * item.progress))
                                     }
                                 }
@@ -663,10 +685,13 @@ struct InstallmentsSheet: View {
         .alert("Tambah Cicilan", isPresented: $showAdd) {
             TextField("Nama barang / kontrak", text: $title)
             TextField("Penyedia (cth: BCA 0%)", text: $provider)
-            TextField("Cicilan per bulan (Rp)", text: $monthlyText).keyboardType(.numberPad)
+            TextField("Cicilan per bulan (Rp)", text: Binding(
+                get: { monthlyText },
+                set: { monthlyText = formatLiveRupiahInput($0) }
+            )).keyboardType(.numberPad)
             TextField("Tenor bulan (cth: 12)", text: $tenorText).keyboardType(.numberPad)
             Button("Simpan") {
-                let m = Double(monthlyText.filter(\.isNumber)) ?? 0
+                let m = parseRupiahDigits(monthlyText)
                 let t = max(1, Int(tenorText.filter(\.isNumber)) ?? 12)
                 if m > 0 { store.addInstallment(title: title.isEmpty ? "Cicilan" : title, provider: provider.isEmpty ? "Bank" : provider, monthly: m, paid: 0, total: t, billingDay: 15) }
                 title = ""; provider = ""; monthlyText = ""
@@ -691,22 +716,22 @@ struct SubscriptionsManagerSheet: View {
 
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Per Bulan").font(FraxFont.medium(12)).foregroundStyle(FraxTheme.inkSecondary)
+                            Text("Per Bulan").font(FraxFont.medium(12)).foregroundStyle(FraxTheme.darkInkSecondary)
                             Text(formatIDR(store.monthlySubscriptionTotal, masked: store.hideBalances))
-                                .font(FraxFont.bold(19)).monospacedDigit().foregroundStyle(FraxTheme.inkPrimary)
+                                .font(FraxFont.bold(19)).monospacedDigit().foregroundStyle(FraxTheme.darkInkPrimary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
-                        .fraxGlassCard(cornerRadius: 18)
+                        .fraxDarkCard(cornerRadius: 18)
 
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Proyeksi / Tahun").font(FraxFont.medium(12)).foregroundStyle(FraxTheme.inkSecondary)
+                            Text("Proyeksi / Tahun").font(FraxFont.medium(12)).foregroundStyle(FraxTheme.darkInkSecondary)
                             Text(formatCompactIDR(store.monthlySubscriptionTotal * 12, masked: store.hideBalances))
                                 .font(FraxFont.bold(19)).monospacedDigit().foregroundStyle(FraxTheme.goldLight)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
-                        .fraxGlassCard(cornerRadius: 18)
+                        .fraxDarkCard(cornerRadius: 18)
                     }
                     .padding(.horizontal, 18)
 
@@ -748,7 +773,7 @@ private func modalHeader(title: String, onAdd: @escaping () -> Void, onDismiss: 
             Spacer()
             Button("Tutup", action: onDismiss)
                 .font(FraxFont.semiBold(15))
-                .foregroundStyle(FraxTheme.goldLight)
+                .foregroundStyle(FraxTheme.goldDeep)
         }
         .padding(.top, 12)
 

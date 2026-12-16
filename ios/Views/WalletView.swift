@@ -47,9 +47,13 @@ struct WalletView: View {
         .sheet(item: $customizingAccount) { acc in CardCustomizerSheet(account: acc) }
         .sheet(isPresented: $showAddCreditCard) { AddCreditCardSheet() }
         .alert("Bayar Tagihan \(payingCreditCard?.cardTitle ?? "")", isPresented: Binding(get: { payingCreditCard != nil }, set: { if !$0 { payingCreditCard = nil } })) {
-            TextField("Nominal bayar (Rp)", text: $payAmountText).keyboardType(.numberPad)
+            TextField("Nominal bayar (Rp)", text: Binding(
+                get: { payAmountText },
+                set: { payAmountText = formatLiveRupiahInput($0) }
+            )).keyboardType(.numberPad)
             Button("Bayar Sekarang") {
-                if let cc = payingCreditCard, let acc = store.accounts.first, let amt = Double(payAmountText.filter(\.isNumber)), amt > 0 {
+                let amt = parseRupiahDigits(payAmountText)
+                if let cc = payingCreditCard, let acc = store.accounts.first, amt > 0 {
                     store.payCreditCard(cardId: cc.id, fromAccountId: acc.id, amount: amt)
                 }
                 payingCreditCard = nil
@@ -80,20 +84,30 @@ struct WalletView: View {
             }
             .padding(.horizontal, 18)
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Total Saldo Likuid")
-                    .font(FraxFont.medium(13))
-                    .foregroundStyle(FraxTheme.inkSecondary)
+            // 30% Deep Obsidian Hero Vault Card
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Total Saldo Likuid")
+                        .font(FraxFont.medium(13))
+                        .foregroundStyle(FraxTheme.darkInkSecondary)
+                    Spacer()
+                    Text("\(store.accounts.count) Kartu")
+                        .font(FraxFont.bold(11))
+                        .foregroundStyle(FraxTheme.goldLight)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(FraxTheme.goldLight.opacity(0.14), in: Capsule())
+                }
                 Text(formatIDR(store.totalBalance, masked: store.hideBalances))
                     .font(FraxFont.extraBold(30))
                     .monospacedDigit()
-                    .foregroundStyle(FraxTheme.inkPrimary)
+                    .foregroundStyle(FraxTheme.darkInkPrimary)
                     .minimumScaleFactor(0.75)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)
-            .fraxGlassCard(cornerRadius: 20)
+            .fraxDarkCard(cornerRadius: 20)
             .padding(.horizontal, 18)
 
             if !store.accounts.isEmpty {
@@ -141,7 +155,7 @@ struct WalletView: View {
                         Button(action: onOpenCalendar) {
                             Text("\(formatIDR(store.monthlySubscriptionTotal, masked: store.hideBalances))/bln ›")
                                 .font(FraxFont.semiBold(12))
-                                .foregroundStyle(FraxTheme.goldLight)
+                                .foregroundStyle(FraxTheme.goldDeep)
                         }
                         .buttonStyle(FraxTactileButtonStyle())
                     }
@@ -202,29 +216,29 @@ struct WalletView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Total Terpakai")
                         .font(FraxFont.medium(13))
-                        .foregroundStyle(FraxTheme.inkSecondary)
+                        .foregroundStyle(FraxTheme.darkInkSecondary)
                     Text(formatIDR(store.totalCreditUsed, masked: store.hideBalances))
                         .font(FraxFont.extraBold(28))
                         .monospacedDigit()
-                        .foregroundStyle(FraxTheme.inkPrimary)
+                        .foregroundStyle(FraxTheme.darkInkPrimary)
                 }
 
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Tersedia").font(FraxFont.medium(12)).foregroundStyle(FraxTheme.inkSecondary)
+                        Text("Tersedia").font(FraxFont.medium(12)).foregroundStyle(FraxTheme.darkInkSecondary)
                         Text(formatCompactIDR(max(0, store.totalCreditLimit - store.totalCreditUsed), masked: store.hideBalances))
                             .font(FraxFont.bold(16)).monospacedDigit().foregroundStyle(FraxTheme.emerald)
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("Limit Total").font(FraxFont.medium(12)).foregroundStyle(FraxTheme.inkSecondary)
+                        Text("Limit Total").font(FraxFont.medium(12)).foregroundStyle(FraxTheme.darkInkSecondary)
                         Text(formatCompactIDR(store.totalCreditLimit, masked: store.hideBalances))
-                            .font(FraxFont.bold(16)).monospacedDigit().foregroundStyle(FraxTheme.inkPrimary)
+                            .font(FraxFont.bold(16)).monospacedDigit().foregroundStyle(FraxTheme.darkInkPrimary)
                     }
                 }
             }
             .padding(18)
-            .fraxGlassCard(cornerRadius: 20)
+            .fraxDarkCard(cornerRadius: 20)
             .padding(.horizontal, 18)
 
             ForEach(store.creditCards) { card in
@@ -282,7 +296,7 @@ struct WalletView: View {
 
                         if card.usedAmount > 0 {
                             Button {
-                                payAmountText = String(Int(card.usedAmount))
+                                payAmountText = formatLiveRupiahInput(String(Int(card.usedAmount)))
                                 payingCreditCard = card
                             } label: {
                                 Text("Bayar")
@@ -298,7 +312,7 @@ struct WalletView: View {
                 }
                 .padding(20)
                 .background {
-                    Image(card.assetName).resizable().scaledToFill()
+                    FraxCardArtworkView(assetId: card.assetName)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.white.opacity(0.16), lineWidth: 0.8))
@@ -326,7 +340,7 @@ struct WalletView: View {
                     HStack(spacing: 14) {
                         Image(systemName: cat.sfSymbol)
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(cat.kind == .income ? FraxTheme.emerald : FraxTheme.goldLight)
+                            .foregroundStyle(cat.kind == .income ? FraxTheme.emerald : FraxTheme.goldDeep)
                             .frame(width: 40, height: 40)
                             .background(FraxTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
@@ -373,8 +387,8 @@ struct AddCreditCardSheet: View {
     @State private var bankLabel = "BCA PLATINUM"
     @State private var cardTitle = "BCA Platinum"
     @State private var last4 = "8842"
-    @State private var limitText = "30000000"
-    @State private var usedText = "0"
+    @State private var limitText = "Rp 30.000.000"
+    @State private var usedText = "Rp 0"
     @State private var dueInDays = 16
 
     var body: some View {
@@ -384,8 +398,14 @@ struct AddCreditCardSheet: View {
                     TextField("Bank (cth: BCA PLATINUM)", text: $bankLabel)
                     TextField("Nama Kartu", text: $cardTitle)
                     TextField("4 Digit Terakhir", text: $last4).keyboardType(.numberPad)
-                    TextField("Limit Total (Rp)", text: $limitText).keyboardType(.numberPad)
-                    TextField("Terpakai Saat Ini (Rp)", text: $usedText).keyboardType(.numberPad)
+                    TextField("Limit Total (Rp)", text: Binding(
+                        get: { limitText },
+                        set: { limitText = formatLiveRupiahInput($0) }
+                    )).keyboardType(.numberPad)
+                    TextField("Terpakai Saat Ini (Rp)", text: Binding(
+                        get: { usedText },
+                        set: { usedText = formatLiveRupiahInput($0) }
+                    )).keyboardType(.numberPad)
                     Stepper("Jatuh tempo: \(dueInDays) hari lagi", value: $dueInDays, in: 1...31)
                 }
             }
@@ -399,17 +419,17 @@ struct AddCreditCardSheet: View {
                             bankLabel: bankLabel,
                             cardTitle: cardTitle,
                             last4: String(last4.filter(\.isNumber).prefix(4)),
-                            limit: Double(limitText.filter(\.isNumber)) ?? 10_000_000,
-                            used: Double(usedText.filter(\.isNumber)) ?? 0,
+                            limit: { let v = parseRupiahDigits(limitText); return v > 0 ? v : 10_000_000 }(),
+                            used: parseRupiahDigits(usedText),
                             dueInDays: dueInDays,
                             assetName: "card_bca_tahapan"
                         )
                         dismiss()
                     }
-                    .foregroundStyle(FraxTheme.goldLight)
+                    .foregroundStyle(FraxTheme.goldDeep)
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
     }
 }

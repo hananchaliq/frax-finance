@@ -47,15 +47,15 @@ struct LainnyaBottomDrawer: View {
                                     .font(.system(size: 22, weight: .semibold))
                                     .foregroundStyle(FraxTheme.goldLight)
                                     .frame(width: 58, height: 58)
-                                    .background(FraxTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    .background(FraxTheme.darkCardElevated, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                            .stroke(FraxTheme.hairline, lineWidth: 0.75)
+                                            .stroke(FraxTheme.darkHairline, lineWidth: 0.75)
                                     )
 
                                 Text(item.title)
                                     .font(FraxFont.medium(12))
-                                    .foregroundStyle(FraxTheme.inkPrimary)
+                                    .foregroundStyle(FraxTheme.darkInkPrimary)
                                     .lineLimit(1)
                             }
                         }
@@ -74,13 +74,13 @@ struct LainnyaBottomDrawer: View {
                     .fill(.ultraThinMaterial)
                     .environment(\.colorScheme, .dark)
                 UnevenRoundedRectangle(topLeadingRadius: 28, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 28, style: .continuous)
-                    .fill(FraxTheme.surface.opacity(0.92))
+                    .fill(FraxTheme.darkCard.opacity(0.94))
             }
             .ignoresSafeArea(edges: .bottom)
         }
         .overlay(
             UnevenRoundedRectangle(topLeadingRadius: 28, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 28, style: .continuous)
-                .stroke(FraxTheme.hairlineStrong, lineWidth: 0.75)
+                .stroke(FraxTheme.goldLight.opacity(0.22), lineWidth: 0.75)
                 .ignoresSafeArea(edges: .bottom)
         )
     }
@@ -105,7 +105,7 @@ struct LaporanSheet: View {
                             Spacer()
                             Button("Tutup") { dismiss() }
                                 .font(FraxFont.semiBold(15))
-                                .foregroundStyle(FraxTheme.goldLight)
+                                .foregroundStyle(FraxTheme.goldDeep)
                         }
                         .padding(.horizontal, 18)
                         .padding(.top, 12)
@@ -126,13 +126,13 @@ struct LaporanSheet: View {
                     .fraxGlassCard(cornerRadius: 20)
                     .padding(.horizontal, 18)
 
-                    // Skor Kesehatan Keuangan (Real Computed Ring + 5 Live Bars)
+                    // 30% Deep Obsidian Anchor: Skor Kesehatan Keuangan (Real Computed Ring + 5 Live Bars)
                     VStack(alignment: .leading, spacing: 16) {
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("Skor Kesehatan Keuangan")
                                     .font(FraxFont.medium(13))
-                                    .foregroundStyle(FraxTheme.inkSecondary)
+                                    .foregroundStyle(FraxTheme.darkInkSecondary)
                                 Text(store.financialHealthLabel)
                                     .font(FraxFont.bold(19))
                                     .foregroundStyle(FraxTheme.goldLight)
@@ -164,7 +164,7 @@ struct LaporanSheet: View {
                         }
                     }
                     .padding(18)
-                    .fraxGlassCard(cornerRadius: 20)
+                    .fraxDarkCard(cornerRadius: 20)
                     .padding(.horizontal, 18)
 
                     // Peringatan Tagihan
@@ -220,10 +220,10 @@ struct LaporanSheet: View {
 
                         insightRow(
                             icon: "shield.lefthalf.filled",
-                            iconColor: FraxTheme.goldLight,
+                            iconColor: FraxTheme.goldDeep,
                             title: "Surplus Arus Kas",
                             badge: "STABIL",
-                            badgeColor: FraxTheme.goldLight,
+                            badgeColor: FraxTheme.goldDeep,
                             subtitle: "Arus kas bersih \(formatCompactIDR(max(0, store.totalIncome - store.totalExpense))) dengan rasio tabungan \(store.savingsRatePercent)%."
                         )
                     }
@@ -282,15 +282,15 @@ struct LaporanSheet: View {
 
     private func scoreBarRow(label: String, progress: Double, valueText: String, tint: Color) -> some View {
         HStack(spacing: 8) {
-            Text(label).font(FraxFont.medium(11)).foregroundStyle(FraxTheme.inkPrimary).frame(width: 58, alignment: .leading)
+            Text(label).font(FraxFont.medium(11)).foregroundStyle(FraxTheme.darkInkPrimary).frame(width: 58, alignment: .leading)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.08))
+                    Capsule().fill(Color.white.opacity(0.11))
                     Capsule().fill(tint).frame(width: max(6, geo.size.width * min(1, max(0.05, progress))))
                 }
             }
             .frame(height: 5)
-            Text(valueText).font(FraxFont.medium(10)).monospacedDigit().foregroundStyle(FraxTheme.inkSecondary).frame(width: 48, alignment: .trailing)
+            Text(valueText).font(FraxFont.medium(10)).monospacedDigit().foregroundStyle(FraxTheme.darkInkSecondary).frame(width: 48, alignment: .trailing)
         }
     }
 
@@ -336,7 +336,7 @@ struct FraxAIChatSheet: View {
                         Spacer()
                         Button("Tutup") { dismiss() }
                             .font(FraxFont.semiBold(15))
-                            .foregroundStyle(FraxTheme.goldLight)
+                            .foregroundStyle(FraxTheme.goldDeep)
                     }
 
                     HStack(spacing: 12) {
@@ -373,16 +373,16 @@ struct FraxAIChatSheet: View {
                                 if msg.isUser { Spacer(minLength: 44) }
                                 Text(msg.text)
                                     .font(msg.isUser ? FraxFont.bold(14) : FraxFont.regular(14))
-                                    .foregroundStyle(msg.isUser ? FraxTheme.obsidian : FraxTheme.inkPrimary)
+                                    .foregroundStyle(msg.isUser ? FraxTheme.darkInkPrimary : FraxTheme.inkPrimary)
                                     .padding(.horizontal, 16)
                                     .padding(.vertical, 12)
                                     .background(
-                                        msg.isUser ? FraxTheme.goldLight : FraxTheme.surface,
+                                        msg.isUser ? FraxTheme.darkCard : FraxTheme.surface,
                                         in: RoundedRectangle(cornerRadius: 18, style: .continuous)
                                     )
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                            .stroke(msg.isUser ? Color.clear : FraxTheme.hairline, lineWidth: 0.75)
+                                            .stroke(msg.isUser ? FraxTheme.goldLight.opacity(0.28) : FraxTheme.hairline, lineWidth: 0.75)
                                     )
                                 if !msg.isUser { Spacer(minLength: 44) }
                             }
@@ -397,11 +397,11 @@ struct FraxAIChatSheet: View {
                                     } label: {
                                         Text(prompt)
                                             .font(FraxFont.medium(12))
-                                            .foregroundStyle(FraxTheme.goldLight)
+                                            .foregroundStyle(FraxTheme.goldDeep)
                                             .padding(.horizontal, 12)
                                             .padding(.vertical, 8)
                                             .background(FraxTheme.surface, in: Capsule())
-                                            .overlay(Capsule().stroke(FraxTheme.goldLight.opacity(0.32), lineWidth: 0.75))
+                                            .overlay(Capsule().stroke(FraxTheme.gold.opacity(0.38), lineWidth: 0.75))
                                     }
                                     .buttonStyle(FraxTactileButtonStyle())
                                 }
@@ -477,7 +477,7 @@ struct SettingsSheet: View {
                         Spacer()
                         Button("Tutup") { dismiss() }
                             .font(FraxFont.semiBold(15))
-                            .foregroundStyle(FraxTheme.goldLight)
+                            .foregroundStyle(FraxTheme.goldDeep)
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 12)
@@ -487,46 +487,52 @@ struct SettingsSheet: View {
                         .foregroundStyle(FraxTheme.inkPrimary)
                         .padding(.horizontal, 18)
 
+                    // 30% Deep Obsidian Profile & Cloud Account Vault Card
                     HStack(spacing: 14) {
                         Image("frax_brand_icon")
                             .resizable()
                             .scaledToFill()
-                            .frame(width: 52, height: 52)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.14), lineWidth: 0.75))
+                            .frame(width: 54, height: 54)
+                            .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(FraxTheme.goldLight.opacity(0.28), lineWidth: 0.8))
 
                         VStack(alignment: .leading, spacing: 3) {
                             Text(store.currentUser?.displayName ?? "Frax Member")
                                 .font(FraxFont.bold(17))
-                                .foregroundStyle(FraxTheme.inkPrimary)
-                            Text("Frax Private Vault • Terenkripsi AES-256")
+                                .foregroundStyle(FraxTheme.darkInkPrimary)
+                            Text("Akun Cloud Aktif • Enkripsi AES-256")
                                 .font(FraxFont.medium(12))
-                                .foregroundStyle(FraxTheme.inkSecondary)
+                                .foregroundStyle(FraxTheme.goldLight)
+                            if let goal = store.userProfile?.primaryGoal {
+                                Text("Fokus: \(goal)")
+                                    .font(FraxFont.regular(11))
+                                    .foregroundStyle(FraxTheme.darkInkSecondary)
+                            }
                         }
                         Spacer()
                     }
                     .padding(16)
-                    .fraxGlassCard(cornerRadius: 20)
+                    .fraxDarkCard(cornerRadius: 20)
                     .padding(.horizontal, 18)
 
                     HStack(spacing: 12) {
-                        Image(systemName: "lock.shield.fill")
+                        Image(systemName: "icloud.and.arrow.up.fill")
                             .font(.system(size: 18))
-                            .foregroundStyle(FraxTheme.goldLight)
+                            .foregroundStyle(FraxTheme.goldDeep)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Backup Brankas Lintas HP")
+                            Text("Pindah HP? Cukup Login Akun")
                                 .font(FraxFont.semiBold(14))
                                 .foregroundStyle(FraxTheme.inkPrimary)
-                            Text("Sinkronisasi API & token FRAX1 iOS ↔ Android.")
+                            Text(store.lastSyncBanner ?? "Brankas AES-256 otomatis tersinkron ke akunmu.")
                                 .font(FraxFont.regular(12))
                                 .foregroundStyle(FraxTheme.inkSecondary)
                         }
                         Spacer()
                         Button {
-                            dismiss()
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { onOpenConnections() }
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            store.triggerManualCloudSync()
                         } label: {
-                            Text("Kelola")
+                            Text(store.isSyncingVault ? "Sync..." : "Sync Cloud")
                                 .font(FraxFont.bold(12))
                                 .foregroundStyle(FraxTheme.obsidian)
                                 .padding(.horizontal, 14)

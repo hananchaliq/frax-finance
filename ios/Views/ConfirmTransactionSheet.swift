@@ -81,8 +81,14 @@ struct ConfirmTransactionSheet: View {
                 if isEditing {
                     HStack(spacing: 8) {
                         TextField("Judul", text: $merchant).textFieldStyle(.roundedBorder)
-                        TextField("Nominal", text: $amountText).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
-                            .onChange(of: amountText) { _, val in if let num = Double(val.filter(\.isNumber)) { amount = num } }
+                        TextField("Nominal (Rp)", text: Binding(
+                            get: { amountText },
+                            set: { newVal in
+                                amountText = formatLiveRupiahInput(newVal)
+                                let num = parseRupiahDigits(amountText)
+                                if num > 0 { amount = num }
+                            }
+                        )).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
                     }.padding(.horizontal)
                 }
 
@@ -115,7 +121,7 @@ struct ConfirmTransactionSheet: View {
                             }
                         }
                         Button {
-                            amountText = String(Int(amount))
+                            amountText = formatLiveRupiahInput(String(Int(amount)))
                             withAnimation { isEditing.toggle() }
                         } label: {
                             Image(systemName: "pencil").font(.headline).frame(width: 52, height: 52).background(FraxTheme.pearl, in: Circle())

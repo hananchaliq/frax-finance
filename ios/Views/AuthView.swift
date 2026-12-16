@@ -20,7 +20,7 @@ struct AuthView: View {
                 VStack(spacing: 22) {
                     Spacer().frame(height: 28)
 
-                    // Real Sculpted Liquid Glass Brand AppIcon
+                    // Real Sculpted Minimalist Liquid Glass Brand AppIcon (Auralys-grade)
                     Image("frax_brand_icon")
                         .resizable()
                         .scaledToFill()
@@ -28,38 +28,39 @@ struct AuthView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                .stroke(Color.white.opacity(0.14), lineWidth: 0.75)
+                                .stroke(FraxTheme.gold.opacity(0.35), lineWidth: 1)
                         )
+                        .shadow(color: FraxTheme.obsidian.opacity(0.18), radius: 18, y: 10)
 
                     VStack(spacing: 6) {
                         Text("Frax")
                             .font(FraxFont.extraBold(34))
                             .foregroundStyle(FraxTheme.inkPrimary)
-                        Text("Private Wealth & Liquid Glass Vault")
+                        Text("Private Wealth • Cloud Vault AES-256")
                             .font(FraxFont.medium(14))
                             .foregroundStyle(FraxTheme.inkSecondary)
                     }
 
-                    // Liquid Glass Auth Card
+                    // 30% Deep Obsidian Auth Vault Card
                     VStack(spacing: 14) {
                         HStack(spacing: 4) {
                             authModePill("Buat Brankas", active: isRegister) { isRegister = true }
                             authModePill("Masuk", active: !isRegister) { isRegister = false }
                         }
                         .padding(4)
-                        .background(Color.white.opacity(0.07), in: Capsule())
+                        .background(Color.white.opacity(0.08), in: Capsule())
 
                         if isRegister {
                             glassField(prompt: "Nama Tampilan", text: $name)
                         }
 
-                        glassField(prompt: "Email", text: $email, isEmail: true)
+                        glassField(prompt: "Email Akun", text: $email, isEmail: true)
 
                         SecureField("", text: $password, prompt: Text("Kata Sandi Brankas").foregroundStyle(Color.white.opacity(0.5)))
                             .font(FraxFont.medium(15))
                             .padding(15)
                             .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.12), lineWidth: 0.8))
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.14), lineWidth: 0.8))
                             .foregroundStyle(.white)
                             .tint(FraxTheme.goldLight)
 
@@ -67,37 +68,49 @@ struct AuthView: View {
                             Text(errorMsg)
                                 .font(FraxFont.medium(12))
                                 .foregroundStyle(Color(hex: "FCA5A5"))
+                                .multilineTextAlignment(.center)
                         }
 
                         Button {
                             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                             submit()
                         } label: {
-                            Text(isRegister ? "Buat Akun & Kunci Brankas" : "Masuk ke Frax")
+                            Text(isRegister ? "Buat Akun & Kunci Brankas" : "Masuk & Pulihkan Cloud")
                                 .font(FraxFont.bold(15))
                                 .foregroundStyle(FraxTheme.obsidian)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 16)
                                 .background(FraxTheme.goldLight, in: Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(FraxTactileButtonStyle())
+
+                        HStack(spacing: 6) {
+                            Image(systemName: "icloud.and.arrow.down.fill")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(FraxTheme.goldLight)
+                            Text("Pindah HP? Cukup login akunmu — semua kartu, saldo & riwayat otomatis kembali.")
+                                .font(FraxFont.regular(11))
+                                .foregroundStyle(FraxTheme.darkInkSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.top, 2)
                     }
                     .padding(22)
-                    .fraxGlassCard(cornerRadius: 28, glow: FraxTheme.goldLight)
+                    .fraxDarkCard(cornerRadius: 28)
                     .padding(.horizontal, 20)
 
-                    // Cross-Device Restore Pill (iOS <-> Android)
+                    // Cross-Device Restore Pill (iOS <-> Android offline token backup)
                     Button {
                         showRestoreSheet = true
                     } label: {
-                        Label("Pindah HP? Pulihkan Vault Terenkripsi (FRAX1)", systemImage: "arrow.triangle.2.circlepath.circle.fill")
+                        Label("Pulihkan Offline Backup (Token FRAX1)", systemImage: "arrow.triangle.2.circlepath.circle.fill")
                             .font(FraxFont.semiBold(13))
-                            .foregroundStyle(FraxTheme.goldLight)
+                            .foregroundStyle(FraxTheme.goldDeep)
                             .padding(.horizontal, 18)
                             .padding(.vertical, 13)
                             .fraxGlassCard(cornerRadius: 24)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(FraxTactileButtonStyle())
                 }
                 .padding(.bottom, 32)
             }
@@ -125,11 +138,11 @@ struct AuthView: View {
                                 errorMsg = "Token atau passphrase tidak cocok."
                             }
                         }
-                        .foregroundStyle(FraxTheme.goldLight)
+                        .foregroundStyle(FraxTheme.goldDeep)
                     }
                 }
             }
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(.light)
         }
     }
 

@@ -98,11 +98,11 @@ struct TransactionsView: View {
                                 } label: {
                                     Text(title)
                                         .font(active ? FraxFont.bold(13) : FraxFont.medium(13))
-                                        .foregroundStyle(active ? FraxTheme.obsidian : FraxTheme.inkSecondary)
+                                        .foregroundStyle(active ? FraxTheme.goldLight : FraxTheme.inkSecondary)
                                         .padding(.horizontal, 18)
                                         .padding(.vertical, 9)
-                                        .background(active ? FraxTheme.goldLight : FraxTheme.surface, in: Capsule())
-                                        .overlay(Capsule().stroke(active ? Color.clear : FraxTheme.hairline, lineWidth: 0.75))
+                                        .background(active ? FraxTheme.darkCard : FraxTheme.surface, in: Capsule())
+                                        .overlay(Capsule().stroke(active ? FraxTheme.goldLight.opacity(0.32) : FraxTheme.hairline, lineWidth: 0.75))
                                 }
                                 .buttonStyle(FraxTactileButtonStyle())
                             }
@@ -139,7 +139,7 @@ struct TransactionsView: View {
                                             HStack(spacing: 14) {
                                                 Image(systemName: symbolForCategory(tx.category))
                                                     .font(.system(size: 16, weight: .semibold))
-                                                    .foregroundStyle(tx.type == .income ? FraxTheme.emerald : FraxTheme.goldLight)
+                                                    .foregroundStyle(tx.type == .income ? FraxTheme.emerald : FraxTheme.goldDeep)
                                                     .frame(width: 40, height: 40)
                                                     .background(FraxTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 

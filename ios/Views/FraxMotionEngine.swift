@@ -142,12 +142,12 @@ struct FraxTickRadialGauge: View {
                 if let topBadge {
                     Text(topBadge)
                         .font(FraxFont.semiBold(11))
-                        .foregroundStyle(FraxTheme.inkSecondary)
+                        .foregroundStyle(FraxTheme.darkInkSecondary)
                 }
                 FraxRollingText(
                     text: centerTitle,
                     font: diameter > 160 ? FraxFont.extraBold(28) : FraxFont.extraBold(24),
-                    color: FraxTheme.inkPrimary
+                    color: FraxTheme.darkInkPrimary
                 )
                 .minimumScaleFactor(0.68)
                 .lineLimit(1)
@@ -181,23 +181,23 @@ struct FraxCumulativeCurveChart: View {
             let prevPoints = points(for: previousSeries, maxVal: maxVal, width: w, height: h)
 
             ZStack {
-                // Subtle horizontal baseline guides
+                // Subtle horizontal baseline guides (calibrated for 60% Pearl/White surface)
                 Path { p in
                     p.move(to: CGPoint(x: 0, y: h - 4))
                     p.addLine(to: CGPoint(x: w, y: h - 4))
                     p.move(to: CGPoint(x: 0, y: h * 0.5))
                     p.addLine(to: CGPoint(x: w, y: h * 0.5))
                 }
-                .stroke(Color.white.opacity(0.06), style: StrokeStyle(lineWidth: 0.75, dash: [4, 4]))
+                .stroke(FraxTheme.hairline, style: StrokeStyle(lineWidth: 0.75, dash: [4, 4]))
 
                 // Previous month reference curve
                 smoothPath(from: prevPoints)
-                    .stroke(Color.white.opacity(0.24), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+                    .stroke(FraxTheme.mutedInk.opacity(0.38), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
 
-                // Current month animated path
+                // Current month animated path (crisp obsidian ink on pearl white!)
                 smoothPath(from: curPoints)
                     .trim(from: 0, to: drawProgress)
-                    .stroke(FraxTheme.inkPrimary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                    .stroke(FraxTheme.darkCard, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
 
                 // Live endpoint pulsing gold dot
                 if let last = curPoints.last, drawProgress > 0.9 {
@@ -263,25 +263,26 @@ struct FraxSlideToSaveButton: View {
             let progress = min(1.0, max(0.0, dragX / maxDrag))
 
             ZStack(alignment: .leading) {
-                // Dark pill track
+                // 30% Deep Obsidian pill track (signature Finnit-style high-contrast slide-to-save on 60% Pearl!)
                 Capsule()
-                    .fill(FraxTheme.surfaceElevated)
-                    .overlay(Capsule().stroke(FraxTheme.hairlineStrong, lineWidth: 0.75))
+                    .fill(FraxTheme.darkCard)
+                    .overlay(Capsule().stroke(FraxTheme.darkHairlineStrong, lineWidth: 0.8))
+                    .shadow(color: FraxTheme.obsidian.opacity(0.18), radius: 12, x: 0, y: 6)
 
                 // Progressive accent sweep behind thumb
                 Capsule()
-                    .fill(accentColor.opacity(0.18 + 0.35 * progress))
+                    .fill(accentColor.opacity(0.22 + 0.35 * progress))
                     .frame(width: thumbSize + 10 + dragX)
 
                 // Center guidance text (fades out cleanly while sliding)
                 HStack(spacing: 6) {
                     Text(completed ? "Tersimpan" : title)
                         .font(FraxFont.bold(15))
-                        .foregroundStyle(completed ? accentColor : FraxTheme.inkPrimary)
+                        .foregroundStyle(completed ? accentColor : FraxTheme.darkInkPrimary)
                     if !completed {
                         Image(systemName: "chevron.right.2")
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(FraxTheme.inkSecondary)
+                            .foregroundStyle(FraxTheme.darkInkSecondary)
                     }
                 }
                 .frame(maxWidth: .infinity)

@@ -83,7 +83,7 @@ struct QuickEntrySheet: View {
                         } label: {
                             Text(isToday ? "Hari Ini" : "Kemarin")
                                 .font(FraxFont.semiBold(12))
-                                .foregroundStyle(FraxTheme.goldLight)
+                                .foregroundStyle(FraxTheme.goldDeep)
                                 .padding(.horizontal, 11)
                                 .padding(.vertical, 6)
                                 .background(FraxTheme.surface, in: Capsule())
@@ -135,11 +135,11 @@ struct QuickEntrySheet: View {
                                     Image(systemName: "camera.fill").font(.system(size: 11, weight: .bold))
                                     Text("OCR").font(FraxFont.semiBold(11))
                                 }
-                                .foregroundStyle(FraxTheme.goldLight)
+                                .foregroundStyle(FraxTheme.goldDeep)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 8)
                                 .background(FraxTheme.surface, in: Capsule())
-                                .overlay(Capsule().stroke(FraxTheme.goldLight.opacity(0.32), lineWidth: 0.75))
+                                .overlay(Capsule().stroke(FraxTheme.gold.opacity(0.4), lineWidth: 0.75))
                             }
                             .onChange(of: scanItem) { _, newItem in
                                 Task {
@@ -169,10 +169,10 @@ struct QuickEntrySheet: View {
                                             Image(systemName: symbolForAccountType(acc.type)).font(.system(size: 11, weight: .semibold))
                                             Text(acc.institution).font(active ? FraxFont.bold(12) : FraxFont.medium(12))
                                         }
-                                        .foregroundStyle(active ? FraxTheme.obsidian : FraxTheme.inkPrimary)
+                                        .foregroundStyle(active ? FraxTheme.goldLight : FraxTheme.inkPrimary)
                                         .padding(.horizontal, 12)
                                         .padding(.vertical, 8)
-                                        .background(active ? FraxTheme.goldLight : FraxTheme.surface, in: Capsule())
+                                        .background(active ? FraxTheme.darkCard : FraxTheme.surface, in: Capsule())
                                         .overlay(Capsule().stroke(active ? Color.clear : FraxTheme.hairline, lineWidth: 0.75))
                                     }
                                     .buttonStyle(FraxTactileButtonStyle())
@@ -233,7 +233,7 @@ struct QuickEntrySheet: View {
                                             .padding(.horizontal, 12)
                                             .padding(.vertical, 7)
                                             .background(active ? FraxTheme.goldLight : FraxTheme.surface, in: Capsule())
-                                            .overlay(Capsule().stroke(active ? Color.clear : FraxTheme.hairline, lineWidth: 0.75))
+                                            .overlay(Capsule().stroke(active ? FraxTheme.gold : FraxTheme.hairline, lineWidth: 0.75))
                                         }
                                         .buttonStyle(FraxTactileButtonStyle())
                                     }

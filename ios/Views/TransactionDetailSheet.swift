@@ -64,9 +64,13 @@ struct TransactionDetailSheet: View {
                 if isEditing {
                     VStack(spacing: 10) {
                         TextField("Judul", text: $editTitle).textFieldStyle(.roundedBorder)
-                        TextField("Nominal", text: $editAmountText).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
+                        TextField("Nominal (Rp)", text: Binding(
+                            get: { editAmountText },
+                            set: { editAmountText = formatLiveRupiahInput($0) }
+                        )).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
                         Button("Simpan Perubahan") {
-                            let val = Double(editAmountText.filter(\.isNumber)) ?? transaction.amount
+                            let parsed = parseRupiahDigits(editAmountText)
+                            let val = parsed > 0 ? parsed : transaction.amount
                             store.updateTransaction(id: transaction.id, newTitle: editTitle, newCategory: transaction.category, newAmount: val)
                             dismiss()
                         }
@@ -79,7 +83,7 @@ struct TransactionDetailSheet: View {
                 HStack(spacing: 12) {
                     Button {
                         editTitle = transaction.title
-                        editAmountText = String(Int(transaction.amount))
+                        editAmountText = formatLiveRupiahInput(String(Int(transaction.amount)))
                         withAnimation { isEditing.toggle() }
                     } label: {
                         Label("Edit", systemImage: "pencil")

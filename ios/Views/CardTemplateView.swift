@@ -138,9 +138,7 @@ struct CardTemplateView: View {
                     )
                 }
             } else {
-                Image(resolvedAsset)
-                    .resizable()
-                    .scaledToFill()
+                FraxCardArtworkView(assetId: resolvedAsset)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))

@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// Frax v6 Beranda — Passed ui-unslop + liquid-glass-design + make-interfaces-feel-better:
-/// - Zero rainbow/gradient text, zero emojis as icons, zero muddy foggy glass boxes
-/// - Clear primary/secondary/tertiary hierarchy on matte OLED canvas + real Native iOS 26 Liquid Glass floating controls
-/// - Unified 3-column hairline cashflow strip & REAL transaction-driven cashflow chart with interactive selection
+/// Frax v8 Beranda — Signature 60% Warm Pearl White / 30% Deep Obsidian Charcoal / 20% 24K Champagne Gold
+/// - 60% Pearl/White calm architectural surfaces + 30% Deep Obsidian Vault Hero Card & Liquid Dock + 20% 24K Gold accents
+/// - Rolling numeric odometer, Pow micro-interactions, real 7H / 14H / Kurva chart, zero AI slop!
 struct HomeView: View {
     @EnvironmentObject var store: FraxStore
 
@@ -23,7 +22,7 @@ struct HomeView: View {
 
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 18) {
-                    // 1. Clean Header + 4 Accessible Native Liquid Glass Action Controls (Zero Emoji!)
+                    // 1. Clean Light Pearl Header + 4 Accessible Liquid Glass Circular Controls
                     HStack(alignment: .center) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Selamat datang,")
@@ -51,7 +50,7 @@ struct HomeView: View {
                     .padding(.horizontal, 18)
                     .padding(.top, 8)
 
-                    // 2. Primary Focal Point: Net Worth Hero Carousel (Solid Pearl White tabular figure, zero rainbow slop!)
+                    // 2. 30% Deep Obsidian Anchor Focal Point: Net Worth Hero Vault Carousel (+ 20% 24K Gold!)
                     VStack(spacing: 12) {
                         TabView(selection: $heroPage) {
                             netWorthHeroCard.tag(0)
@@ -60,29 +59,31 @@ struct HomeView: View {
                             obligationsHeroCard.tag(3)
                         }
                         .tabViewStyle(.page(indexDisplayMode: .never))
-                        .frame(height: 182)
+                        .frame(height: 186)
                         .fraxPowShine(trigger: heroPage)
 
                         HStack(spacing: 6) {
                             ForEach(0..<4, id: \.self) { idx in
                                 Capsule()
-                                    .fill(heroPage == idx ? FraxTheme.goldLight : Color.white.opacity(0.18))
-                                    .frame(width: heroPage == idx ? 20 : 6, height: 5)
+                                    .fill(heroPage == idx ? FraxTheme.gold : FraxTheme.hairlineStrong)
+                                    .frame(width: heroPage == idx ? 22 : 6, height: 5)
                                     .animation(.spring(response: 0.28, dampingFraction: 0.84), value: heroPage)
                             }
                         }
                     }
 
-                    // 3. Secondary Focal Point: Financial Forecasting (Real Computed Runway & Daily Burn)
+                    // 3. 60% Crisp White Surface: Financial Forecasting (Real Computed Runway & Burn Rate)
                     Button(action: onOpenLaporan) {
                         VStack(alignment: .leading, spacing: 14) {
                             HStack {
                                 HStack(spacing: 8) {
                                     Image(systemName: "chart.line.uptrend.xyaxis")
-                                        .font(.system(size: 15, weight: .semibold))
-                                        .foregroundStyle(FraxTheme.goldLight)
+                                        .font(.system(size: 14, weight: .bold))
+                                        .foregroundStyle(FraxTheme.goldDeep)
+                                        .frame(width: 30, height: 30)
+                                        .background(FraxTheme.goldLight.opacity(0.24), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                                     Text("Financial Forecasting")
-                                        .font(FraxFont.semiBold(15))
+                                        .font(FraxFont.bold(15))
                                         .foregroundStyle(FraxTheme.inkPrimary)
                                 }
                                 Spacer()
@@ -95,7 +96,7 @@ struct HomeView: View {
                                 .foregroundStyle(store.runwayDays >= 90 ? FraxTheme.emerald : FraxTheme.amber)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
-                                .background((store.runwayDays >= 90 ? FraxTheme.emerald : FraxTheme.amber).opacity(0.13), in: Capsule())
+                                .background((store.runwayDays >= 90 ? FraxTheme.emerald : FraxTheme.amber).opacity(0.12), in: Capsule())
                             }
 
                             HStack(alignment: .bottom) {
@@ -123,7 +124,7 @@ struct HomeView: View {
 
                             GeometryReader { geo in
                                 ZStack(alignment: .leading) {
-                                    Capsule().fill(Color.white.opacity(0.08))
+                                    Capsule().fill(FraxTheme.surfaceElevated)
                                     Capsule()
                                         .fill(store.runwayDays >= 90 ? FraxTheme.emerald : FraxTheme.amber)
                                         .frame(width: geo.size.width * min(1.0, max(0.12, Double(store.runwayDays) / 365.0)))
@@ -138,7 +139,7 @@ struct HomeView: View {
                     .buttonStyle(FraxTactileButtonStyle())
                     .fraxStagger(1)
 
-                    // 4. Unified 3-Column Cashflow Strip (1 single clean matte container with hairline dividers — ui-unslop!)
+                    // 4. Unified 3-Column Hairline Cashflow Strip (60% Pure White Card!)
                     HStack(spacing: 0) {
                         cashflowColumn(
                             icon: "arrow.down.left",
@@ -156,7 +157,7 @@ struct HomeView: View {
                         Rectangle().fill(FraxTheme.hairline).frame(width: 0.75, height: 42)
                         cashflowColumn(
                             icon: "chart.pie.fill",
-                            tint: FraxTheme.goldLight,
+                            tint: FraxTheme.goldDeep,
                             label: "Tabungan",
                             value: "\(store.savingsRatePercent)%"
                         )
@@ -166,7 +167,7 @@ struct HomeView: View {
                     .padding(.horizontal, 18)
                     .fraxStagger(2)
 
-                    // 5. Real Data-Driven Cashflow Chart (7H / 14H Bars + Cumulative Dual-Line Comparison Curve!)
+                    // 5. Real Data-Driven Cashflow Chart (7H / 14H Bars + Finnit Cumulative Curve!)
                     realCashflowChartCard
                         .fraxStagger(3)
                 }
@@ -185,7 +186,7 @@ struct HomeView: View {
                         .foregroundStyle(FraxTheme.goldLight)
                     Text("Total Kekayaan Bersih")
                         .font(FraxFont.medium(13))
-                        .foregroundStyle(FraxTheme.inkSecondary)
+                        .foregroundStyle(FraxTheme.darkInkSecondary)
                 }
                 Spacer()
                 Text(tier.badge)
@@ -193,23 +194,21 @@ struct HomeView: View {
                     .foregroundStyle(FraxTheme.goldLight)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(FraxTheme.gold.opacity(0.14), in: Capsule())
-                    .overlay(Capsule().stroke(FraxTheme.goldLight.opacity(0.32), lineWidth: 0.75))
+                    .background(FraxTheme.goldLight.opacity(0.14), in: Capsule())
+                    .overlay(Capsule().stroke(FraxTheme.goldLight.opacity(0.36), lineWidth: 0.75))
             }
 
-            // Pure solid Pearl White rolling odometer display (ZERO rainbow slop!)
             FraxRollingText(
                 text: formatIDR(store.netWorth, masked: store.hideBalances),
                 font: FraxFont.extraBold(35),
-                color: FraxTheme.inkPrimary
+                color: FraxTheme.darkInkPrimary
             )
             .minimumScaleFactor(0.65)
             .lineLimit(1)
 
-            // Crisp single-tone Gold progress track
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.08))
+                    Capsule().fill(Color.white.opacity(0.10))
                     Capsule()
                         .fill(FraxTheme.goldLight)
                         .frame(width: max(18, geo.size.width * tier.progress))
@@ -221,21 +220,20 @@ struct HomeView: View {
                 Text("Kas \(formatCompactIDR(store.totalBalance, masked: store.hideBalances))")
                     .font(FraxFont.medium(11))
                     .monospacedDigit()
-                    .foregroundStyle(FraxTheme.inkSecondary)
-                Text("•")
-                    .foregroundStyle(FraxTheme.mutedInk)
+                    .foregroundStyle(FraxTheme.darkInkSecondary)
+                Text("•").foregroundStyle(FraxTheme.darkMutedInk)
                 Text("Aset \(formatCompactIDR(store.totalAssetsValue, masked: store.hideBalances))")
                     .font(FraxFont.medium(11))
                     .monospacedDigit()
-                    .foregroundStyle(FraxTheme.inkSecondary)
+                    .foregroundStyle(FraxTheme.darkInkSecondary)
                 Spacer()
                 Text(tier.nextTier)
                     .font(FraxFont.bold(11))
                     .foregroundStyle(FraxTheme.goldLight)
             }
         }
-        .padding(18)
-        .fraxGlassCard(cornerRadius: 22)
+        .padding(20)
+        .fraxDarkCard(cornerRadius: 22)
         .padding(.horizontal, 18)
     }
 
@@ -245,29 +243,29 @@ struct HomeView: View {
                 HStack {
                     Label("Portofolio Investasi", systemImage: "chart.line.uptrend.xyaxis")
                         .font(FraxFont.medium(13))
-                        .foregroundStyle(FraxTheme.inkSecondary)
+                        .foregroundStyle(FraxTheme.darkInkSecondary)
                     Spacer()
                     Text(String(format: "%@%.1f%%", store.totalAssetsROI >= 0 ? "+" : "", store.totalAssetsROI))
                         .font(FraxFont.bold(11))
                         .monospacedDigit()
-                        .foregroundStyle(store.totalAssetsROI >= 0 ? FraxTheme.emerald : FraxTheme.coral)
+                        .foregroundStyle(store.totalAssetsROI >= 0 ? FraxTheme.emeraldBright : FraxTheme.coralBright)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
-                        .background((store.totalAssetsROI >= 0 ? FraxTheme.emerald : FraxTheme.coral).opacity(0.14), in: Capsule())
+                        .background((store.totalAssetsROI >= 0 ? FraxTheme.emeraldBright : FraxTheme.coralBright).opacity(0.16), in: Capsule())
                 }
                 FraxRollingText(
                     text: formatIDR(store.totalAssetsValue, masked: store.hideBalances),
                     font: FraxFont.extraBold(34),
-                    color: FraxTheme.inkPrimary
+                    color: FraxTheme.darkInkPrimary
                 )
                 .minimumScaleFactor(0.7).lineLimit(1)
                 Spacer(minLength: 4)
-                Text("\(store.assets.count) instrumen aktif (Saham, Emas, Crypto, Deposito) • Ketuk untuk kelola ›")
+                Text("\(store.assets.count) instrumen aktif (Saham, Emas, Crypto, Deposito) • Kelola ›")
                     .font(FraxFont.medium(12))
-                    .foregroundStyle(FraxTheme.inkSecondary)
+                    .foregroundStyle(FraxTheme.goldLight)
             }
-            .padding(18)
-            .fraxGlassCard(cornerRadius: 22)
+            .padding(20)
+            .fraxDarkCard(cornerRadius: 22)
             .padding(.horizontal, 18)
         }
         .buttonStyle(FraxTactileButtonStyle())
@@ -278,7 +276,7 @@ struct HomeView: View {
             HStack {
                 Label("Safe-to-Spend Harian", systemImage: "shield.lefthalf.filled")
                     .font(FraxFont.medium(13))
-                    .foregroundStyle(FraxTheme.inkSecondary)
+                    .foregroundStyle(FraxTheme.darkInkSecondary)
                 Spacer()
                 Text("50 / 30 / 20")
                     .font(FraxFont.bold(11))
@@ -286,19 +284,20 @@ struct HomeView: View {
                     .padding(.horizontal, 9).padding(.vertical, 4)
                     .background(FraxTheme.goldLight, in: Capsule())
             }
-            Text(formatIDR(store.dailySafeToSpend, masked: store.hideBalances))
-                .font(FraxFont.extraBold(34))
-                .monospacedDigit()
-                .foregroundStyle(FraxTheme.emerald)
-                .minimumScaleFactor(0.7).lineLimit(1)
+            FraxRollingText(
+                text: formatIDR(store.dailySafeToSpend, masked: store.hideBalances),
+                font: FraxFont.extraBold(34),
+                color: FraxTheme.emeraldBright
+            )
+            .minimumScaleFactor(0.7).lineLimit(1)
             Spacer(minLength: 4)
             Text("Sisa dana aman dibelanjakan hari ini setelah menyisihkan langganan & cicilan bulanan.")
                 .font(FraxFont.regular(12))
-                .foregroundStyle(FraxTheme.inkSecondary)
+                .foregroundStyle(FraxTheme.darkInkSecondary)
                 .lineLimit(2)
         }
-        .padding(18)
-        .fraxGlassCard(cornerRadius: 22)
+        .padding(20)
+        .fraxDarkCard(cornerRadius: 22)
         .padding(.horizontal, 18)
     }
 
@@ -307,25 +306,26 @@ struct HomeView: View {
             HStack {
                 Label("Tagihan & Cicilan / Bln", systemImage: "calendar.badge.clock")
                     .font(FraxFont.medium(13))
-                    .foregroundStyle(FraxTheme.inkSecondary)
+                    .foregroundStyle(FraxTheme.darkInkSecondary)
                 Spacer()
                 Text("\(store.subscriptions.count + store.installments.count) Aktif")
                     .font(FraxFont.bold(11))
                     .foregroundStyle(FraxTheme.goldLight)
                     .padding(.horizontal, 9).padding(.vertical, 4)
-                    .background(FraxTheme.gold.opacity(0.14), in: Capsule())
+                    .background(FraxTheme.goldLight.opacity(0.15), in: Capsule())
             }
-            Text(formatIDR(store.monthlySubscriptionTotal + store.monthlyInstallmentTotal, masked: store.hideBalances))
-                .font(FraxFont.extraBold(34))
-                .monospacedDigit()
-                .foregroundStyle(FraxTheme.inkPrimary)
+            FraxRollingText(
+                text: formatIDR(store.monthlySubscriptionTotal + store.monthlyInstallmentTotal, masked: store.hideBalances),
+                font: FraxFont.extraBold(34),
+                color: FraxTheme.darkInkPrimary
+            )
             Spacer(minLength: 4)
             Text("Langganan \(formatCompactIDR(store.monthlySubscriptionTotal)) + Cicilan \(formatCompactIDR(store.monthlyInstallmentTotal)).")
                 .font(FraxFont.medium(12))
-                .foregroundStyle(FraxTheme.inkSecondary)
+                .foregroundStyle(FraxTheme.darkInkSecondary)
         }
-        .padding(18)
-        .fraxGlassCard(cornerRadius: 22)
+        .padding(20)
+        .fraxDarkCard(cornerRadius: 22)
         .padding(.horizontal, 18)
     }
 
@@ -358,7 +358,6 @@ struct HomeView: View {
         let netFlow = buckets.reduce(0.0) { $0 + $1.income - $1.expense }
         let inspected = buckets.first(where: { $0.id == selectedBucketId })
 
-        // Cumulative curve series (current vs baseline previous period)
         var running = 0.0
         let currentCurve: [Double] = buckets.map { b in
             running += b.expense > 0 ? b.expense : (b.income * 0.12)
@@ -373,7 +372,7 @@ struct HomeView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Arus Kas")
-                        .font(FraxFont.semiBold(15))
+                        .font(FraxFont.bold(15))
                         .foregroundStyle(FraxTheme.inkPrimary)
                     if chartMode == 2 {
                         HStack(spacing: 6) {
@@ -386,16 +385,16 @@ struct HomeView: View {
                                 .foregroundStyle(FraxTheme.emerald)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
-                                .background(FraxTheme.emerald.opacity(0.14), in: Capsule())
+                                .background(FraxTheme.emerald.opacity(0.12), in: Capsule())
                         }
                     } else if let inspected {
                         Text("\(inspected.label): +\(formatCompactIDR(inspected.income)) / -\(formatCompactIDR(inspected.expense))")
                             .font(FraxFont.medium(11))
                             .monospacedDigit()
-                            .foregroundStyle(FraxTheme.goldLight)
+                            .foregroundStyle(FraxTheme.goldDeep)
                     } else {
                         Text("Netto \(netFlow >= 0 ? "+" : "")\(formatCompactIDR(netFlow, masked: store.hideBalances))")
-                            .font(FraxFont.medium(12))
+                            .font(FraxFont.semiBold(12))
                             .monospacedDigit()
                             .foregroundStyle(netFlow >= 0 ? FraxTheme.emerald : FraxTheme.coral)
                     }
@@ -409,7 +408,7 @@ struct HomeView: View {
             }
 
             if chartMode == 2 {
-                FraxCumulativeCurveChart(currentSeries: currentCurve, previousSeries: previousCurve, accentColor: FraxTheme.goldLight)
+                FraxCumulativeCurveChart(currentSeries: currentCurve, previousSeries: previousCurve, accentColor: FraxTheme.gold)
                     .frame(height: 86)
                     .transition(.opacity.combined(with: .scale(scale: 0.98)))
             } else {
@@ -421,16 +420,16 @@ struct HomeView: View {
                         VStack(spacing: 6) {
                             HStack(alignment: .bottom, spacing: 2) {
                                 RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                    .fill(b.income > 0 ? FraxTheme.emerald : Color.white.opacity(0.08))
+                                    .fill(b.income > 0 ? FraxTheme.emerald : FraxTheme.surfaceElevated)
                                     .frame(width: rangeDays <= 7 ? 9 : 5, height: incH)
                                 RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                    .fill(b.expense > 0 ? FraxTheme.coral : Color.white.opacity(0.08))
+                                    .fill(b.expense > 0 ? FraxTheme.coral : FraxTheme.surfaceElevated)
                                     .frame(width: rangeDays <= 7 ? 9 : 5, height: expH)
                             }
                             if rangeDays <= 7 || (Int(b.id) ?? 0) % 2 == 0 {
                                 Text(b.label)
                                     .font(FraxFont.medium(9))
-                                    .foregroundStyle(isSelected ? FraxTheme.goldLight : FraxTheme.inkSecondary)
+                                    .foregroundStyle(isSelected ? FraxTheme.goldDeep : FraxTheme.inkSecondary)
                                     .lineLimit(1)
                             }
                         }
@@ -447,15 +446,14 @@ struct HomeView: View {
                 .frame(height: 86)
             }
 
-            // Direct legend (accessibility: never rely on color alone)
             HStack(spacing: 16) {
                 if chartMode == 2 {
                     HStack(spacing: 5) {
-                        Circle().fill(FraxTheme.inkPrimary).frame(width: 7, height: 7)
+                        Circle().fill(FraxTheme.darkCard).frame(width: 7, height: 7)
                         Text("Bulan ini").font(FraxFont.medium(11)).foregroundStyle(FraxTheme.inkSecondary)
                     }
                     HStack(spacing: 5) {
-                        Circle().fill(Color.white.opacity(0.28)).frame(width: 7, height: 7)
+                        Circle().fill(FraxTheme.mutedInk.opacity(0.4)).frame(width: 7, height: 7)
                         Text("Bulan lalu").font(FraxFont.medium(11)).foregroundStyle(FraxTheme.inkSecondary)
                     }
                     Spacer()
@@ -492,10 +490,10 @@ struct HomeView: View {
         } label: {
             Text(label)
                 .font(FraxFont.bold(11))
-                .foregroundStyle(active ? FraxTheme.obsidian : FraxTheme.inkSecondary)
+                .foregroundStyle(active ? FraxTheme.goldLight : FraxTheme.inkSecondary)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(active ? FraxTheme.goldLight : FraxTheme.surfaceElevated, in: Capsule())
+                .background(active ? FraxTheme.darkCard : FraxTheme.surfaceElevated, in: Capsule())
         }
         .buttonStyle(FraxTactileButtonStyle())
     }
