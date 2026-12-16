@@ -7,7 +7,8 @@ on:
 
 jobs:
   build-ios:
-    runs-on: macos-15-intel
+    runs-on: macos-15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -33,7 +34,14 @@ jobs:
           cp -r build/Release-iphoneos/Frax.app build/Payload/
           cd build && zip -r Frax-iOS.ipa Payload
 
+      - name: Upload Frax-iOS.ipa Immediately
+        uses: actions/upload-artifact@v4
+        with:
+          name: Frax-iOS-ipa
+          path: ios/build/Frax-iOS.ipa
+
       - name: Build for iOS Simulator & Capture 16 Real Frax v11.0 Screenshots
+        timeout-minutes: 12
         working-directory: ios
         run: |
           mkdir -p screenshots
@@ -144,12 +152,8 @@ jobs:
           sleep 2
           xcrun simctl io "$UDID" screenshot screenshots/ios-lock-screen.png
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Frax-iOS-ipa
-          path: ios/build/Frax-iOS.ipa
-
-      - uses: actions/upload-artifact@v4
+      - name: Upload 16 Real iOS Screenshots
+        uses: actions/upload-artifact@v4
         with:
           name: Frax-iOS-screenshots
           path: ios/screenshots/*.png
