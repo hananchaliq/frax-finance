@@ -3,10 +3,13 @@ import SwiftUI
 struct WalletView: View {
     @EnvironmentObject var store: FraxStore
     var initialSubTab: Int = 0
+    @Binding var isCardPopupOpen: Bool
     var onOpenCalendar: () -> Void
 
     @State private var subTab: Int = 0 // 0=Dompet, 1=Kartu Kredit, 2=Kategori
-    @State private var expandedAccountId: UUID?
+    @State private var floatingAccountId: UUID?
+    @State private var isFloatingCardFlipped: Bool = false
+    @State private var editingAccount: WalletAccount?
     @State private var customizingAccount: WalletAccount?
     @State private var showAddAccount = false
     @State private var showAddCreditCard = false
@@ -14,6 +17,11 @@ struct WalletView: View {
     @State private var payingCreditCard: CreditCardAccount?
     @State private var payAmountText = ""
     @State private var newCatName = ""
+
+    private var activeFloatingAccount: WalletAccount? {
+        guard let fid = floatingAccountId else { return nil }
+        return store.accounts.first(where: { $0.id == fid })
+    }
 
     var body: some View {
         ZStack {
@@ -36,14 +44,56 @@ struct WalletView: View {
                 }
                 .padding(.bottom, 120)
             }
+
+            // Floating 3D Pop-Out Card Overlay (Tap Card = 180° Flip Analytics, Tap Outside = Glide Back!)
+            if let floating = activeFloatingAccount {
+                FloatingCard3DOverlay(
+                    account: floating,
+                    isFlipped: $isFloatingCardFlipped,
+                    onDismiss: {
+                        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+                            floatingAccountId = nil
+                            isFloatingCardFlipped = false
+                        }
+                    },
+                    onEdit: {
+                        editingAccount = floating
+                    },
+                    onCustomize: {
+                        customizingAccount = floating
+                    }
+                )
+                .zIndex(80)
+                .transition(.opacity)
+            }
+        }
+        .onChange(of: floatingAccountId) { _, newVal in
+            isCardPopupOpen = (newVal != nil)
         }
         .onAppear {
             subTab = initialSubTab
-            if ProcessInfo.processInfo.arguments.contains("-UITestAddCard") {
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-UITestAddCard") {
                 showAddAccount = true
+            } else if args.contains("-UITestWalletFlipped") {
+                floatingAccountId = store.accounts.first?.id
+                isFloatingCardFlipped = true
+                isCardPopupOpen = true
+            } else if args.contains("-UITestWalletPopup") {
+                floatingAccountId = store.accounts.first?.id
+                isFloatingCardFlipped = false
+                isCardPopupOpen = true
+            } else if args.contains("-UITestEditCard") {
+                editingAccount = store.accounts.first
             }
         }
         .sheet(isPresented: $showAddAccount) { AddAccountSheet() }
+        .sheet(item: $editingAccount) { acc in
+            EditAccountSheet(account: acc) {
+                floatingAccountId = nil
+                isFloatingCardFlipped = false
+            }
+        }
         .sheet(item: $customizingAccount) { acc in CardCustomizerSheet(account: acc) }
         .sheet(isPresented: $showAddCreditCard) { AddCreditCardSheet() }
         .alert("Bayar Tagihan \(payingCreditCard?.cardTitle ?? "")", isPresented: Binding(get: { payingCreditCard != nil }, set: { if !$0 { payingCreditCard = nil } })) {
@@ -111,38 +161,63 @@ struct WalletView: View {
             .padding(.horizontal, 18)
 
             if !store.accounts.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(Array(store.accounts.enumerated()), id: \.element.id) { index, acc in
-                        let isExpanded = expandedAccountId == acc.id
-                        let isLast = index == store.accounts.count - 1
-                        CardTemplateView(
-                            institution: acc.institution,
-                            label: acc.name,
-                            last4: acc.last4,
-                            type: acc.type,
-                            finish: acc.finish,
-                            balance: acc.balance,
-                            assetName: acc.assetName,
-                            networkBadge: acc.networkBadge,
-                            hasEmvChip: acc.hasEmvChip,
-                            customImageData: acc.customImageData,
-                            masked: store.hideBalances,
-                            onCustomize: { customizingAccount = acc }
-                        )
-                        .padding(.bottom, (isLast || isExpanded) ? 14 : -122)
-                        .rotation3DEffect(.degrees(isExpanded ? 0 : (isLast ? 0 : -3.5)), axis: (x: 1, y: 0, z: 0), perspective: 0.48)
-                        .scaleEffect(isExpanded ? 1.015 : 1.0)
-                        .fraxPowShine(trigger: isExpanded)
-                        .zIndex(Double(index) + (isExpanded ? 50 : 0))
-                        .onTapGesture {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) {
-                                expandedAccountId = isExpanded ? nil : acc.id
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("Dompet Kartu 3D")
+                            .font(FraxFont.semiBold(14))
+                            .foregroundStyle(FraxTheme.inkPrimary)
+                        Spacer()
+                        Text("Tap kartu → maju • Tap lagi → grafik")
+                            .font(FraxFont.medium(11))
+                            .foregroundStyle(FraxTheme.goldDeep)
+                    }
+                    .padding(.horizontal, 20)
+
+                    // Real Physical 3D Tightly-Stacked Leather Wallet Deck!
+                    // Tight 58pt visible top slit shows Institution Logo + Name + Type/Digits + Balance for EVERY card (even the back one!)
+                    let totalCards = store.accounts.count
+                    let slitStep: CGFloat = 58
+                    let deckHeight: CGFloat = 196 + CGFloat(max(0, totalCards - 1)) * slitStep
+
+                    ZStack(alignment: .top) {
+                        ForEach(Array(store.accounts.enumerated()), id: \.element.id) { index, acc in
+                            let depthFromFront = CGFloat(totalCards - 1 - index)
+                            let cardScale = max(0.91, 1.0 - depthFromFront * 0.022)
+                            let cardTilt = depthFromFront == 0 ? 0.0 : -4.2 - Double(depthFromFront) * 0.6
+                            let isCurrentlyFloating = floatingAccountId == acc.id
+
+                            CardTemplateView(
+                                institution: acc.institution,
+                                label: acc.name,
+                                last4: acc.last4,
+                                type: acc.type,
+                                finish: acc.finish,
+                                balance: acc.balance,
+                                assetName: acc.assetName,
+                                networkBadge: acc.networkBadge,
+                                hasEmvChip: acc.hasEmvChip,
+                                customImageData: acc.customImageData,
+                                masked: store.hideBalances,
+                                onCustomize: { customizingAccount = acc }
+                            )
+                            .scaleEffect(cardScale, anchor: .top)
+                            .rotation3DEffect(.degrees(cardTilt), axis: (x: 1, y: 0, z: 0), perspective: 0.44)
+                            .shadow(color: FraxTheme.obsidian.opacity(0.32), radius: 12, x: 0, y: -4)
+                            .offset(y: CGFloat(index) * slitStep)
+                            .opacity(isCurrentlyFloating ? 0.08 : 1.0)
+                            .zIndex(Double(index))
+                            .onTapGesture {
+                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                withAnimation(.spring(response: 0.42, dampingFraction: 0.80)) {
+                                    isFloatingCardFlipped = false
+                                    floatingAccountId = acc.id
+                                }
                             }
                         }
                     }
+                    .frame(height: deckHeight, alignment: .top)
+                    .padding(.horizontal, 18)
                 }
-                .padding(.horizontal, 18)
             }
 
             if !store.subscriptions.isEmpty {

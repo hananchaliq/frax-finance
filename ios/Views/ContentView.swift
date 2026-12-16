@@ -13,6 +13,7 @@ enum FraxModalRoute: Identifiable {
     case aiChat
     case settings
     case connections
+    case guide
 
     var id: String {
         switch self {
@@ -28,6 +29,7 @@ enum FraxModalRoute: Identifiable {
         case .aiChat: return "ai"
         case .settings: return "settings"
         case .connections: return "conn"
+        case .guide: return "guide"
         }
     }
 }
@@ -36,6 +38,7 @@ struct ContentView: View {
     @EnvironmentObject var store: FraxStore
     @State private var selectedTab: Int = 0 // 0=Beranda, 1=Dompet, 2=Transaksi
     @State private var showLainnyaSheet: Bool = false
+    @State private var isCardPopupOpen: Bool = false
     @State private var activeModal: FraxModalRoute?
     @State private var walletInitialSubTab: Int = 0
     @State private var showLaunchSplash: Bool = !(ProcessInfo.processInfo.arguments.contains("-UITestShowcase") || ProcessInfo.processInfo.arguments.contains("-UITestAuth")) || ProcessInfo.processInfo.arguments.contains("-UITestSplash")
@@ -96,6 +99,7 @@ struct ContentView: View {
                             case 1:
                                 WalletView(
                                     initialSubTab: walletInitialSubTab,
+                                    isCardPopupOpen: $isCardPopupOpen,
                                     onOpenCalendar: { activeModal = .kalender }
                                 )
                             default:
@@ -131,7 +135,7 @@ struct ContentView: View {
                         }
 
                         // WhatsApp-iOS-Style Ultra-Responsive 120Hz Finger-Tracking Liquid Glass Dock + Detached Gold '+'
-                        if !showLainnyaSheet {
+                        if !showLainnyaSheet && !isCardPopupOpen {
                             FraxFingerTrackingLiquidDock(
                                 selectedTab: $selectedTab,
                                 lainnyaOpen: showLainnyaSheet,
@@ -162,6 +166,7 @@ struct ContentView: View {
                             case .aiChat: FraxAIChatSheet()
                             case .settings: SettingsSheet(onOpenConnections: { activeModal = .connections })
                             case .connections: ConnectionsView()
+                            case .guide: FraxGuideSheet()
                             }
                         }
                         .preferredColorScheme(.light)
@@ -185,6 +190,7 @@ struct ContentView: View {
                         else if args.contains("-UITestCalendarTab") || args.contains("-UITestCalendarSheet") { activeModal = .kalender }
                         else if args.contains("-UITestAIChat") { activeModal = .aiChat }
                         else if args.contains("-UITestSettings") { activeModal = .settings }
+                        else if args.contains("-UITestGuide") { activeModal = .guide }
                         else if args.contains("-UITestQuickEntry") { activeModal = .quickEntry(.manual) }
                     }
                 }

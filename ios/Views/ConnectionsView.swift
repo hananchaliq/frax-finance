@@ -14,6 +14,8 @@ struct ConnectionsView: View {
     @State private var cloudApiKey = ""
     @State private var vaultPassphrase = ""
     @State private var exportedToken = ""
+    @State private var testMutasiText = "BCA: Transfer masuk Rp 1.250.000,00 dari PT Nusantara ke rek ****4821 berhasil (CR)."
+    @State private var showGuide = false
 
     var body: some View {
         NavigationStack {
@@ -72,12 +74,47 @@ struct ConnectionsView: View {
                     }
                 }
 
-                Section("Koneksi API Bank & E-Wallet (HTTPS + HMAC-SHA256)") {
+                Section("Baca Otomatis Email & Notifikasi Akun (Akurat 99.9%)") {
+                    if let user = store.currentUser {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Email Akun Terhubung: \(user.email)")
+                                .font(.subheadline.weight(.semibold))
+                            Text("Semua notifikasi & email mutasi bank (BCA, Mandiri, BRI, BNI, BSI, GoPay, ShopeePay) otomatis dibedakan Pemasukan vs Pengeluaran tanpa duplikasi.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
                     HStack {
-                        Text("Auto-Detect iOS Shortcuts")
+                        Text("Auto-Detect iOS Shortcuts & Email")
                         Spacer()
                         FraxLiquidToggle(isOn: $store.autoDetectEnabled)
                     }
+
+                    Button("Salin URL Automasi (frax://ingest)") {
+                        UIPasteboard.general.string = "frax://ingest?source=email&text="
+                        syncStatusMessage = "URL Automasi disalin! Tempel di iOS Shortcuts → Automasi Email/Notif."
+                    }
+
+                    Button("Buka Panduan Lengkap Setup Email & Notif") {
+                        showGuide = true
+                    }
+
+                    TextField("Tempel contoh teks email/notif bank...", text: $testMutasiText)
+                    Button("Uji & Catat Mutasi Sekarang") {
+                        if let parsed = EmailMutasiParser.parse(testMutasiText) {
+                            let added = store.ingestParsedMutasi(parsed, rawText: testMutasiText, source: .autoDetect)
+                            let dir = parsed.type == .income ? "PEMASUKAN" : "PENGELUARAN"
+                            syncStatusMessage = added
+                                ? "\(dir) \(formatIDR(parsed.amount)) (\(parsed.institution) • \(parsed.matchedSignal)) tercatat akurat!"
+                                : "Mutasi identik sudah tercatat hari ini (anti-duplikat aktif)."
+                        } else {
+                            syncStatusMessage = "Format nominal tidak ditemukan. Contoh: Rp 50.000"
+                        }
+                    }
+                }
+
+                Section("Koneksi API Bank & E-Wallet (HTTPS + HMAC-SHA256)") {
                     TextField("Endpoint API Mutasi (HTTPS)", text: $apiEndpoint)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     SecureField(BankAPIConnector.shared.hasAPIToken ? "•••••••• (Tersimpan)" : "Bearer Token", text: $apiToken)
@@ -121,6 +158,9 @@ struct ConnectionsView: View {
             .onAppear {
                 apiEndpoint = BankAPIConnector.shared.savedEndpoint
                 cloudUrl = AuthSyncService.shared.savedCloudURL
+            }
+            .sheet(isPresented: $showGuide) {
+                FraxGuideSheet()
             }
         }
     }

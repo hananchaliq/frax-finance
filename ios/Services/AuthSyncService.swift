@@ -1,16 +1,24 @@
 import CryptoKit
 import Foundation
 
-/// Zero-Knowledge Cross-Device Account & Cloud Vault Sync Service for Frax v8.
-/// - Ties encrypted AES-256-GCM vault directly to the user's account (email + password-derived key).
-/// - Automatically syncs encrypted vault to Apple iCloud Account KV Store (NSUbiquitousKeyValueStore)
-///   AND optional custom HTTPS Cloud Sync endpoint so switching phones only requires logging in!
-/// - Also retains portable `FRAX1:` encrypted recovery tokens for offline/cross-OS backup.
+struct SavedAccountSummary: Codable {
+    let email: String
+    let displayName: String
+    let accountCount: Int
+    let txCount: Int
+    let savedAt: Date
+}
+
+/// Zero-Loss Cross-Device Account & Cloud Vault Sync Service for Frax v9:
+/// - Logout NEVER wipes user vaults — persists simultaneously to Keychain + Application Support +
+///   Documents Encrypted Backup + Apple iCloud Account KV Store + optional HTTPS Cloud Sync.
+/// - Remembers last logged-in account summary for 1-tap confidence when logging back in.
 final class AuthSyncService {
     static let shared = AuthSyncService()
 
     private let sessionKey = "frax_user_session"
     private let accountRegistryKey = "frax_account_registry_v8"
+    private let lastAccountSummaryKey = "frax_last_account_summary_v9"
     private let cloudUrlKey = "frax_cloud_sync_url"
     private let cloudAnonKey = "frax_cloud_sync_key"
 
@@ -27,7 +35,7 @@ final class AuthSyncService {
         return digest.map { String(format: "%02x", $0) }.joined()
     }
 
-    private func accountCloudKey(for email: String) -> String {
+    func accountCloudKey(for email: String) -> String {
         let clean = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let digest = SHA256.hash(data: Data("FRAX_ACCT_V8::\(clean)".utf8))
         return "frax_v8_" + digest.prefix(12).map { String(format: "%02x", $0) }.joined()
@@ -39,14 +47,46 @@ final class AuthSyncService {
         return SymmetricKey(data: keyMaterial)
     }
 
-    // MARK: - Register & Login (Multi-Account + Automatic Cloud Account Discovery!)
+    // MARK: - Last Logged-In Account Summary (Reassurance Banner on Login Screen)
+
+    var lastAccountSummary: SavedAccountSummary? {
+        guard let raw = KeychainService.read(key: lastAccountSummaryKey),
+              let data = raw.data(using: .utf8) else { return nil }
+        return try? JSONDecoder().decode(SavedAccountSummary.self, from: data)
+    }
+
+    func saveAccountSummary(email: String, displayName: String, accountCount: Int, txCount: Int) {
+        let summary = SavedAccountSummary(
+            email: email.lowercased(),
+            displayName: displayName,
+            accountCount: accountCount,
+            txCount: txCount,
+            savedAt: Date()
+        )
+        if let data = try? JSONEncoder().encode(summary),
+           let str = String(data: data, encoding: .utf8) {
+            KeychainService.save(key: lastAccountSummaryKey, value: str)
+        }
+    }
+
+    // MARK: - Register & Login (Zero-Loss Multi-Account + Automatic Cloud Account Discovery)
+
+    func hasExistingAccount(email: String) -> Bool {
+        let clean = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return loadAccountRegistry()[clean] != nil
+    }
 
     func register(email: String, displayName: String, password: String) -> FraxUserSession {
         let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let hash = hashPassword(password, salt: cleanEmail)
+        let existingName = loadAccountRegistry()[cleanEmail]?.displayName
+        let finalName = displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? (existingName ?? cleanEmail.components(separatedBy: "@").first?.capitalized ?? "Frax Member")
+            : displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+
         let session = FraxUserSession(
             email: cleanEmail,
-            displayName: displayName.isEmpty ? "Frax Member" : displayName,
+            displayName: finalName,
             passwordHash: hash,
             vaultId: accountCloudKey(for: cleanEmail)
         )
@@ -59,20 +99,33 @@ final class AuthSyncService {
         let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let candidateHash = hashPassword(password, salt: cleanEmail)
 
-        // 1. Check local multi-account registry / current session
+        // 1. Check multi-account local resilient registry (Keychain + AppSupport + UserDefaults)
         if let rec = loadAccountRegistry()[cleanEmail], rec.passwordHash == candidateHash {
             let session = FraxUserSession(email: rec.email, displayName: rec.displayName, passwordHash: rec.passwordHash, vaultId: rec.vaultId)
             saveSession(session)
             let cloudData = pullAccountCloudVault(email: cleanEmail, passwordHash: candidateHash)
+                ?? pullDocumentsEncryptedVault(email: cleanEmail, passwordHash: candidateHash)
             return (session, cloudData)
         }
 
+        // 2. Check active session if still present
         if let existing = currentSession(), existing.email == cleanEmail && existing.passwordHash == candidateHash {
+            upsertAccountRecord(existing)
             let cloudData = pullAccountCloudVault(email: cleanEmail, passwordHash: candidateHash)
+                ?? pullDocumentsEncryptedVault(email: cleanEmail, passwordHash: candidateHash)
             return (existing, cloudData)
         }
 
-        // 2. Seamless Move-Phone Account Recovery: decrypt from Apple iCloud Account KV Store using email + password!
+        // 3. Check local Documents encrypted mirror (survives reinstall/backup restore!)
+        if let docData = pullDocumentsEncryptedVault(email: cleanEmail, passwordHash: candidateHash) {
+            let name = lastAccountSummary?.email == cleanEmail ? (lastAccountSummary?.displayName ?? "Frax Member") : (cleanEmail.components(separatedBy: "@").first?.capitalized ?? "Frax Member")
+            let restored = FraxUserSession(email: cleanEmail, displayName: name, passwordHash: candidateHash, vaultId: accountCloudKey(for: cleanEmail))
+            saveSession(restored)
+            upsertAccountRecord(restored)
+            return (restored, docData)
+        }
+
+        // 4. Seamless Move-Phone Recovery: decrypt from Apple iCloud KV Store using email + password
         if let cloudData = pullAccountCloudVault(email: cleanEmail, passwordHash: candidateHash) {
             let name = cleanEmail.components(separatedBy: "@").first?.capitalized ?? "Frax Member"
             let restored = FraxUserSession(email: cleanEmail, displayName: name, passwordHash: candidateHash, vaultId: accountCloudKey(for: cleanEmail))
@@ -97,6 +150,7 @@ final class AuthSyncService {
         }
     }
 
+    /// Logout ONLY ends the active session; all account registry entries & encrypted vaults stay 100% intact!
     func logout() {
         KeychainService.delete(key: sessionKey)
     }
@@ -117,10 +171,42 @@ final class AuthSyncService {
         }
     }
 
-    // MARK: - Automatic Account-Bound iCloud Encrypted Vault Sync (Move Phones with Just Account Login!)
+    // MARK: - Local Documents Encrypted Vault Mirror (Zero-Loss across Logout & iCloud Device Backup)
+
+    private func documentsVaultURL(for email: String) -> URL {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+        let dir = docs.appendingPathComponent("FraxVaults", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("\(accountCloudKey(for: email)).enc")
+    }
+
+    @discardableResult
+    func saveDocumentsEncryptedVault(_ jsonData: Data, session: FraxUserSession) -> Bool {
+        let key = vaultSymmetricKey(email: session.email, passwordHash: session.passwordHash)
+        guard let sealed = try? AES.GCM.seal(jsonData, using: key),
+              let combined = sealed.combined else { return false }
+        let url = documentsVaultURL(for: session.email)
+        do {
+            try combined.write(to: url, options: [.atomic, .completeFileProtection])
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    func pullDocumentsEncryptedVault(email: String, passwordHash: String) -> Data? {
+        let url = documentsVaultURL(for: email)
+        guard let blob = try? Data(contentsOf: url),
+              let box = try? AES.GCM.SealedBox(combined: blob) else { return nil }
+        let key = vaultSymmetricKey(email: email, passwordHash: passwordHash)
+        return try? AES.GCM.open(box, using: key)
+    }
+
+    // MARK: - Automatic Account-Bound iCloud Encrypted Vault Sync
 
     @discardableResult
     func syncAccountCloudVault(_ jsonData: Data, session: FraxUserSession) -> Bool {
+        _ = saveDocumentsEncryptedVault(jsonData, session: session)
         let key = vaultSymmetricKey(email: session.email, passwordHash: session.passwordHash)
         guard let sealed = try? AES.GCM.seal(jsonData, using: key),
               let combined = sealed.combined else { return false }
@@ -176,7 +262,7 @@ final class AuthSyncService {
     func pushCloudBackup(_ jsonData: Data, session: FraxUserSession) async -> String {
         _ = syncAccountCloudVault(jsonData, session: session)
         guard let url = URL(string: savedCloudURL), url.scheme == "https" else {
-            return "Vault Akun tersinkron di iCloud Terenkripsi (AES-256)."
+            return "Data brankas aman tersimpan di perangkat & iCloud AES-256."
         }
         let key = vaultSymmetricKey(email: session.email, passwordHash: session.passwordHash)
         let encryptedB64 = (try? AES.GCM.seal(jsonData, using: key).combined?.base64EncodedString()) ?? jsonData.base64EncodedString()
@@ -198,11 +284,11 @@ final class AuthSyncService {
         do {
             let (_, resp) = try await URLSession.shared.data(for: req)
             if let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) {
-                return "Sinkronisasi Cloud Akun berhasil."
+                return "Sinkronisasi Cloud Akun HTTPS & iCloud berhasil."
             }
-            return "Tersimpan di iCloud Akun (server HTTPS mengembalikan error)."
+            return "Aman tersimpan lokal & iCloud (server HTTPS mengembalikan error)."
         } catch {
-            return "Tersimpan di iCloud Akun (offline mode)."
+            return "Aman tersimpan lokal & iCloud (mode offline)."
         }
     }
 

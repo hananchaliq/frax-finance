@@ -29,6 +29,7 @@ enum ProceduralPatternKind: String, Codable {
     case auroraWave
     case hexLattice
     case minimalLinen
+    case bankOfficial
 }
 
 struct FraxCardDesignItem: Identifiable, Hashable {
@@ -48,8 +49,9 @@ enum FraxCardDesignCatalog {
     static let allDesigns: [FraxCardDesignItem] = {
         var list: [FraxCardDesignItem] = []
 
-        // 1. Existing 32 Official Indonesian Bank & E-Wallet Bundled Artworks
+        // 1. All 59 Official Indonesian National, Regional (BPD), Digital, Global Banks & E-Wallets
         for p in ALL_ACCOUNT_PRESETS {
+            let isBundled = p.assetName.hasPrefix("card_")
             list.append(FraxCardDesignItem(
                 id: p.assetName,
                 name: p.name,
@@ -57,9 +59,9 @@ enum FraxCardDesignCatalog {
                 category: .bankWallet,
                 startHex: p.startHex,
                 endHex: p.endHex,
-                accentHex: "E2C478",
-                pattern: nil,
-                isBundledAsset: true
+                accentHex: p.badgeHex,
+                pattern: isBundled ? nil : .bankOfficial,
+                isBundledAsset: isBundled
             ))
         }
 
@@ -423,6 +425,32 @@ struct FraxCardArtworkView: View {
                     }
                     let frame = Path(roundedRect: CGRect(x: 10, y: 10, width: w - 20, height: h - 20), cornerRadius: 14)
                     ctx.stroke(frame, with: .color(accent.opacity(0.24)), lineWidth: 0.85)
+
+                case .bankOfficial:
+                    // Official issued-bank metallic ribbon waves + micro security guilloche + circular emblem sheen
+                    for i in 0..<5 {
+                        var wave = Path()
+                        let yOff = h * (0.18 + CGFloat(i) * 0.16)
+                        wave.move(to: CGPoint(x: -20, y: yOff + 24))
+                        wave.addCurve(
+                            to: CGPoint(x: w + 20, y: yOff - 18),
+                            control1: CGPoint(x: w * 0.35, y: yOff - 28),
+                            control2: CGPoint(x: w * 0.68, y: yOff + 36)
+                        )
+                        ctx.stroke(wave, with: .color(accent.opacity(i == 2 ? 0.32 : 0.14)), lineWidth: i == 2 ? 2.2 : 1.0)
+                    }
+                    // Subtle metallic diagonal gloss sweep across upper right
+                    var gloss = Path()
+                    gloss.move(to: CGPoint(x: w * 0.42, y: 0))
+                    gloss.addLine(to: CGPoint(x: w, y: 0))
+                    gloss.addLine(to: CGPoint(x: w, y: h * 0.72))
+                    gloss.closeSubpath()
+                    ctx.fill(gloss, with: .color(Color.white.opacity(0.07)))
+                    // Large subtle institutional security ring watermark on right side
+                    let ring1 = Path(ellipseIn: CGRect(x: w * 0.56, y: h * 0.08, width: h * 0.88, height: h * 0.88))
+                    let ring2 = Path(ellipseIn: CGRect(x: w * 0.62, y: h * 0.18, width: h * 0.68, height: h * 0.68))
+                    ctx.stroke(ring1, with: .color(accent.opacity(0.22)), lineWidth: 1.4)
+                    ctx.stroke(ring2, with: .color(Color.white.opacity(0.10)), lineWidth: 0.9)
                 }
             }
 

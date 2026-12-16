@@ -9,6 +9,7 @@ struct AddAccountSheet: View {
     @EnvironmentObject var store: FraxStore
     @Environment(\.dismiss) private var dismiss
 
+    @State private var searchQuery: String = ""
     @State private var selectedCategory: AccountType = .bank
     @State private var selectedPreset: BankBrandPreset = ALL_ACCOUNT_PRESETS[0]
     @State private var selectedDesignCategory: CardStyleCategory = .all
@@ -19,13 +20,26 @@ struct AddAccountSheet: View {
     @State private var last4: String = ""
     @State private var balanceText: String = ""
     @State private var showAll98Catalog: Bool = false
+    @State private var showGuide: Bool = false
 
     private var presetsForAccountType: [BankBrandPreset] {
-        ALL_ACCOUNT_PRESETS.filter { $0.type == selectedCategory }
+        let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !q.isEmpty {
+            return ALL_ACCOUNT_PRESETS.filter {
+                $0.name.localizedCaseInsensitiveContains(q)
+                    || $0.shortCode.localizedCaseInsensitiveContains(q)
+                    || $0.type.rawValue.localizedCaseInsensitiveContains(q)
+            }
+        }
+        return ALL_ACCOUNT_PRESETS.filter { $0.type == selectedCategory }
     }
 
     private var filteredDesigns: [FraxCardDesignItem] {
-        FraxCardDesignCatalog.designs(in: selectedDesignCategory)
+        let base = FraxCardDesignCatalog.designs(in: selectedDesignCategory)
+        let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return base }
+        let matched = base.filter { $0.name.localizedCaseInsensitiveContains(q) || $0.badgeCode.localizedCaseInsensitiveContains(q) }
+        return matched.isEmpty ? base : matched
     }
 
     var body: some View {
@@ -54,12 +68,51 @@ struct AddAccountSheet: View {
                             .padding(.horizontal, 18)
                             .padding(.top, 6)
 
+                            // Quick Instant Search Bar (Search 59+ Official Banks/Wallets OR 125 Card Designs!)
+                            HStack(spacing: 10) {
+                                Image(systemName: "magnifyingglass")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(FraxTheme.goldDeep)
+                                TextField("", text: $searchQuery, prompt: Text("Cari \(ALL_ACCOUNT_PRESETS.count)+ bank (BCA, Bank NTT, Jago, ShopeePay)...").foregroundStyle(FraxTheme.mutedInk))
+                                    .font(FraxFont.medium(13.5))
+                                    .foregroundStyle(FraxTheme.inkPrimary)
+                                if !searchQuery.isEmpty {
+                                    Button {
+                                        searchQuery = ""
+                                    } label: {
+                                        Image(systemName: "xmark.circle.fill")
+                                            .foregroundStyle(FraxTheme.inkSecondary)
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 12)
+                            .background(FraxTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(FraxTheme.hairlineStrong, lineWidth: 0.85))
+                            .padding(.horizontal, 18)
+
                             // 2. Account Type & Institution Selector (Strictly Account Identity — NOT locking card visuals!)
                             VStack(alignment: .leading, spacing: 10) {
-                                Text("1. Jenis & Nama Rekening")
-                                    .font(FraxFont.bold(14))
-                                    .foregroundStyle(FraxTheme.inkPrimary)
-                                    .padding(.horizontal, 18)
+                                HStack {
+                                    Text("1. Jenis & Bank Resmi (\(presetsForAccountType.count))")
+                                        .font(FraxFont.bold(14))
+                                        .foregroundStyle(FraxTheme.inkPrimary)
+                                    Spacer()
+                                    Button {
+                                        showGuide = true
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "book.fill").font(.system(size: 10, weight: .bold))
+                                            Text("Panduan").font(FraxFont.bold(11.5))
+                                        }
+                                        .foregroundStyle(FraxTheme.goldDeep)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(FraxTheme.goldLight.opacity(0.24), in: Capsule())
+                                    }
+                                    .buttonStyle(FraxTactileButtonStyle())
+                                }
+                                .padding(.horizontal, 18)
 
                                 HStack(spacing: 4) {
                                     ForEach(AccountType.allCases, id: \.self) { cat in
@@ -302,9 +355,21 @@ struct AddAccountSheet: View {
                         .font(FraxFont.semiBold(15))
                         .foregroundStyle(FraxTheme.goldDeep)
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showGuide = true
+                    } label: {
+                        Label("Panduan", systemImage: "questionmark.circle.fill")
+                            .font(FraxFont.semiBold(14))
+                            .foregroundStyle(FraxTheme.goldDeep)
+                    }
+                }
             }
             .sheet(isPresented: $showAll98Catalog) {
                 FullCardDesignGallerySheet(selectedDesignId: $selectedDesignId, customPhotoData: $customPhotoData)
+            }
+            .sheet(isPresented: $showGuide) {
+                FraxGuideSheet()
             }
             .onAppear {
                 if ProcessInfo.processInfo.arguments.contains("-UITestAddCard") {

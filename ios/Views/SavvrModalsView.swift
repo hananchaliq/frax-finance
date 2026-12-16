@@ -24,6 +24,7 @@ struct LainnyaBottomDrawer: View {
             GridAction(title: "Langganan", icon: "arrow.triangle.2.circlepath.circle.fill", route: .subscriptions),
             GridAction(title: "Laporan", icon: "chart.bar.fill", route: .laporan),
             GridAction(title: "Koneksi", icon: "antenna.radiowaves.left.and.right", route: .connections),
+            GridAction(title: "Panduan", icon: "book.pages.fill", route: .guide),
             GridAction(title: "Pengaturan", icon: "gearshape.fill", route: .settings)
         ]
 

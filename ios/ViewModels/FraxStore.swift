@@ -17,6 +17,16 @@ private struct FraxPersistedVault: Codable {
     var autoDetectEnabled: Bool
     var hideBalances: Bool
     var userProfile: FraxUserProfile?
+    var savedAt: Date?
+    var processedMutasiHashes: [String]?
+}
+
+struct AccountCardMetrics {
+    let totalIncome: Double
+    let totalExpense: Double
+    let netFlow: Double
+    let dailyBuckets: [CashflowBucket]
+    let recentTransactions: [FinanceTransaction]
 }
 
 @MainActor
@@ -49,11 +59,15 @@ final class FraxStore: ObservableObject {
     @Published var needsOnboarding: Bool = false
     @Published var isSyncingVault: Bool = false
     @Published var lastSyncBanner: String?
+    private var processedMutasiHashes: Set<String> = []
+    private var lastLoadedVaultDate: Date = .distantPast
 
     private var vaultURL: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let suffix = currentUser?.email.replacingOccurrences(of: "@", with: "_") ?? "guest"
+        let suffix = (currentUser?.email.lowercased() ?? "guest")
+            .replacingOccurrences(of: "@", with: "_")
+            .replacingOccurrences(of: "/", with: "_")
         return dir.appendingPathComponent("frax_vault_v6_\(suffix).json")
     }
 
@@ -119,12 +133,16 @@ final class FraxStore: ObservableObject {
         let now = Date()
         transactions = [
             FinanceTransaction(id: UUID(), accountId: a1.id, title: "Dividen Saham BBCA", merchant: "RDN Stockbit", amount: 6_500_000, type: .income, category: "Investasi", timestamp: now, source: .apiSync, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Bonus Proyek Desain", merchant: "PT Nusantara Digital", amount: 4_200_000, type: .income, category: "Gaji Pokok", timestamp: now.addingTimeInterval(-86_400 * 2), source: .apiSync, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Belanja Perangkat Studio", merchant: "iBox Indonesia", amount: 2_150_000, type: .expense, category: "Belanja", timestamp: now.addingTimeInterval(-86_400 * 1), source: .autoDetect, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Tagihan ChatGPT & Cloud", merchant: "OpenAI & iCloud", amount: 520_000, type: .expense, category: "Langganan AI", timestamp: now.addingTimeInterval(-86_400 * 3), source: .autoDetect, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Aksesoris Kerja", merchant: "Tokopedia", amount: 890_000, type: .expense, category: "Belanja", timestamp: now.addingTimeInterval(-86_400 * 5), source: .autoDetect, rawNotification: nil),
             FinanceTransaction(id: UUID(), accountId: a4.id, title: "Kopi Kenangan & Lunch", merchant: "Kopi Kenangan", amount: 145_000, type: .expense, category: "Makanan", timestamp: now.addingTimeInterval(-3600), source: .autoDetect, rawNotification: nil),
-            FinanceTransaction(id: UUID(), accountId: a4.id, title: "Belanja Harian", merchant: "Grand Lucky", amount: 485_000, type: .expense, category: "Kebutuhan Pokok", timestamp: now.addingTimeInterval(-86_400 * 1), source: .autoDetect, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a4.id, title: "Top Up ShopeePay", merchant: "BCA Virtual Account", amount: 1_500_000, type: .income, category: "Transfer", timestamp: now.addingTimeInterval(-86_400 * 1), source: .autoDetect, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a4.id, title: "Belanja Harian", merchant: "Grand Lucky", amount: 485_000, type: .expense, category: "Kebutuhan Pokok", timestamp: now.addingTimeInterval(-86_400 * 2), source: .autoDetect, rawNotification: nil),
             FinanceTransaction(id: UUID(), accountId: a2.id, title: "Pembayaran Proyek", merchant: "Klien Studio", amount: 8_500_000, type: .income, category: "Gaji Pokok", timestamp: now.addingTimeInterval(-86_400 * 2), source: .apiSync, rawNotification: nil),
             FinanceTransaction(id: UUID(), accountId: a3.id, title: "Makan Malam Tim", merchant: "Gyukaku", amount: 620_000, type: .expense, category: "Makanan", timestamp: now.addingTimeInterval(-86_400 * 3), source: .ocr, rawNotification: nil),
-            FinanceTransaction(id: UUID(), accountId: a4.id, title: "Bensin & Tol", merchant: "Pertamina & e-Toll", amount: 310_000, type: .expense, category: "Transportasi", timestamp: now.addingTimeInterval(-86_400 * 4), source: .autoDetect, rawNotification: nil),
-            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Aksesoris Kerja", merchant: "Tokopedia", amount: 890_000, type: .expense, category: "Belanja", timestamp: now.addingTimeInterval(-86_400 * 5), source: .autoDetect, rawNotification: nil)
+            FinanceTransaction(id: UUID(), accountId: a4.id, title: "Bensin & Tol", merchant: "Pertamina & e-Toll", amount: 310_000, type: .expense, category: "Transportasi", timestamp: now.addingTimeInterval(-86_400 * 4), source: .autoDetect, rawNotification: nil)
         ]
 
         subscriptions = [
@@ -141,16 +159,21 @@ final class FraxStore: ObservableObject {
         ]
     }
 
-    // MARK: - Auth, Onboarding & Automatic Account Cloud Sync
+    // MARK: - Auth, Onboarding & Zero-Loss Account Persistence (Logout NEVER Loses Data!)
     func register(email: String, name: String, password: String) {
+        // If user already registered this account & entered matching credentials, preserve their vault!
+        if login(email: email, password: password) {
+            return
+        }
         isSyncingVault = true
         let session = AuthSyncService.shared.register(email: email, displayName: name, password: password)
         currentUser = session
+        resetInMemoryForAccountSwitch()
         loadVault()
         isBiometricUnlocked = true
         needsOnboarding = !(userProfile?.completedOnboarding ?? false)
         saveVault()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.50) { [weak self] in
             self?.isSyncingVault = false
         }
     }
@@ -159,20 +182,21 @@ final class FraxStore: ObservableObject {
         guard let result = AuthSyncService.shared.login(email: email, password: password) else { return false }
         isSyncingVault = true
         currentUser = result.session
+        resetInMemoryForAccountSwitch()
+        loadVault()
         if let cloudData = result.cloudVaultData {
-            applyDecodedVault(from: cloudData)
-            lastSyncBanner = "Data akun & riwayat berhasil dipulihkan otomatis dari Cloud."
-        } else {
-            loadVault()
+            applyDecodedVaultIfNewer(from: cloudData)
+            lastSyncBanner = "Semua kartu, saldo & riwayat dipulihkan utuh."
         }
         isBiometricUnlocked = true
         needsOnboarding = !(userProfile?.completedOnboarding ?? false)
+        saveVault() // refresh all 3 backup layers immediately
         Task {
             if let remoteData = await AuthSyncService.shared.pullRemoteCloudBackup(session: result.session) {
-                applyDecodedVault(from: remoteData)
+                applyDecodedVaultIfNewer(from: remoteData)
                 lastSyncBanner = "Sinkronisasi Cloud Akun terbaru selesai."
             }
-            try? await Task.sleep(nanoseconds: 550_000_000)
+            try? await Task.sleep(nanoseconds: 500_000_000)
             isSyncingVault = false
         }
         return true
@@ -184,7 +208,7 @@ final class FraxStore: ObservableObject {
         faceIDEnabled = enableFaceID
         needsOnboarding = false
         saveVault()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.50) { [weak self] in
             self?.isSyncingVault = false
         }
     }
@@ -194,12 +218,44 @@ final class FraxStore: ObservableObject {
         isSyncingVault = true
         Task {
             lastSyncBanner = await AuthSyncService.shared.pushCloudBackup(data, session: session)
-            try? await Task.sleep(nanoseconds: 550_000_000)
+            try? await Task.sleep(nanoseconds: 500_000_000)
             isSyncingVault = false
         }
     }
 
-    func logout() { AuthSyncService.shared.logout(); currentUser = nil; needsOnboarding = false }
+    /// ZERO-LOSS LOGOUT: Flushes all cards, balances, transactions & settings synchronously across
+    /// Application Support + Documents Encrypted Mirror + iCloud KV BEFORE ending the session!
+    func logout() {
+        if let session = currentUser {
+            saveVault()
+            AuthSyncService.shared.saveAccountSummary(
+                email: session.email,
+                displayName: session.displayName,
+                accountCount: accounts.count,
+                txCount: transactions.count
+            )
+        }
+        AuthSyncService.shared.logout()
+        currentUser = nil
+        needsOnboarding = false
+        resetInMemoryForAccountSwitch()
+    }
+
+    private func resetInMemoryForAccountSwitch() {
+        accounts = []
+        creditCards = []
+        transactions = []
+        subscriptions = []
+        categories = DEFAULT_CATEGORIES
+        assets = []
+        goals = []
+        budgets = []
+        debts = []
+        installments = []
+        userProfile = nil
+        processedMutasiHashes = []
+        lastLoadedVaultDate = .distantPast
+    }
 
     func exportVaultToken(passphrase: String) -> String? {
         guard let data = encodeVault() else { return nil }
@@ -210,6 +266,16 @@ final class FraxStore: ObservableObject {
         guard let data = AuthSyncService.shared.importEncryptedVault(token, passphrase: passphrase) else { return false }
         applyDecodedVault(from: data)
         saveVault(); return true
+    }
+
+    private func applyDecodedVaultIfNewer(from data: Data) {
+        guard let decoded = try? JSONDecoder().decode(FraxPersistedVault.self, from: data) else { return }
+        let candidateDate = decoded.savedAt ?? .distantPast
+        let candidateHasData = !decoded.accounts.isEmpty || !decoded.transactions.isEmpty
+        let localIsEmpty = accounts.isEmpty && transactions.isEmpty
+        if localIsEmpty || (candidateHasData && candidateDate >= lastLoadedVaultDate) {
+            applyDecodedVault(from: data)
+        }
     }
 
     private func applyDecodedVault(from data: Data) {
@@ -229,6 +295,8 @@ final class FraxStore: ObservableObject {
         autoDetectEnabled = decoded.autoDetectEnabled
         hideBalances = decoded.hideBalances
         userProfile = decoded.userProfile
+        processedMutasiHashes = Set(decoded.processedMutasiHashes ?? [])
+        lastLoadedVaultDate = decoded.savedAt ?? Date()
     }
 
     // MARK: - Live Computed Wealth & Forecasting Metrics (Zero Hardcoded Numbers!)
@@ -462,6 +530,73 @@ final class FraxStore: ObservableObject {
         saveVault()
     }
 
+    /// Full Card Editor (called from Edit Mode on Floating Card)
+    func updateAccount(
+        accountId: UUID,
+        name: String,
+        institution: String,
+        type: AccountType,
+        last4: String,
+        balance: Double,
+        assetName: String,
+        startHex: String,
+        endHex: String,
+        networkBadge: String,
+        hasEmvChip: Bool,
+        customImageData: Data?
+    ) {
+        guard let idx = accounts.firstIndex(where: { $0.id == accountId }) else { return }
+        accounts[idx].name = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? accounts[idx].name : name
+        accounts[idx].institution = institution
+        accounts[idx].type = type
+        accounts[idx].last4 = last4.isEmpty ? "0000" : String(last4.filter(\.isNumber).suffix(4))
+        accounts[idx].balance = max(0, balance)
+        accounts[idx].assetName = assetName
+        accounts[idx].startHex = startHex
+        accounts[idx].endHex = endHex
+        accounts[idx].networkBadge = networkBadge
+        accounts[idx].hasEmvChip = hasEmvChip
+        accounts[idx].customImageData = customImageData
+        accounts[idx].lastSyncedAt = Date()
+        saveVault()
+    }
+
+    /// Delete Card (ONLY exposed inside Edit Card Mode!)
+    func deleteAccount(id: UUID) {
+        accounts.removeAll { $0.id == id }
+        saveVault()
+    }
+
+    /// Detailed Per-Card Income & Expense Metrics + 7-Day Cashflow Chart (Powers 180° Flipped Card Back!)
+    func accountMetrics(for accountId: UUID) -> AccountCardMetrics {
+        let cardTxs = transactions.filter { $0.accountId == accountId }
+        let inc = cardTxs.filter { $0.type == .income }.reduce(0) { $0 + $1.amount }
+        let exp = cardTxs.filter { $0.type == .expense }.reduce(0) { $0 + $1.amount }
+
+        let cal = Calendar.current
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "id_ID")
+        fmt.dateFormat = "EEE"
+        let today = cal.startOfDay(for: Date())
+        let buckets: [CashflowBucket] = (0..<7).reversed().map { offset in
+            let day = cal.date(byAdding: .day, value: -offset, to: today) ?? today
+            let nextDay = cal.date(byAdding: .day, value: 1, to: day) ?? day
+            let dayTxs = cardTxs.filter { $0.timestamp >= day && $0.timestamp < nextDay }
+            let dInc = dayTxs.filter { $0.type == .income }.reduce(0) { $0 + $1.amount }
+            let dExp = dayTxs.filter { $0.type == .expense }.reduce(0) { $0 + $1.amount }
+            let label = offset == 0 ? "Hari" : String(fmt.string(from: day).prefix(3))
+            return CashflowBucket(id: "\(accountId.uuidString)_\(offset)", label: label, income: dInc, expense: dExp)
+        }
+
+        return AccountCardMetrics(
+            totalIncome: inc,
+            totalExpense: exp,
+            netFlow: inc - exp,
+            dailyBuckets: buckets,
+            recentTransactions: Array(cardTxs.prefix(3))
+        )
+    }
+
     func addTransaction(accountId: UUID, merchant: String, amount: Double, type: TransactionType, category: String, source: TransactionSource, note: String? = nil, date: Date = Date()) {
         guard let idx = accounts.firstIndex(where: { $0.id == accountId }) else { return }
         let tx = FinanceTransaction(id: UUID(), accountId: accountId, title: merchant, merchant: merchant, amount: amount, type: type, category: category, timestamp: date, source: source, rawNotification: note)
@@ -503,15 +638,34 @@ final class FraxStore: ObservableObject {
         saveVault()
     }
 
-    func ingestParsedMutasi(_ parsed: ParsedMutasi, rawText: String, source: TransactionSource = .autoDetect) {
-        guard autoDetectEnabled else { return }
-        let cleanParsed = parsed.institution.replacingOccurrences(of: " ", with: "").lowercased()
-        let targetIdx = accounts.firstIndex {
-            let cleanAcc = $0.institution.replacingOccurrences(of: " ", with: "").lowercased()
-            return cleanAcc.contains(cleanParsed) || cleanParsed.contains(cleanAcc)
-        } ?? (accounts.isEmpty ? nil : 0)
-        guard let idx = targetIdx else { return }
+    @discardableResult
+    func ingestParsedMutasi(_ parsed: ParsedMutasi, rawText: String, source: TransactionSource = .autoDetect) -> Bool {
+        guard autoDetectEnabled else { return false }
+        // Prevent duplicate recording from repeated email/notif alerts
+        if !parsed.dedupHash.isEmpty && processedMutasiHashes.contains(parsed.dedupHash) {
+            return false
+        }
+
+        // Priority 1: Exact Last-4 digit match on user's cards
+        var targetIdx: Int? = nil
+        if let last4 = parsed.accountLast4 {
+            targetIdx = accounts.firstIndex { $0.last4 == last4 }
+        }
+        // Priority 2: Institution name match
+        if targetIdx == nil {
+            let cleanParsed = parsed.institution.replacingOccurrences(of: " ", with: "").lowercased()
+            targetIdx = accounts.firstIndex {
+                let cleanAcc = $0.institution.replacingOccurrences(of: " ", with: "").lowercased()
+                return cleanAcc.contains(cleanParsed) || cleanParsed.contains(cleanAcc)
+            }
+        }
+        // Priority 3: Fallback to primary account
+        if targetIdx == nil && !accounts.isEmpty { targetIdx = 0 }
+        guard let idx = targetIdx else { return false }
+
+        if !parsed.dedupHash.isEmpty { processedMutasiHashes.insert(parsed.dedupHash) }
         addTransaction(accountId: accounts[idx].id, merchant: parsed.merchant, amount: parsed.amount, type: parsed.type, category: parsed.category, source: source, note: rawText)
+        return true
     }
 
     func addSubscription(name: String, provider: String, category: SubscriptionCategory, amount: Double, billingDay: Int, accountId: UUID, isAutoRenew: Bool) {
@@ -569,14 +723,21 @@ final class FraxStore: ObservableObject {
             subscriptions: subscriptions, categories: categories, assets: assets, goals: goals,
             budgets: budgets, debts: debts, installments: installments, faceIDEnabled: faceIDEnabled,
             pinEnabled: pinEnabled, autoDetectEnabled: autoDetectEnabled, hideBalances: hideBalances,
-            userProfile: userProfile
+            userProfile: userProfile, savedAt: Date(), processedMutasiHashes: Array(processedMutasiHashes.suffix(300))
         ))
     }
 
     private func saveVault() {
         guard !ProcessInfo.processInfo.arguments.contains("-UITestShowcase"), let data = encodeVault() else { return }
+        lastLoadedVaultDate = Date()
         try? data.write(to: vaultURL, options: [.atomic, .completeFileProtection])
         if let session = currentUser {
+            AuthSyncService.shared.saveAccountSummary(
+                email: session.email,
+                displayName: session.displayName,
+                accountCount: accounts.count,
+                txCount: transactions.count
+            )
             _ = AuthSyncService.shared.syncAccountCloudVault(data, session: session)
             Task { lastSyncBanner = await AuthSyncService.shared.pushCloudBackup(data, session: session) }
         }
@@ -585,9 +746,14 @@ final class FraxStore: ObservableObject {
     private func loadVault() {
         if let data = try? Data(contentsOf: vaultURL) {
             applyDecodedVault(from: data)
-        } else if let session = currentUser,
-                  let cloudData = AuthSyncService.shared.pullAccountCloudVault(email: session.email, passwordHash: session.passwordHash) {
-            applyDecodedVault(from: cloudData)
+        }
+        if let session = currentUser {
+            if let docData = AuthSyncService.shared.pullDocumentsEncryptedVault(email: session.email, passwordHash: session.passwordHash) {
+                applyDecodedVaultIfNewer(from: docData)
+            }
+            if let cloudData = AuthSyncService.shared.pullAccountCloudVault(email: session.email, passwordHash: session.passwordHash) {
+                applyDecodedVaultIfNewer(from: cloudData)
+            }
         }
     }
 }

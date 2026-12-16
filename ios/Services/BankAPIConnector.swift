@@ -60,7 +60,17 @@ final class BankAPIConnector {
                         let merch = (item["merchant"] as? String) ?? "API Sync"
                         let typeStr = (item["type"] as? String)?.lowercased() ?? "expense"
                         let txType: TransactionType = (typeStr == "income" || typeStr == "cr") ? .income : .expense
-                        let parsed = ParsedMutasi(institution: inst, merchant: merch, amount: amount, type: txType, category: (item["category"] as? String) ?? "API Sync")
+                        let parsed = ParsedMutasi(
+                            institution: inst,
+                            merchant: merch,
+                            amount: amount,
+                            type: txType,
+                            category: (item["category"] as? String) ?? "API Sync",
+                            accountLast4: item["last4"] as? String,
+                            confidence: 0.99,
+                            matchedSignal: "Bank API JSON Terverifikasi",
+                            dedupHash: "api_\(inst)_\(Int(amount))_\(merch)"
+                        )
                         store.ingestParsedMutasi(parsed, rawText: "API: \(inst) \(merch)", source: .apiSync)
                         count += 1
                     }

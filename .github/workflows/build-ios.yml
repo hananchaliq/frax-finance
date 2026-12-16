@@ -33,7 +33,7 @@ jobs:
           cp -r build/Release-iphoneos/Frax.app build/Payload/
           cd build && zip -r Frax-iOS.ipa Payload
 
-      - name: Build for iOS Simulator & Capture 13 Real Frax v8.0 Screenshots
+      - name: Build for iOS Simulator & Capture 15 Real Frax v9.0 Screenshots
         working-directory: ios
         run: |
           mkdir -p screenshots
@@ -49,79 +49,91 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" simbuild/Debug-iphonesimulator/Frax.app
 
-          # 1. Cinematic Cold-Launch Splash (New Auralys-Grade Minimalist Liquid Glass Icon)
+          # 1. Cinematic 3D Floating Cards Cold-Launch Splash
           xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestSplash
           sleep 2
           xcrun simctl io "$UDID" screenshot screenshots/ios-splash.png
           xcrun simctl terminate "$UDID" com.frax.finance || true
 
-          # 2. 60/30/20 Auth & Account Cloud Sync Screen
+          # 2. Flagship Fintech Login & Register with Animated 3D Cards Hero
           xcrun simctl launch "$UDID" com.frax.finance -UITestAuth
           sleep 2
           xcrun simctl io "$UDID" screenshot screenshots/ios-auth.png
           xcrun simctl terminate "$UDID" com.frax.finance || true
 
-          # 3. Post-Login Interactive 4-Step Onboarding Questionnaire
+          # 3. 4-Step Post-Login Onboarding
           xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestOnboarding
           sleep 2
           xcrun simctl io "$UDID" screenshot screenshots/ios-onboarding.png
           xcrun simctl terminate "$UDID" com.frax.finance || true
 
-          # 4. 60/30/20 Luxury Shimmer Skeleton Loading Wireframe
-          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestSkeleton
-          sleep 2
-          xcrun simctl io "$UDID" screenshot screenshots/ios-skeleton.png
-          xcrun simctl terminate "$UDID" com.frax.finance || true
-
-          # 5. Beranda 60/30/20 (Obsidian Hero Vault + Pearl Cards + 120Hz WhatsApp-iOS Finger-Tracking Dock)
+          # 4. Beranda 60/30/20 + 120Hz WhatsApp-iOS Finger-Tracking Dock
           xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase
           sleep 3
           xcrun simctl io "$UDID" screenshot screenshots/ios-home.png
           xcrun simctl terminate "$UDID" com.frax.finance || true
 
-          # 6. Dompet (Obsidian Liquidity Card + Stacked Official & Tenun Ende Decoupled Cards + CDN Subs)
+          # 5. Dompet: Real Physical Tight 3D Stacked Wallet Deck (Visible Slits!)
           xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestWalletTab
           sleep 3
           xcrun simctl io "$UDID" screenshot screenshots/ios-wallet.png
           xcrun simctl terminate "$UDID" com.frax.finance || true
 
-          # 7. Tambah Kartu (Decoupled 98-Design Styling Slot + Live Rp Formula Input)
+          # 6. Dompet: Floating 3D Pop-Out Card Overlay (Tap Back Card -> Leaps Forward!)
+          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestWalletTab -UITestWalletPopup
+          sleep 3
+          xcrun simctl io "$UDID" screenshot screenshots/ios-wallet-popup.png
+          xcrun simctl terminate "$UDID" com.frax.finance || true
+
+          # 7. Dompet: 180-Degree Flipped Card Back with Detailed 7-Day Income/Expense Chart!
+          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestWalletTab -UITestWalletFlipped
+          sleep 3
+          xcrun simctl io "$UDID" screenshot screenshots/ios-wallet-flipped.png
+          xcrun simctl terminate "$UDID" com.frax.finance || true
+
+          # 8. Edit Card Mode (Full Edit + Searchable 59+ Banks + Protected Delete!)
+          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestWalletTab -UITestEditCard
+          sleep 3
+          xcrun simctl io "$UDID" screenshot screenshots/ios-edit-card.png
+          xcrun simctl terminate "$UDID" com.frax.finance || true
+
+          # 9. Tambah Kartu (Instant Search 59+ Banks + 125 Decoupled Designs + Panduan Button)
           xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestWalletTab -UITestAddCard
           sleep 3
           xcrun simctl io "$UDID" screenshot screenshots/ios-add-card.png
           xcrun simctl terminate "$UDID" com.frax.finance || true
 
-          # 8. Transaksi + 30% Deep Obsidian 3x4 Lainnya Liquid Glass Drawer (11 Real Modules)
+          # 10. Dedicated Complete Panduan Lengkap + Live Mutasi Accuracy Tester
+          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestGuide
+          sleep 3
+          xcrun simctl io "$UDID" screenshot screenshots/ios-guide.png
+          xcrun simctl terminate "$UDID" com.frax.finance || true
+
+          # 11. Transaksi + Symmetrical 12-Item 3x4 Lainnya Obsidian Drawer (incl. Panduan!)
           xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestTransactionsTab -UITestLainnya
           sleep 3
           xcrun simctl io "$UDID" screenshot screenshots/ios-lainnya.png
           xcrun simctl terminate "$UDID" com.frax.finance || true
 
-          # 9. Portofolio Aset Investasi (Obsidian Hero ROI + Crisp White Holdings)
-          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestAssetsSheet
-          sleep 3
-          xcrun simctl io "$UDID" screenshot screenshots/ios-assets.png
-          xcrun simctl terminate "$UDID" com.frax.finance || true
-
-          # 10. Laporan Kesehatan Keuangan (Obsidian 32-Tick Radial Speedometer + Live Metrics)
+          # 12. Laporan Kesehatan Keuangan (32-Tick Emerald Speedometer)
           xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestLaporanSheet
           sleep 3
           xcrun simctl io "$UDID" screenshot screenshots/ios-laporan.png
           xcrun simctl terminate "$UDID" com.frax.finance || true
 
-          # 11. Kalender 60/30/20 + Real Month Switch + CDN Icons + Pengingat H-1
+          # 13. Kalender 60/30/20 + Official CDN Subscription Icons
           xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestCalendarSheet
           sleep 4
           xcrun simctl io "$UDID" screenshot screenshots/ios-calendar.png
           xcrun simctl terminate "$UDID" com.frax.finance || true
 
-          # 12. Finnit-Style 44-Tick Radial Budget Gauge on Obsidian Card + Live HARI INI Needle
+          # 14. Finnit-Style 44-Tick Radial Budget Gauge + Live HARI INI Needle
           xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestBudgetSheet
           sleep 3
           xcrun simctl io "$UDID" screenshot screenshots/ios-budget.png
           xcrun simctl terminate "$UDID" com.frax.finance || true
 
-          # 13. Finnit-Style Calculator Keypad + Live Rp Formula + Kinetic Slide-to-Save Pill
+          # 15. Finnit-Style Calculator Keypad + Live Rp + Kinetic Slide-to-Save
           xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestQuickEntry
           sleep 3
           xcrun simctl io "$UDID" screenshot screenshots/ios-quick-entry.png

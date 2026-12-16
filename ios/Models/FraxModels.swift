@@ -353,9 +353,9 @@ func symbolForAccountType(_ type: AccountType) -> String {
     }
 }
 
-/// 32 Unique Textured Physical Card Templates (Backed by Real Artwork Assets in Assets.xcassets)
+/// 59 Official Indonesian National Banks, BPD Daerah, Digital Banks, Global Banks, E-Wallets, e-Money & RDN
 let ALL_ACCOUNT_PRESETS: [BankBrandPreset] = [
-    // Bank (18)
+    // Bank Nasional & Prioritas Resmi (Bundled Artwork + Official Editions)
     BankBrandPreset(name: "BCA Tahapan", type: .bank, startHex: "041E42", endHex: "1677D2", badgeHex: "0052A3", shortCode: "BCA", assetName: "card_bca_tahapan", networkBadge: "GPN", hasEmvChip: true),
     BankBrandPreset(name: "BCA Prioritas", type: .bank, startHex: "0B0D12", endHex: "262B36", badgeHex: "121316", shortCode: "BCA*", assetName: "card_bca_prioritas", networkBadge: "VISA", hasEmvChip: true),
     BankBrandPreset(name: "BCA Xpresi", type: .bank, startHex: "073B6B", endHex: "06B6D4", badgeHex: "0284C7", shortCode: "XPR", assetName: "card_bca_xpresi", networkBadge: "Mastercard", hasEmvChip: true),
@@ -375,13 +375,42 @@ let ALL_ACCOUNT_PRESETS: [BankBrandPreset] = [
     BankBrandPreset(name: "OCBC Nyala", type: .bank, startHex: "18181B", endHex: "991B1B", badgeHex: "B91C1C", shortCode: "OCBC", assetName: "card_ocbc_nyala", networkBadge: "VISA", hasEmvChip: true),
     BankBrandPreset(name: "PermataME", type: .bank, startHex: "1E1B4B", endHex: "6366F1", badgeHex: "4338CA", shortCode: "PRM", assetName: "card_permatame", networkBadge: "VISA", hasEmvChip: true),
 
-    // E-Wallet (6)
+    // Tambahan 22 Bank Resmi Nasional, Daerah (BPD), Digital & Global Indonesia!
+    BankBrandPreset(name: "Bank BTN", type: .bank, startHex: "00296B", endHex: "1D4ED8", badgeHex: "FACC15", shortCode: "BTN", assetName: "bank_btn_official", networkBadge: "VISA", hasEmvChip: true),
+    BankBrandPreset(name: "Bank Danamon", type: .bank, startHex: "6B3A00", endHex: "D97706", badgeHex: "F59E0B", shortCode: "BDMN", assetName: "bank_danamon_official", networkBadge: "Mastercard", hasEmvChip: true),
+    BankBrandPreset(name: "Bank Mega", type: .bank, startHex: "1E1B18", endHex: "B45309", badgeHex: "F59E0B", shortCode: "MEGA", assetName: "bank_mega_official", networkBadge: "VISA", hasEmvChip: true),
+    BankBrandPreset(name: "Bank Panin", type: .bank, startHex: "0B2545", endHex: "2563EB", badgeHex: "60A5FA", shortCode: "PNBN", assetName: "bank_panin_official", networkBadge: "GPN", hasEmvChip: true),
+    BankBrandPreset(name: "Maybank Indonesia", type: .bank, startHex: "18181B", endHex: "CA8A04", badgeHex: "FACC15", shortCode: "MAYB", assetName: "bank_maybank_official", networkBadge: "Mastercard", hasEmvChip: true),
+    BankBrandPreset(name: "Bank Sinarmas", type: .bank, startHex: "5C0A0A", endHex: "DC2626", badgeHex: "FCA5A5", shortCode: "BSIM", assetName: "bank_sinarmas_official", networkBadge: "GPN", hasEmvChip: true),
+    BankBrandPreset(name: "Bank Muamalat", type: .bank, startHex: "2E1065", endHex: "7C3AED", badgeHex: "C4B5FD", shortCode: "BMI", assetName: "bank_muamalat_official", networkBadge: "VISA", hasEmvChip: true),
+    BankBrandPreset(name: "KB Bank (Bukopin)", type: .bank, startHex: "3F3F46", endHex: "CA8A04", badgeHex: "FDE047", shortCode: "KBB", assetName: "bank_kb_official", networkBadge: "GPN", hasEmvChip: true),
+    BankBrandPreset(name: "Bank NTT", type: .bank, startHex: "082F49", endHex: "0284C7", badgeHex: "FACC15", shortCode: "BNTT", assetName: "bank_ntt_official", networkBadge: "GPN", hasEmvChip: true),
+    BankBrandPreset(name: "Bank DKI", type: .bank, startHex: "7F1D1D", endHex: "EA580C", badgeHex: "FDBA74", shortCode: "DKI", assetName: "bank_dki_official", networkBadge: "GPN", hasEmvChip: true),
+    BankBrandPreset(name: "Bank BJB", type: .bank, startHex: "0C2D57", endHex: "0EA5E9", badgeHex: "FACC15", shortCode: "BJB", assetName: "bank_bjb_official", networkBadge: "GPN", hasEmvChip: true),
+    BankBrandPreset(name: "Bank Jateng", type: .bank, startHex: "1E3A8A", endHex: "DC2626", badgeHex: "FACC15", shortCode: "JTG", assetName: "bank_jateng_official", networkBadge: "GPN", hasEmvChip: true),
+    BankBrandPreset(name: "Bank Jatim", type: .bank, startHex: "7F1D1D", endHex: "B91C1C", badgeHex: "E2C478", shortCode: "JTM", assetName: "bank_jatim_official", networkBadge: "GPN", hasEmvChip: true),
+    BankBrandPreset(name: "Bank Neo (BNC)", type: .bank, startHex: "1C1917", endHex: "EAB308", badgeHex: "FDE047", shortCode: "BNC", assetName: "bank_neo_official", networkBadge: "QRIS", hasEmvChip: true),
+    BankBrandPreset(name: "Allo Bank", type: .bank, startHex: "1E1B4B", endHex: "4F46E5", badgeHex: "A5B4FC", shortCode: "ALLO", assetName: "bank_allo_official", networkBadge: "QRIS", hasEmvChip: true),
+    BankBrandPreset(name: "Superbank", type: .bank, startHex: "064E3B", endHex: "10B981", badgeHex: "A7F3D0", shortCode: "SUPR", assetName: "bank_superbank_official", networkBadge: "QRIS", hasEmvChip: true),
+    BankBrandPreset(name: "Krom Bank", type: .bank, startHex: "111827", endHex: "6D28D9", badgeHex: "DDD6FE", shortCode: "KROM", assetName: "bank_krom_official", networkBadge: "QRIS", hasEmvChip: true),
+    BankBrandPreset(name: "Bank Saqu", type: .bank, startHex: "064E3B", endHex: "059669", badgeHex: "FDE047", shortCode: "SAQU", assetName: "bank_saqu_official", networkBadge: "QRIS", hasEmvChip: true),
+    BankBrandPreset(name: "LINE Bank", type: .bank, startHex: "052E16", endHex: "16A34A", badgeHex: "86EFAC", shortCode: "LINE", assetName: "bank_line_official", networkBadge: "VISA", hasEmvChip: true),
+    BankBrandPreset(name: "DBS Digibank", type: .bank, startHex: "18181B", endHex: "DC2626", badgeHex: "FCA5A5", shortCode: "DBS", assetName: "bank_dbs_official", networkBadge: "VISA", hasEmvChip: true),
+    BankBrandPreset(name: "UOB TMRW", type: .bank, startHex: "0F172A", endHex: "1D4ED8", badgeHex: "93C5FD", shortCode: "UOB", assetName: "bank_uob_official", networkBadge: "Mastercard", hasEmvChip: true),
+    BankBrandPreset(name: "HSBC Premier", type: .bank, startHex: "0A0A0D", endHex: "991B1B", badgeHex: "F87171", shortCode: "HSBC", assetName: "bank_hsbc_official", networkBadge: "Mastercard", hasEmvChip: true),
+
+    // E-Wallet & RDN Resmi (11)
     BankBrandPreset(name: "gopay Plus", type: .ewallet, startHex: "024B7A", endHex: "00C2FF", badgeHex: "0088D1", shortCode: "gp", assetName: "card_gopay_plus", networkBadge: "QRIS", hasEmvChip: true),
     BankBrandPreset(name: "OVO Premier", type: .ewallet, startHex: "210B4A", endHex: "7C3AED", badgeHex: "4C1D95", shortCode: "OVO", assetName: "card_ovo_premier", networkBadge: "QRIS", hasEmvChip: true),
     BankBrandPreset(name: "DANA Premium", type: .ewallet, startHex: "073B75", endHex: "38BDF8", badgeHex: "0284C7", shortCode: "DANA", assetName: "card_dana_premium", networkBadge: "QRIS", hasEmvChip: true),
     BankBrandPreset(name: "Shopee Pay", type: .ewallet, startHex: "7F1D1D", endHex: "F97316", badgeHex: "EA580C", shortCode: "SPay", assetName: "card_shopeepay", networkBadge: "QRIS", hasEmvChip: true),
     BankBrandPreset(name: "LinkAja", type: .ewallet, startHex: "5B0B0B", endHex: "EF4444", badgeHex: "DC2626", shortCode: "LA", assetName: "card_linkaja", networkBadge: "QRIS", hasEmvChip: true),
     BankBrandPreset(name: "AstraPay", type: .ewallet, startHex: "0F295C", endHex: "3B82F6", badgeHex: "1D4ED8", shortCode: "AST", assetName: "card_astrapay", networkBadge: "QRIS", hasEmvChip: true),
+    BankBrandPreset(name: "iSaku", type: .ewallet, startHex: "00296B", endHex: "0284C7", badgeHex: "FACC15", shortCode: "iSku", assetName: "bank_isaku_official", networkBadge: "QRIS", hasEmvChip: true),
+    BankBrandPreset(name: "Sakuku BCA", type: .ewallet, startHex: "041E42", endHex: "0EA5E9", badgeHex: "7DD3FC", shortCode: "SKU", assetName: "bank_sakuku_official", networkBadge: "QRIS", hasEmvChip: true),
+    BankBrandPreset(name: "Bibit RDN", type: .ewallet, startHex: "064E3B", endHex: "10B981", badgeHex: "6EE7B7", shortCode: "BBT", assetName: "bank_bibit_official", networkBadge: "RDN", hasEmvChip: true),
+    BankBrandPreset(name: "Stockbit RDN", type: .ewallet, startHex: "065F46", endHex: "16A34A", badgeHex: "A7F3D0", shortCode: "STKB", assetName: "bank_stockbit_official", networkBadge: "RDN", hasEmvChip: true),
+    BankBrandPreset(name: "Wise Multi-Currency", type: .ewallet, startHex: "0E2914", endHex: "65A30D", badgeHex: "D9F99D", shortCode: "WISE", assetName: "bank_wise_official", networkBadge: "VISA", hasEmvChip: true),
 
     // e-Money (5)
     BankBrandPreset(name: "Mandiri e-money", type: .emoney, startHex: "4A1D08", endHex: "F59E0B", badgeHex: "1E3A8A", shortCode: "e-mny", assetName: "card_mandiri_emoney", networkBadge: "NFC", hasEmvChip: true),
