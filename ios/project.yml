@@ -25,8 +25,8 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: Frax
-        CFBundleShortVersionString: "4.0.0"
-        CFBundleVersion: "7"
+        CFBundleShortVersionString: "5.0.0"
+        CFBundleVersion: "8"
         NSFaceIDUsageDescription: "Buka kunci Brankas Frax dengan Face ID"
         NSPhotoLibraryUsageDescription: "Pilih foto kartu asli atau scan nota dari galeri"
         NSMicrophoneUsageDescription: "Gunakan asisten suara Frax untuk mencatat transaksi"
@@ -47,5 +47,5 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: com.frax.finance
         PRODUCT_NAME: Frax
-        MARKETING_VERSION: "4.0.0"
-        CURRENT_PROJECT_VERSION: "7"
+        MARKETING_VERSION: "5.0.0"
+        CURRENT_PROJECT_VERSION: "8"

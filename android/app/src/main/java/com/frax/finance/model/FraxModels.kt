@@ -5,6 +5,7 @@ import com.frax.finance.R
 import java.text.NumberFormat
 import java.util.Locale
 import java.util.UUID
+import kotlin.math.abs
 
 enum class AccountType(val label: String) {
     BANK("Bank"),
@@ -36,11 +37,35 @@ data class WalletAccount(
     val assetName: String = "card_bca_tahapan",
     val networkBadge: String = "GPN",
     val hasEmvChip: Boolean = true,
-    val customImageBase64: String? = null,
-    val isConnected: Boolean = true
+    val customImageBase64: String? = null
 )
 
-enum class TransactionType { EXPENSE, INCOME }
+data class CreditCardAccount(
+    val id: String = UUID.randomUUID().toString(),
+    val bankLabel: String,
+    val cardTitle: String,
+    val last4: String,
+    val usedAmount: Double,
+    val creditLimit: Double,
+    val dueInDays: Int,
+    val assetName: String = "card_bca_tahapan"
+)
+
+data class CategoryItem(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    val emoji: String,
+    val kind: TransactionType = TransactionType.EXPENSE
+)
+
+data class ChatMessage(
+    val id: String = UUID.randomUUID().toString(),
+    val isUser: Boolean,
+    val text: String,
+    val timestampMillis: Long = System.currentTimeMillis()
+)
+
+enum class TransactionType { EXPENSE, INCOME, TRANSFER }
 
 enum class TransactionSource(val label: String) {
     AUTO_DETECT("Auto-Detect"),
@@ -59,7 +84,7 @@ data class FinanceTransaction(
     val type: TransactionType,
     val category: String,
     val timestampMillis: Long = System.currentTimeMillis(),
-    val source: TransactionSource,
+    val source: TransactionSource = TransactionSource.MANUAL,
     val rawNotification: String? = null
 )
 
@@ -79,7 +104,7 @@ data class SubscriptionItem(
     val billingDay: Int,
     val accountId: String,
     val isAutoRenew: Boolean,
-    val accentHex: Long
+    val accentHex: Long = 0xFFC9A24D
 )
 
 data class FraxUserSession(
@@ -94,11 +119,78 @@ data class BankBrandPreset(
     val type: AccountType,
     val startHex: Long,
     val endHex: Long,
-    val badgeHex: Long,
     val shortCode: String,
     val assetName: String,
     val networkBadge: String,
-    val hasEmvChip: Boolean
+    val hasEmvChip: Boolean = true
+)
+
+val DEFAULT_CATEGORIES = listOf(
+    CategoryItem(name = "Belanja", emoji = "🛍️", kind = TransactionType.EXPENSE),
+    CategoryItem(name = "Hiburan", emoji = "🎬", kind = TransactionType.EXPENSE),
+    CategoryItem(name = "Kebutuhan Pokok", emoji = "🛒", kind = TransactionType.EXPENSE),
+    CategoryItem(name = "Kesehatan", emoji = "💊", kind = TransactionType.EXPENSE),
+    CategoryItem(name = "Makanan", emoji = "🍔", kind = TransactionType.EXPENSE),
+    CategoryItem(name = "Pendidikan", emoji = "📚", kind = TransactionType.EXPENSE),
+    CategoryItem(name = "Utilitas", emoji = "💡", kind = TransactionType.EXPENSE),
+    CategoryItem(name = "Langganan AI", emoji = "🤖", kind = TransactionType.EXPENSE),
+    CategoryItem(name = "Investasi", emoji = "📈", kind = TransactionType.INCOME),
+    CategoryItem(name = "Gaji Pokok", emoji = "💰", kind = TransactionType.INCOME)
+)
+
+fun emojiForCategory(category: String): String {
+    val l = category.lowercase()
+    return when {
+        l.contains("makan") || l.contains("kopi") || l.contains("minum") -> "🍔"
+        l.contains("belanja") -> "🛍️"
+        l.contains("hiburan") || l.contains("stream") -> "🎬"
+        l.contains("pokok") -> "🛒"
+        l.contains("sehat") -> "💊"
+        l.contains("didik") -> "📚"
+        l.contains("listrik") || l.contains("util") || l.contains("air") -> "💡"
+        l.contains("ai") || l.contains("langganan") -> "🤖"
+        l.contains("invest") || l.contains("gaji") -> "📈"
+        l.contains("transfer") -> "⇄"
+        else -> "💳"
+    }
+}
+
+val ALL_ACCOUNT_PRESETS = listOf(
+    BankBrandPreset("BCA Tahapan", AccountType.BANK, 0xFF041E42, 0xFF1677D2, "BCA", "card_bca_tahapan", "GPN"),
+    BankBrandPreset("BCA Prioritas", AccountType.BANK, 0xFF0B0D12, 0xFF262B36, "BCA*", "card_bca_prioritas", "VISA"),
+    BankBrandPreset("BCA Xpresi", AccountType.BANK, 0xFF073B6B, 0xFF06B6D4, "XPR", "card_bca_xpresi", "Mastercard"),
+    BankBrandPreset("Mandiri Livin' Gold", AccountType.BANK, 0xFF5C1D0B, 0xFFEAB308, "MDR", "card_mandiri_gold", "VISA"),
+    BankBrandPreset("Mandiri Platinum", AccountType.BANK, 0xFF0F172A, 0xFF334155, "MDR+", "card_mandiri_platinum", "VISA"),
+    BankBrandPreset("BRI BritAma", AccountType.BANK, 0xFF001D4A, 0xFF0062CC, "BRI", "card_bri_britama", "GPN"),
+    BankBrandPreset("BRI Simpedes", AccountType.BANK, 0xFF082F49, 0xFF0EA5E9, "SMP", "card_bri_simpedes", "GPN"),
+    BankBrandPreset("BNI Taplus", AccountType.BANK, 0xFF003D37, 0xFFEA580C, "BNI", "card_bni_taplus", "Mastercard"),
+    BankBrandPreset("BNI Emerald", AccountType.BANK, 0xFF061214, 0xFF115E59, "EMR", "card_bni_emerald", "VISA"),
+    BankBrandPreset("BSI Hasanah", AccountType.BANK, 0xFF043D32, 0xFF14B8A6, "BSI", "card_bsi_hasanah", "GPN"),
+    BankBrandPreset("Bank Jago", AccountType.BANK, 0xFF6B2D06, 0xFFF59E0B, "JGO", "card_bank_jago", "VISA"),
+    BankBrandPreset("Jago Syariah", AccountType.BANK, 0xFF1B1040, 0xFF7C3AED, "JGS", "card_jago_syariah", "GPN"),
+    BankBrandPreset("SeaBank", AccountType.BANK, 0xFF7C2D12, 0xFFFB923C, "SEA", "card_seabank", "QRIS"),
+    BankBrandPreset("blu by BCA", AccountType.BANK, 0xFF083344, 0xFF22D3EE, "blu", "card_blu_bca", "Mastercard"),
+    BankBrandPreset("CIMB Niaga OCTO", AccountType.BANK, 0xFF450A0A, 0xFFDC2626, "CIMB", "card_cimb_octo", "Mastercard"),
+    BankBrandPreset("Jenius m-Card", AccountType.BANK, 0xFF1E1B4B, 0xFF06B6D4, "JNS", "card_jenius_mcard", "VISA"),
+    BankBrandPreset("OCBC Nyala", AccountType.BANK, 0xFF18181B, 0xFF991B1B, "OCBC", "card_ocbc_nyala", "VISA"),
+    BankBrandPreset("PermataME", AccountType.BANK, 0xFF1E1B4B, 0xFF6366F1, "PRM", "card_permatame", "VISA"),
+
+    BankBrandPreset("gopay Plus", AccountType.EWALLET, 0xFF024B7A, 0xFF00C2FF, "gp", "card_gopay_plus", "QRIS"),
+    BankBrandPreset("OVO Premier", AccountType.EWALLET, 0xFF210B4A, 0xFF7C3AED, "OVO", "card_ovo_premier", "QRIS"),
+    BankBrandPreset("DANA Premium", AccountType.EWALLET, 0xFF073B75, 0xFF38BDF8, "DANA", "card_dana_premium", "QRIS"),
+    BankBrandPreset("Shopee Pay", AccountType.EWALLET, 0xFF7F1D1D, 0xFFF97316, "SPay", "card_shopeepay", "QRIS"),
+    BankBrandPreset("LinkAja", AccountType.EWALLET, 0xFF5B0B0B, 0xFFEF4444, "LA", "card_linkaja", "QRIS"),
+    BankBrandPreset("AstraPay", AccountType.EWALLET, 0xFF0F295C, 0xFF3B82F6, "AST", "card_astrapay", "QRIS"),
+
+    BankBrandPreset("Mandiri e-money", AccountType.EMONEY, 0xFF4A1D08, 0xFFF59E0B, "e-mny", "card_mandiri_emoney", "NFC"),
+    BankBrandPreset("BCA Flazz", AccountType.EMONEY, 0xFF062854, 0xFF0EA5E9, "Flazz", "card_bca_flazz", "NFC"),
+    BankBrandPreset("BRI Brizzi", AccountType.EMONEY, 0xFF001E52, 0xFF2563EB, "BRIZ", "card_bri_brizzi", "NFC"),
+    BankBrandPreset("BNI TapCash", AccountType.EMONEY, 0xFF04332E, 0xFF2DD4BF, "TapC", "card_bni_tapcash", "NFC"),
+    BankBrandPreset("JakCard", AccountType.EMONEY, 0xFF5C120E, 0xFFEA580C, "JakC", "card_jakcard", "NFC"),
+
+    BankBrandPreset("Tunai Heritage", AccountType.CASH, 0xFF292012, 0xFF8C7141, "Tunai", "card_tunai_heritage", "CASH", false),
+    BankBrandPreset("Frax 24K Bullion", AccountType.CASH, 0xFF4D340B, 0xFFE6C775, "FRAX", "card_frax_bullion", "PRIVATE", true),
+    BankBrandPreset("Frax Obsidian Black", AccountType.CASH, 0xFF0A0B0E, 0xFF23262F, "BLACK", "card_frax_obsidian", "PRIVATE", true)
 )
 
 @DrawableRes
@@ -142,44 +234,25 @@ fun cardDrawableForAsset(assetName: String): Int = when (assetName) {
     else -> R.drawable.card_bca_tahapan
 }
 
-val ALL_ACCOUNT_PRESETS = listOf(
-    BankBrandPreset("BCA Tahapan", AccountType.BANK, 0xFF041E42, 0xFF1677D2, 0xFF0052A3, "BCA", "card_bca_tahapan", "GPN", true),
-    BankBrandPreset("BCA Prioritas", AccountType.BANK, 0xFF0B0D12, 0xFF262B36, 0xFF121316, "BCA*", "card_bca_prioritas", "VISA", true),
-    BankBrandPreset("BCA Xpresi", AccountType.BANK, 0xFF073B6B, 0xFF06B6D4, 0xFF0284C7, "XPR", "card_bca_xpresi", "MC", true),
-    BankBrandPreset("Mandiri Livin' Gold", AccountType.BANK, 0xFF5C1D0B, 0xFFEAB308, 0xFFC2410C, "MDR", "card_mandiri_gold", "VISA", true),
-    BankBrandPreset("Mandiri Platinum", AccountType.BANK, 0xFF0F172A, 0xFF334155, 0xFF1F2937, "MDR+", "card_mandiri_platinum", "VISA", true),
-    BankBrandPreset("BRI BritAma", AccountType.BANK, 0xFF001D4A, 0xFF0062CC, 0xFF003B8E, "BRI", "card_bri_britama", "GPN", true),
-    BankBrandPreset("BRI Simpedes", AccountType.BANK, 0xFF082F49, 0xFF0EA5E9, 0xFF0369A1, "SMP", "card_bri_simpedes", "GPN", true),
-    BankBrandPreset("BNI Taplus", AccountType.BANK, 0xFF003D37, 0xFFEA580C, 0xFF0F766E, "BNI", "card_bni_taplus", "MC", true),
-    BankBrandPreset("BNI Emerald", AccountType.BANK, 0xFF061214, 0xFF115E59, 0xFF134E4A, "EMR", "card_bni_emerald", "VISA", true),
-    BankBrandPreset("BSI Hasanah", AccountType.BANK, 0xFF043D32, 0xFF14B8A6, 0xFF047857, "BSI", "card_bsi_hasanah", "GPN", true),
-    BankBrandPreset("Bank Jago", AccountType.BANK, 0xFF6B2D06, 0xFFF59E0B, 0xFFD97706, "JGO", "card_bank_jago", "VISA", true),
-    BankBrandPreset("Jago Syariah", AccountType.BANK, 0xFF1B1040, 0xFF7C3AED, 0xFF5B21B6, "JGS", "card_jago_syariah", "GPN", true),
-    BankBrandPreset("SeaBank", AccountType.BANK, 0xFF7C2D12, 0xFFFB923C, 0xFFEA580C, "SEA", "card_seabank", "QRIS", true),
-    BankBrandPreset("blu by BCA", AccountType.BANK, 0xFF083344, 0xFF22D3EE, 0xFF0284C7, "blu", "card_blu_bca", "MC", true),
-    BankBrandPreset("CIMB Niaga OCTO", AccountType.BANK, 0xFF450A0A, 0xFFDC2626, 0xFF991B1B, "CIMB", "card_cimb_octo", "MC", true),
-    BankBrandPreset("Jenius m-Card", AccountType.BANK, 0xFF1E1B4B, 0xFF06B6D4, 0xFF2563EB, "JNS", "card_jenius_mcard", "VISA", true),
-    BankBrandPreset("OCBC Nyala", AccountType.BANK, 0xFF18181B, 0xFF991B1B, 0xFFB91C1C, "OCBC", "card_ocbc_nyala", "VISA", true),
-    BankBrandPreset("PermataME", AccountType.BANK, 0xFF1E1B4B, 0xFF6366F1, 0xFF4338CA, "PRM", "card_permatame", "VISA", true),
-    BankBrandPreset("gopay Plus", AccountType.EWALLET, 0xFF024B7A, 0xFF00C2FF, 0xFF0088D1, "gp", "card_gopay_plus", "QRIS", true),
-    BankBrandPreset("OVO Premier", AccountType.EWALLET, 0xFF210B4A, 0xFF7C3AED, 0xFF4C1D95, "OVO", "card_ovo_premier", "QRIS", true),
-    BankBrandPreset("DANA Premium", AccountType.EWALLET, 0xFF073B75, 0xFF38BDF8, 0xFF0284C7, "DANA", "card_dana_premium", "QRIS", true),
-    BankBrandPreset("Shopee Pay", AccountType.EWALLET, 0xFF7F1D1D, 0xFFF97316, 0xFFEA580C, "SPay", "card_shopeepay", "QRIS", true),
-    BankBrandPreset("LinkAja", AccountType.EWALLET, 0xFF5B0B0B, 0xFFEF4444, 0xFFDC2626, "LA", "card_linkaja", "QRIS", true),
-    BankBrandPreset("AstraPay", AccountType.EWALLET, 0xFF0F295C, 0xFF3B82F6, 0xFF1D4ED8, "AST", "card_astrapay", "QRIS", true),
-    BankBrandPreset("Mandiri e-money", AccountType.EMONEY, 0xFF4A1D08, 0xFFF59E0B, 0xFF1E3A8A, "e-mny", "card_mandiri_emoney", "NFC", true),
-    BankBrandPreset("BCA Flazz", AccountType.EMONEY, 0xFF062854, 0xFF0EA5E9, 0xFF0052A3, "Flazz", "card_bca_flazz", "NFC", true),
-    BankBrandPreset("BRI Brizzi", AccountType.EMONEY, 0xFF001E52, 0xFF2563EB, 0xFF1D4ED8, "BRIZ", "card_bri_brizzi", "NFC", true),
-    BankBrandPreset("BNI TapCash", AccountType.EMONEY, 0xFF04332E, 0xFF2DD4BF, 0xFF0F766E, "TapC", "card_bni_tapcash", "NFC", true),
-    BankBrandPreset("JakCard", AccountType.EMONEY, 0xFF5C120E, 0xFFEA580C, 0xFFDC2626, "JakC", "card_jakcard", "NFC", true),
-    BankBrandPreset("Tunai Heritage", AccountType.CASH, 0xFF292012, 0xFF8C7141, 0xFF0F5B48, "Tunai", "card_tunai_heritage", "CASH", false),
-    BankBrandPreset("Frax 24K Bullion", AccountType.CASH, 0xFF4D340B, 0xFFE6C775, 0xFF9A7222, "FRAX", "card_frax_bullion", "PRIV", true),
-    BankBrandPreset("Frax Obsidian Black", AccountType.CASH, 0xFF0A0B0E, 0xFF23262F, 0xFF121316, "BLK", "card_frax_obsidian", "PRIV", true)
-)
-
-fun formatIDR(amount: Double, masked: Boolean = false): String {
+fun formatIDR(value: Double, masked: Boolean = false): String {
     if (masked) return "Rp ••••••"
     val fmt = NumberFormat.getCurrencyInstance(Locale("id", "ID"))
     fmt.maximumFractionDigits = 0
-    return fmt.format(amount)
+    return fmt.format(value).replace(",00", "")
+}
+
+fun formatCompactIDR(value: Double, masked: Boolean = false): String {
+    if (masked) return "Rp•••"
+    val absVal = abs(value)
+    val sign = if (value < 0) "-" else ""
+    return when {
+        absVal >= 1_000_000_000.0 -> String.format(Locale.US, "%sRp%.2fB", sign, absVal / 1_000_000_000.0)
+        absVal >= 1_000_000.0 -> {
+            val m = absVal / 1_000_000.0
+            if (m >= 100.0) String.format(Locale.US, "%sRp%.0fM", sign, m)
+            else String.format(Locale.US, "%sRp%.1fM", sign, m)
+        }
+        absVal >= 1_000.0 -> String.format(Locale.US, "%sRp%.0fK", sign, absVal / 1_000.0)
+        else -> "$sign${formatIDR(absVal)}"
+    }
 }

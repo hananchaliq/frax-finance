@@ -10,219 +10,340 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.frax.finance.model.*
 import com.frax.finance.theme.FraxColors
+import com.frax.finance.theme.OutfitFont
 import com.frax.finance.viewmodel.FraxUiState
 import com.frax.finance.viewmodel.FraxViewModel
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.text.NumberFormat
 import java.util.Locale
 
 @Composable
 fun HomeScreen(
     state: FraxUiState,
     vm: FraxViewModel,
-    onNavigateWallet: () -> Unit,
-    onNavigateAnalytics: () -> Unit,
-    onOpenQuickEntry: () -> Unit,
-    onOpenConnections: () -> Unit
+    onOpenSearch: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenConnections: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenLaporan: () -> Unit
 ) {
-    var selectedTx by remember { mutableStateOf<FinanceTransaction?>(null) }
-    var filterType by remember { mutableStateOf("Semua") }
+    var heroPage by remember { mutableIntStateOf(0) }
+    val tier = state.wealthTierInfo
 
-    val filtered = remember(state.transactions, filterType) {
-        state.transactions.filter {
-            when (filterType) {
-                "Pemasukan" -> it.type == TransactionType.INCOME
-                "Pengeluaran" -> it.type == TransactionType.EXPENSE
-                else -> true
-            }
-        }
-    }
-
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(FraxColors.Pearl)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-            .padding(top = 12.dp, bottom = 104.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .background(FraxColors.Canvas)
     ) {
-        // Top Bar
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onOpenConnections, modifier = Modifier.size(40.dp).clip(CircleShape).background(FraxColors.PureWhite)) {
-                Icon(Icons.Default.Settings, contentDescription = "Settings", tint = FraxColors.Obsidian, modifier = Modifier.size(20.dp))
-            }
-            Box(modifier = Modifier.clip(CircleShape).background(FraxColors.PureWhite).padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Text("Frax Wealth", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.Obsidian)
-            }
-            IconButton(onClick = { vm.toggleHideBalances() }, modifier = Modifier.size(40.dp).clip(CircleShape).background(FraxColors.PureWhite)) {
-                Icon(if (state.hideBalances) Icons.Default.VisibilityOff else Icons.Default.Visibility, contentDescription = "Hide", tint = FraxColors.Obsidian, modifier = Modifier.size(20.dp))
-            }
-        }
-
-        // 30% Obsidian Hero Vault Card + Gold Accents
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
-                .background(FraxColors.Obsidian)
-                .border(1.dp, FraxColors.Gold.copy(alpha = 0.45f), RoundedCornerShape(26.dp))
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(top = 10.dp, bottom = 124.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            // 1. Exact Savvr Top Header: "Halo, 👋 / Selamat datang" + 5 Liquid Glass Circular Action Buttons
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                 Column {
-                    Text("TOTAL KEKAYAAN • FRAX", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = FraxColors.GoldLight)
-                    Text(formatIDR(state.totalBalance, state.hideBalances), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, fontFamily = com.frax.finance.theme.OutfitFont, color = Color.White)
+                    Text("Halo, 👋", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = FraxColors.InkSecondary)
+                    Text(
+                        "Selamat\ndatang",
+                        fontSize = 21.sp,
+                        lineHeight = 23.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = FraxColors.InkPrimary
+                    )
                 }
-                Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(FraxColors.GoldLight), contentAlignment = Alignment.Center) {
-                    Text("F", fontSize = 20.sp, fontWeight = FontWeight.Black, color = FraxColors.Obsidian)
-                }
-            }
-            HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text("Safe-to-Spend Harian", fontSize = 11.sp, color = Color.White.copy(alpha = 0.7f))
-                    Text(formatIDR(state.dailySafeToSpend, state.hideBalances), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = FraxColors.GoldLight)
-                }
-                Box(
-                    modifier = Modifier.clip(CircleShape).background(FraxColors.GoldLight).clickable { onNavigateAnalytics() }.padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text("50 / 30 / 20 ›", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.Obsidian)
-                }
-            }
-        }
 
-        // White Container: Keuangan Anda + Transaksi
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
-                .background(FraxColors.PureWhite)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Keuangan Anda", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
-                Text("Detail ›", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.Obsidian, modifier = Modifier.clip(CircleShape).background(FraxColors.Pearl).clickable { onNavigateAnalytics() }.padding(horizontal = 12.dp, vertical = 6.dp))
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(modifier = Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(FraxColors.Pearl).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = FraxColors.Emerald)
-                    Text("Pemasukan", fontSize = 11.sp, color = FraxColors.Muted)
-                    Text(formatIDR(state.totalIncome, state.hideBalances), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
-                }
-                Column(modifier = Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(FraxColors.Pearl).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = FraxColors.Coral)
-                    Text("Pengeluaran", fontSize = 11.sp, color = FraxColors.Muted)
-                    Text(formatIDR(state.totalExpense, state.hideBalances), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
-                }
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Transaksi", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Semua", "Pemasukan", "Pengeluaran").forEach { f ->
-                        val active = filterType == f
-                        Text(
-                            text = f,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (active) FraxColors.Obsidian else FraxColors.Muted,
-                            modifier = Modifier.clip(CircleShape).background(if (active) FraxColors.GoldLight else FraxColors.Pearl).clickable { filterType = f }.padding(horizontal = 10.dp, vertical = 5.dp)
+                    FraxGlassCircleButton(Icons.Default.Search, 36.dp, onClick = onOpenSearch)
+                    FraxGlassCircleButton(if (state.hideBalances) Icons.Default.VisibilityOff else Icons.Default.Visibility, 36.dp) {
+                        vm.toggleHideBalances()
+                    }
+                    FraxGlassCircleButton(Icons.Default.Notifications, 36.dp, onClick = onOpenNotifications)
+                    FraxGlassCircleButton(Icons.Default.Tune, 36.dp, onClick = onOpenConnections)
+                    FraxGlassCircleButton(Icons.Default.ExitToApp, 36.dp, onClick = onOpenSettings)
+                }
+            }
+
+            // 2. Exact Savvr Hero Liquid Glass "Total Aset" Card + Wealth Tier Bar + 4-Dot Pager
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fraxGlassCard(cornerRadius = 24.dp, glowColor = FraxColors.GoldLight)
+                        .clickable { heroPage = (heroPage + 1) % 4 }
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = FraxColors.GoldLight, modifier = Modifier.size(16.dp))
+                            Text(
+                                when (heroPage) {
+                                    1 -> "Safe-to-Spend Harian"
+                                    2 -> "Tagihan Bulanan"
+                                    3 -> "Limit Kartu Kredit"
+                                    else -> "Total Aset"
+                                },
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = FraxColors.InkSecondary
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(FraxColors.Gold.copy(alpha = 0.16f))
+                                .border(0.9.dp, FraxColors.GoldLight.copy(alpha = 0.42f), CircleShape)
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("🚀", fontSize = 10.sp)
+                            Text(tier.badge, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = FraxColors.GoldGlow)
+                        }
+                    }
+
+                    val heroAmount = when (heroPage) {
+                        1 -> formatIDR(state.dailySafeToSpend, state.hideBalances)
+                        2 -> formatIDR(state.monthlySubTotal, state.hideBalances)
+                        3 -> formatIDR((state.totalCreditLimit - state.totalCreditUsed).coerceAtLeast(0.0), state.hideBalances)
+                        else -> formatIDR(state.totalBalance, state.hideBalances)
+                    }
+
+                    Text(
+                        text = heroAmount,
+                        style = TextStyle(
+                            fontFamily = OutfitFont,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 33.sp,
+                            fontFeatureSettings = "tnum",
+                            brush = Brush.horizontalGradient(listOf(FraxColors.GoldGlow, FraxColors.GoldLight, FraxColors.RoseShimmer))
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    // Wealth Tier Gradient Progress Bar
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(10.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.08f))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(tier.progress)
+                                .fillMaxHeight()
+                                .clip(CircleShape)
+                                .background(Brush.horizontalGradient(listOf(FraxColors.RoseShimmer, FraxColors.GoldLight, FraxColors.GoldGlow)))
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(tier.startLabel, fontSize = 11.sp, color = FraxColors.InkSecondary)
+                        Text(tier.remainingLabel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.InkPrimary.copy(alpha = 0.9f))
+                        Text("💰 ${tier.nextTier}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = FraxColors.GoldLight)
+                    }
+                }
+
+                // Exact Savvr 4-dot Carousel Indicator
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    repeat(4) { idx ->
+                        Box(
+                            modifier = Modifier
+                                .width(if (heroPage == idx) 22.dp else 6.dp)
+                                .height(5.dp)
+                                .clip(CircleShape)
+                                .background(if (heroPage == idx) FraxColors.GoldLight else Color.White.copy(alpha = 0.2f))
+                                .clickable { heroPage = idx }
                         )
                     }
                 }
             }
 
-            if (state.accounts.isEmpty()) {
-                Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(FraxColors.Pearl).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Default.CreditCard, contentDescription = null, tint = FraxColors.Gold, modifier = Modifier.size(34.dp))
-                    Text("Brankas Masih Bersih", fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
-                    Text("Tambahkan kartu bank, e-wallet, atau tunai aslimu untuk mulai memantau saldo secara real-time.", fontSize = 12.sp, color = FraxColors.Muted, textAlign = TextAlign.Center)
-                    Button(onClick = onNavigateWallet, shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = FraxColors.GoldLight, contentColor = FraxColors.Obsidian)) {
-                        Text("Tambah Kartu Pertama", fontWeight = FontWeight.SemiBold)
+            // 3. Exact Savvr "Financial Forecasting" Card (Sisa Runway + Burn Harian + Green Bar)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp)
+                    .fraxGlassCard(cornerRadius = 22.dp)
+                    .clickable { onOpenLaporan() }
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.ShowChart, contentDescription = null, tint = FraxColors.GoldLight, modifier = Modifier.size(18.dp))
+                        Text("Financial Forecasting", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
                     }
-                }
-            } else if (filtered.isEmpty()) {
-                Column(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Belum ada transaksi", fontWeight = FontWeight.SemiBold, color = FraxColors.Obsidian)
-                    OutlinedButton(onClick = onOpenQuickEntry, shape = CircleShape) { Text("Catat Sekarang", color = FraxColors.Obsidian) }
-                }
-            } else {
-                val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-                filtered.forEach { tx ->
-                    val acc = state.accounts.find { it.id == tx.accountId }
                     Row(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(FraxColors.Pearl)
-                            .clickable { selectedTx = tx }
-                            .padding(12.dp),
+                            .clip(CircleShape)
+                            .background(FraxColors.Emerald.copy(alpha = 0.15f))
+                            .border(0.8.dp, FraxColors.Emerald.copy(alpha = 0.35f), CircleShape)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Box(modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(FraxColors.Obsidian), contentAlignment = Alignment.Center) {
-                            Icon(if (tx.type == TransactionType.INCOME) Icons.Default.ArrowDownward else Icons.Default.ShoppingBag, contentDescription = null, tint = if (tx.type == TransactionType.INCOME) FraxColors.Emerald else FraxColors.Gold, modifier = Modifier.size(18.dp))
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(tx.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = FraxColors.Obsidian)
-                            Text("${acc?.institution ?: "Akun"} • ${tx.category}", fontSize = 11.sp, color = FraxColors.Muted)
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text("${if (tx.type == TransactionType.INCOME) "+" else "-"} ${formatIDR(tx.amount, state.hideBalances)}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = if (tx.type == TransactionType.INCOME) FraxColors.Emerald else FraxColors.Obsidian)
-                            Text(timeFmt.format(Date(tx.timestampMillis)), fontSize = 10.sp, color = FraxColors.Muted)
+                        Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = FraxColors.Emerald, modifier = Modifier.size(12.dp))
+                        Text("Aman", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = FraxColors.Emerald)
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Column {
+                        Text("Sisa Runway", fontSize = 12.sp, color = FraxColors.InkSecondary)
+                        Text(
+                            "${NumberFormat.getIntegerInstance(Locale("id", "ID")).format(state.runwayDays)} hari",
+                            fontSize = 25.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = FraxColors.InkPrimary
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("Burn Harian", fontSize = 12.sp, color = FraxColors.InkSecondary)
+                        Text(
+                            formatCompactIDR(state.dailyBurnRate, state.hideBalances),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = FraxColors.InkPrimary
+                        )
+                    }
+                }
+
+                Box(modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f))) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth((state.runwayDays / 365f).coerceIn(0.18f, 1f))
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(Brush.horizontalGradient(listOf(Color(0xFF16A34A), FraxColors.Emerald)))
+                    )
+                }
+            }
+
+            // 4. Exact Savvr 3-Column Liquid Glass Metric Tiles (Pemasukan | Pengeluaran | Tabungan)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                HomeMetricTile(Icons.Default.SouthWest, FraxColors.Emerald, "Pemasukan", formatCompactIDR(state.totalIncome, state.hideBalances), Modifier.weight(1f))
+                HomeMetricTile(Icons.Default.NorthEast, FraxColors.Coral, "Pengeluaran", "-${formatCompactIDR(state.totalExpense, state.hideBalances)}", Modifier.weight(1f))
+                HomeMetricTile(Icons.Default.Eco, FraxColors.GoldLight, "Tabungan", "${state.savingsRatePercent}%", Modifier.weight(1f))
+            }
+
+            // 5. Exact Savvr "Pemasukan vs Pengeluaran (30 hari)" Dual-Bar Liquid Glass Card
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp)
+                    .fraxGlassCard(cornerRadius = 22.dp)
+                    .clickable { onOpenLaporan() }
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Pemasukan vs Pengeluaran", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
+                    Text("30 hari", fontSize = 12.sp, color = FraxColors.InkSecondary)
+                }
+
+                val bars = listOf(
+                    Triple("M1", 0.72f, 0.25f), Triple("M2", 0.48f, 0.35f), Triple("M3", 0.92f, 0.22f),
+                    Triple("M4", 0.60f, 0.40f), Triple("M5", 0.85f, 0.28f), Triple("M6", 0.55f, 0.18f), Triple("Now", 0.96f, 0.16f)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(84.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    bars.forEach { (label, inc, exp) ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(9.dp)
+                                        .height((60.dp * inc).coerceAtLeast(8.dp))
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(Brush.verticalGradient(listOf(FraxColors.Emerald, FraxColors.Emerald.copy(alpha = 0.6f))))
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .width(9.dp)
+                                        .height((60.dp * exp).coerceAtLeast(6.dp))
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(Brush.verticalGradient(listOf(FraxColors.GoldLight, FraxColors.Coral.copy(alpha = 0.85f))))
+                                )
+                            }
+                            Text(label, fontSize = 10.sp, color = FraxColors.InkSecondary)
                         }
                     }
                 }
             }
         }
     }
+}
 
-    selectedTx?.let { tx ->
-        var editTitle by remember(tx.id) { mutableStateOf(tx.title) }
-        var editAmount by remember(tx.id) { mutableStateOf(tx.amount.toLong().toString()) }
-        var editing by remember { mutableStateOf(false) }
-        AlertDialog(
-            onDismissRequest = { selectedTx = null },
-            title = { Text("Detail Transaksi") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("${if (tx.type == TransactionType.INCOME) "+" else "-"} ${formatIDR(tx.amount)}", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = if (tx.type == TransactionType.INCOME) FraxColors.Emerald else FraxColors.Coral)
-                    Text("Kategori: ${tx.category} • ${tx.source.label}", fontSize = 12.sp, color = FraxColors.Muted)
-                    if (editing) {
-                        OutlinedTextField(value = editTitle, onValueChange = { editTitle = it }, label = { Text("Judul") })
-                        OutlinedTextField(value = editAmount, onValueChange = { editAmount = it }, label = { Text("Nominal") })
-                    }
-                }
-            },
-            confirmButton = {
-                if (editing) {
-                    Button(onClick = {
-                        vm.updateTransaction(tx.id, editTitle, editAmount.filter { it.isDigit() }.toDoubleOrNull() ?: tx.amount)
-                        selectedTx = null
-                    }) { Text("Simpan") }
-                } else {
-                    TextButton(onClick = { editing = true }) { Text("Edit") }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { vm.deleteTransaction(tx.id); selectedTx = null }) { Text("Hapus", color = FraxColors.Coral) }
-            }
-        )
+@Composable
+private fun HomeMetricTile(
+    icon: ImageVector,
+    tint: Color,
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fraxGlassCard(cornerRadius = 18.dp)
+            .padding(horizontal = 11.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
+            Text(label, fontSize = 10.sp, color = FraxColors.InkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = FraxColors.InkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

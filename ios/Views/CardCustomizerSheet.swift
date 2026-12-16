@@ -26,7 +26,7 @@ struct CardCustomizerSheet: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                                 Text(finish.rawValue)
                                     .font(FraxFont.semiBold(14))
-                                    .foregroundStyle(FraxTheme.obsidian)
+                                    .foregroundStyle(FraxTheme.inkPrimary)
                                 Spacer()
                                 if account.finish == finish && account.customImageData == nil {
                                     Image(systemName: "checkmark.circle.fill").foregroundStyle(FraxTheme.gold)
@@ -57,5 +57,6 @@ struct CardCustomizerSheet: View {
                 }
             }
         }
+        .preferredColorScheme(.dark)
     }
 }

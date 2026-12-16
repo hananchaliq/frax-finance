@@ -12,6 +12,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -26,12 +28,136 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.frax.finance.theme.FraxColors
 
-/// Signature iOS-style Liquid Glass On/Off Switch on Android:
-/// Morphs into an elongated translucent glass droplet with spring physics on press/toggle.
+/// Multi-layer Refractive Dark Liquid Glass Surface (1:1 Twin of iOS 26 FraxLiquidGlass)
+fun Modifier.fraxGlassCard(
+    cornerRadius: Dp = 22.dp,
+    glowColor: Color? = null
+): Modifier {
+    val shape = RoundedCornerShape(cornerRadius)
+    return this
+        .shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = (glowColor ?: Color.Black).copy(alpha = 0.25f))
+        .clip(shape)
+        .background(
+            Brush.linearGradient(
+                listOf(
+                    Color(0xFF20232B).copy(alpha = 0.88f),
+                    Color(0xFF13151A).copy(alpha = 0.94f)
+                )
+            )
+        )
+        .then(
+            if (glowColor != null) {
+                Modifier.background(
+                    Brush.radialGradient(
+                        listOf(glowColor.copy(alpha = 0.20f), Color.Transparent)
+                    )
+                )
+            } else Modifier
+        )
+        .border(
+            width = 0.9.dp,
+            brush = Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.22f),
+                    (glowColor ?: FraxColors.GoldLight).copy(alpha = 0.16f),
+                    Color.White.copy(alpha = 0.05f)
+                )
+            ),
+            shape = shape
+        )
+}
+
+/// Exact Savvr Circular Liquid Glass Icon Button (Top bar 5 actions & header '+')
+@Composable
+fun FraxGlassCircleButton(
+    icon: ImageVector,
+    size: Dp = 38.dp,
+    isAccent: Boolean = false,
+    onClick: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    Box(
+        modifier = Modifier
+            .size(size)
+            .shadow(if (isAccent) 12.dp else 4.dp, CircleShape, spotColor = if (isAccent) FraxColors.GoldLight else Color.Black)
+            .clip(CircleShape)
+            .background(
+                if (isAccent) Brush.linearGradient(listOf(FraxColors.GoldGlow, FraxColors.GoldLight, FraxColors.Gold))
+                else Brush.verticalGradient(listOf(Color(0xFF21242C), Color(0xFF17191F)))
+            )
+            .border(
+                width = 0.85.dp,
+                color = if (isAccent) Color.White.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.14f),
+                shape = CircleShape
+            )
+            .clickable {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (isAccent) FraxColors.Obsidian else Color.White.copy(alpha = 0.88f),
+            modifier = Modifier.size(size * 0.48f)
+        )
+    }
+}
+
+/// Exact Savvr Segmented Liquid Glass Control (Dompet | Kartu Kredit | Kategori)
+@Composable
+fun FraxGlassSegmentedControl(
+    items: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .fraxGlassCard(cornerRadius = 18.dp)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        items.forEachIndexed { idx, title ->
+            val active = selectedIndex == idx
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        if (active) Brush.verticalGradient(listOf(FraxColors.GoldGlow, FraxColors.GoldLight))
+                        else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                    )
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelect(idx)
+                    }
+                    .padding(vertical = 11.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 13.sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    color = if (active) FraxColors.Obsidian else FraxColors.InkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+/// Signature iOS-style Liquid Glass On/Off Switch (Dark OLED calibrated)
 @Composable
 fun FraxLiquidToggle(
     checked: Boolean,
@@ -42,7 +168,7 @@ fun FraxLiquidToggle(
     var isPressed by remember { mutableStateOf(false) }
 
     val trackColor by animateColorAsState(
-        targetValue = if (checked) FraxColors.Gold else Color.Black.copy(alpha = 0.14f),
+        targetValue = if (checked) FraxColors.Gold else Color.White.copy(alpha = 0.16f),
         animationSpec = spring(stiffness = Spring.StiffnessMedium),
         label = "track"
     )
@@ -66,7 +192,7 @@ fun FraxLiquidToggle(
                 if (checked) Brush.horizontalGradient(listOf(FraxColors.Gold, FraxColors.GoldLight))
                 else Brush.horizontalGradient(listOf(trackColor, trackColor))
             )
-            .border(1.dp, if (checked) FraxColors.GoldLight else Color.Black.copy(alpha = 0.12f), CircleShape)
+            .border(1.dp, if (checked) FraxColors.GoldGlow else Color.White.copy(alpha = 0.22f), CircleShape)
             .pointerInput(checked) {
                 detectTapGestures(
                     onPress = {
@@ -95,57 +221,105 @@ fun FraxLiquidToggle(
     }
 }
 
-/// iOS-identical Floating Frosted Liquid Glass Navigation Pill
+/// Exact Savvr Floating Liquid Glass Bottom Dock with CENTER Protruding Glowing '+' Circle!
 @Composable
-fun FraxLiquidNavBar(
+fun FraxSavvrBottomDock(
     selectedTab: Int,
-    items: List<Pair<String, ImageVector>>,
-    onSelect: (Int) -> Unit,
+    lainnyaOpen: Boolean,
+    onSelectTab: (Int) -> Unit,
+    onOpenLainnya: () -> Unit,
+    onOpenAddTx: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    Row(
-        modifier = modifier
-            .shadow(18.dp, RoundedCornerShape(30.dp))
-            .clip(RoundedCornerShape(30.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF1C1E24).copy(alpha = 0.94f), FraxColors.Obsidian.copy(alpha = 0.98f))))
-            .border(1.dp, FraxColors.GoldLight.copy(alpha = 0.42f), RoundedCornerShape(30.dp))
-            .padding(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        items.forEachIndexed { index, (label, icon) ->
-            val active = selectedTab == index
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(46.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        if (active) Brush.verticalGradient(listOf(FraxColors.GoldLight, FraxColors.Gold))
-                        else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
-                    )
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onSelect(index)
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = label,
-                        tint = if (active) FraxColors.Obsidian else Color.White.copy(alpha = 0.76f),
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = label,
-                        fontSize = 10.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        color = if (active) FraxColors.Obsidian else Color.White.copy(alpha = 0.76f)
-                    )
-                }
+        // Floating Liquid Glass Capsule Bar
+        Row(
+            modifier = Modifier
+                .padding(top = 14.dp)
+                .fillMaxWidth()
+                .shadow(20.dp, RoundedCornerShape(30.dp))
+                .clip(RoundedCornerShape(30.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF1F222A).copy(alpha = 0.94f), Color(0xFF13151A).copy(alpha = 0.97f))))
+                .border(
+                    width = 0.95.dp,
+                    brush = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.24f), FraxColors.GoldLight.copy(alpha = 0.22f), Color.White.copy(alpha = 0.06f))),
+                    shape = RoundedCornerShape(30.dp)
+                )
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            DockTabItem("Beranda", Icons.Default.Home, selectedTab == 0 && !lainnyaOpen, Modifier.weight(1f)) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onSelectTab(0)
+            }
+            DockTabItem("Dompet", Icons.Default.CreditCard, selectedTab == 1 && !lainnyaOpen, Modifier.weight(1f)) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onSelectTab(1)
+            }
+
+            // Space for center protruding glowing '+' circle
+            Spacer(Modifier.width(72.dp))
+
+            DockTabItem("Transaksi", Icons.Default.SwapHoriz, selectedTab == 2 && !lainnyaOpen, Modifier.weight(1f)) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onSelectTab(2)
+            }
+            DockTabItem("Lainnya", Icons.Default.GridView, lainnyaOpen, Modifier.weight(1f)) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onOpenLainnya()
             }
         }
+
+        // CENTER Protruding Glowing 24K Gold '+' Circle (Exact Savvr silhouette!)
+        Box(
+            modifier = Modifier
+                .size(58.dp)
+                .shadow(18.dp, CircleShape, ambientColor = FraxColors.GoldLight, spotColor = FraxColors.GoldLight)
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(FraxColors.GoldGlow, FraxColors.GoldLight, FraxColors.Gold)))
+                .border(1.1.dp, Color.White.copy(alpha = 0.55f), CircleShape)
+                .clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onOpenAddTx()
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Add, contentDescription = "Tambah Transaksi", tint = FraxColors.Obsidian, modifier = Modifier.size(28.dp))
+        }
+    }
+}
+
+@Composable
+private fun DockTabItem(
+    label: String,
+    icon: ImageVector,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClick() }
+            .padding(vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (active) FraxColors.GoldLight else Color.White.copy(alpha = 0.56f),
+            modifier = Modifier.size(21.dp)
+        )
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+            color = if (active) FraxColors.GoldLight else Color.White.copy(alpha = 0.56f),
+            maxLines = 1
+        )
     }
 }

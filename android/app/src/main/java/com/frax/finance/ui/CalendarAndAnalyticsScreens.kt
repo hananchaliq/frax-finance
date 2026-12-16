@@ -17,12 +17,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.frax.finance.model.*
 import com.frax.finance.theme.FraxColors
 import com.frax.finance.viewmodel.FraxUiState
@@ -30,33 +34,65 @@ import com.frax.finance.viewmodel.FraxViewModel
 import java.util.Calendar
 
 @Composable
-fun CalendarScreen(state: FraxUiState, vm: FraxViewModel) {
+fun CalendarModalScreen(state: FraxUiState, vm: FraxViewModel, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(modifier = Modifier.fillMaxSize(), color = FraxColors.Canvas) {
+            CalendarScreen(state = state, vm = vm, onDismiss = onDismiss)
+        }
+    }
+}
+
+@Composable
+fun CalendarScreen(state: FraxUiState, vm: FraxViewModel, onDismiss: (() -> Unit)? = null) {
     var selectedDay by remember { mutableIntStateOf(if (state.subscriptions.any { it.billingDay == 20 }) 20 else Calendar.getInstance().get(Calendar.DAY_OF_MONTH)) }
     var showAdd by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(FraxColors.Pearl)
+            .background(FraxColors.Canvas)
+            .windowInsetsPadding(WindowInsets.systemBars)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-            .padding(top = 14.dp, bottom = 104.dp),
+            .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column {
-                Text("Tagihan Bulanan", fontSize = 12.sp, color = FraxColors.Muted)
-                Text(formatIDR(state.monthlySubTotal, state.hideBalances), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
-            }
-            IconButton(onClick = { showAdd = true }, modifier = Modifier.size(40.dp).clip(CircleShape).background(FraxColors.GoldLight)) {
-                Icon(Icons.Default.Add, contentDescription = null, tint = FraxColors.Obsidian)
+        if (onDismiss != null) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Text("Tutup", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.GoldLight, modifier = Modifier.clickable { onDismiss() })
             }
         }
 
-        // 1..31 Grid
-        Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(FraxColors.PureWhite).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val rows = (1..31).chunked(7)
-            rows.forEach { week ->
+        // Exact Savvr Month Header + Circular Glass Arrows (savvr_05.png)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Desember 2026", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FraxGlassCircleButton(Icons.Default.ChevronLeft, 36.dp) {}
+                FraxGlassCircleButton(Icons.Default.ChevronRight, 36.dp) {}
+            }
+        }
+
+        // 2-Col Pemasukan & Tagihan Summary
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.weight(1f).fraxGlassCard(cornerRadius = 18.dp).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("↗ Pemasukan", fontSize = 12.sp, color = FraxColors.Emerald)
+                Text(formatIDR(state.totalIncome, state.hideBalances), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Column(modifier = Modifier.weight(1f).fraxGlassCard(cornerRadius = 18.dp).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("↘ Tagihan / Bln", fontSize = 12.sp, color = FraxColors.Coral)
+                Text(formatIDR(state.monthlySubTotal, state.hideBalances), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+
+        // Weekday labels
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min").forEach { wd ->
+                Text(wd, fontSize = 12.sp, color = FraxColors.InkSecondary, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            }
+        }
+
+        // Dark OLED 1..31 Calendar Grid with Real CDN Brand Logos + Glowing Gold Active Day!
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            (1..31).chunked(7).forEach { week ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     week.forEach { day ->
                         val subs = state.subscriptions.filter { it.billingDay == day }
@@ -64,18 +100,30 @@ fun CalendarScreen(state: FraxUiState, vm: FraxViewModel) {
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(52.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) FraxColors.Obsidian else FraxColors.Pearl)
-                                .border(1.dp, if (subs.isNotEmpty()) FraxColors.Gold else Color.Transparent, RoundedCornerShape(12.dp))
+                                .height(58.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .then(
+                                    when {
+                                        selected -> Modifier.background(Brush.verticalGradient(listOf(FraxColors.GoldGlow, FraxColors.GoldLight)))
+                                        subs.isNotEmpty() -> Modifier.background(Color(0xFF1B1E24)).border(0.9.dp, FraxColors.GoldLight.copy(alpha = 0.38f), RoundedCornerShape(14.dp))
+                                        else -> Modifier
+                                    }
+                                )
                                 .clickable { selectedDay = day },
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Text("$day", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (selected) Color.White else FraxColors.Obsidian)
+                            Text(
+                                "$day",
+                                fontSize = 13.sp,
+                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                color = if (selected) FraxColors.Obsidian else FraxColors.InkPrimary
+                            )
                             if (subs.isNotEmpty()) {
                                 Spacer(Modifier.height(2.dp))
-                                SubscriptionBrandIcon(name = subs.first().name, provider = subs.first().provider, accentHex = subs.first().accentHex, size = 18.dp)
+                                SubscriptionBrandIcon(name = subs.first().name, provider = subs.first().provider, accentHex = subs.first().accentHex, size = 19.dp)
+                                Spacer(Modifier.height(2.dp))
+                                Box(modifier = Modifier.size(4.dp).clip(CircleShape).background(if (selected) FraxColors.Obsidian else FraxColors.GoldLight))
                             }
                         }
                     }
@@ -84,22 +132,40 @@ fun CalendarScreen(state: FraxUiState, vm: FraxViewModel) {
             }
         }
 
-        Text("Jatuh Tempo Tanggal $selectedDay", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
-        val daySubs = state.subscriptions.filter { it.billingDay == selectedDay }
-        if (daySubs.isEmpty()) {
-            Text("Aman! Tidak ada tagihan di tanggal $selectedDay.", fontSize = 13.sp, color = FraxColors.Muted)
-        } else {
-            daySubs.forEach { sub ->
-                SubscriptionRowCard(sub = sub, state = state)
+        // Exact Savvr Bottom "Tanggal X" Card with Glowing "+ Tambah" Pill
+        Column(
+            modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 22.dp).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Tanggal $selectedDay", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
+                Row(
+                    modifier = Modifier.clip(CircleShape).background(FraxColors.GoldLight).clickable { showAdd = true }.padding(horizontal = 14.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, tint = FraxColors.Obsidian, modifier = Modifier.size(15.dp))
+                    Text("Tambah", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
+                }
+            }
+
+            val daySubs = state.subscriptions.filter { it.billingDay == selectedDay }
+            if (daySubs.isEmpty()) {
+                Text("Tidak ada tagihan jatuh tempo di tanggal $selectedDay.", fontSize = 13.sp, color = FraxColors.InkSecondary)
+            } else {
+                daySubs.forEach { sub -> SubscriptionDarkRow(sub = sub, state = state) }
             }
         }
 
         if (state.subscriptions.isNotEmpty()) {
-            Text("Semua Langganan & Pengingat H-1", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
+            Text("Semua Langganan & Pengingat H-1", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
             state.subscriptions.sortedBy { it.billingDay }.forEach { sub ->
-                SubscriptionRowCard(sub = sub, state = state)
+                Box(modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 18.dp).padding(14.dp)) {
+                    SubscriptionDarkRow(sub = sub, state = state)
+                }
             }
         }
+        Spacer(Modifier.height(24.dp))
     }
 
     if (showAdd) {
@@ -112,7 +178,8 @@ fun CalendarScreen(state: FraxUiState, vm: FraxViewModel) {
 
         AlertDialog(
             onDismissRequest = { showAdd = false },
-            title = { Text("Tambah Tagihan / Langganan") },
+            containerColor = FraxColors.GlassSurface,
+            title = { Text("Tambah Tagihan / Langganan", color = FraxColors.InkPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama (ChatGPT, PLN, PDAM, WiFi)") })
@@ -125,7 +192,7 @@ fun CalendarScreen(state: FraxUiState, vm: FraxViewModel) {
                     OutlinedTextField(value = amt, onValueChange = { amt = it }, label = { Text("Nominal/Bln (Rp)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     OutlinedTextField(value = dayStr, onValueChange = { dayStr = it }, label = { Text("Tanggal (1-31)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Perpanjang Otomatis", fontSize = 13.sp)
+                        Text("Pengingat H-1 & Auto-Renew", fontSize = 13.sp, color = FraxColors.InkPrimary)
                         FraxLiquidToggle(checked = autoRenew, onCheckedChange = { autoRenew = it })
                     }
                 }
@@ -136,7 +203,7 @@ fun CalendarScreen(state: FraxUiState, vm: FraxViewModel) {
                     val a = amt.filter { it.isDigit() }.toDoubleOrNull() ?: 0.0
                     vm.addSubscription(name.ifBlank { cat.label }, provider, cat, a, d, state.accounts.firstOrNull()?.id ?: "", autoRenew)
                     showAdd = false
-                }) { Text("Simpan") }
+                }, colors = ButtonDefaults.buttonColors(containerColor = FraxColors.GoldLight, contentColor = FraxColors.Obsidian)) { Text("Simpan") }
             },
             dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Batal") } }
         )
@@ -144,100 +211,21 @@ fun CalendarScreen(state: FraxUiState, vm: FraxViewModel) {
 }
 
 @Composable
-private fun SubscriptionRowCard(sub: SubscriptionItem, state: FraxUiState) {
+private fun SubscriptionDarkRow(sub: SubscriptionItem, state: FraxUiState) {
     val acc = state.accounts.find { it.id == sub.accountId }
     Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(FraxColors.PureWhite).padding(14.dp),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SubscriptionBrandIcon(name = sub.name, provider = sub.provider, accentHex = sub.accentHex, size = 42.dp)
+        SubscriptionBrandIcon(name = sub.name, provider = sub.provider, accentHex = sub.accentHex, size = 40.dp)
         Column(modifier = Modifier.weight(1f)) {
-            Text(sub.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.Obsidian)
+            Text(sub.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Tgl ${sub.billingDay} • ${acc?.institution ?: "Multi-Akun"}", fontSize = 11.sp, color = FraxColors.Muted)
-                Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = FraxColors.Gold, modifier = Modifier.size(13.dp))
+                Text("Tgl ${sub.billingDay} • ${acc?.institution ?: "Multi-Akun"}", fontSize = 11.sp, color = FraxColors.InkSecondary)
+                Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = FraxColors.GoldLight, modifier = Modifier.size(13.dp))
             }
         }
-        Text(formatIDR(sub.amount, state.hideBalances), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
-    }
-}
-
-@Composable
-fun AnalyticsScreen(state: FraxUiState, vm: FraxViewModel) {
-    var question by remember { mutableStateOf("") }
-    var answer by remember { mutableStateOf("Tanyakan apapun tentang Safe-to-Spend, tagihan terdekat, atau arus kas Frax-mu.") }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(FraxColors.Pearl)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-            .padding(top = 14.dp, bottom = 104.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text("Analitik & Frax AI", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
-
-        // Frax AI Obsidian Card
-        Column(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(FraxColors.Obsidian).border(1.dp, FraxColors.Gold.copy(alpha = 0.45f), RoundedCornerShape(24.dp)).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = FraxColors.GoldLight)
-                Text("Frax AI Assistant", fontWeight = FontWeight.Bold, color = Color.White)
-            }
-            Text(answer, fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = question,
-                    onValueChange = { question = it },
-                    placeholder = { Text("Tanya: aman jajan berapa?", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp) },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
-                )
-                IconButton(onClick = { answer = vm.askFraxAI(question); question = "" }, modifier = Modifier.clip(CircleShape).background(FraxColors.GoldLight)) {
-                    Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = FraxColors.Obsidian)
-                }
-            }
-        }
-
-        // 50 / 30 / 20 Budget Bar
-        Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(FraxColors.PureWhite).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text("Safe-to-Spend Harian", fontSize = 12.sp, color = FraxColors.Muted)
-                    Text(formatIDR(state.dailySafeToSpend, state.hideBalances), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = FraxColors.Emerald)
-                }
-                Text("50 / 30 / 20", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian, modifier = Modifier.clip(CircleShape).background(FraxColors.GoldLight).padding(horizontal = 10.dp, vertical = 5.dp))
-            }
-            Row(modifier = Modifier.fillMaxWidth().height(10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.weight(0.5f).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(FraxColors.Obsidian))
-                Box(Modifier.weight(0.3f).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(FraxColors.Gold))
-                Box(Modifier.weight(0.2f).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(FraxColors.Emerald))
-            }
-        }
-
-        // Category Breakdown
-        Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(FraxColors.PureWhite).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Pengeluaran per Kategori", fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
-            val grouped = state.transactions.filter { it.type == TransactionType.EXPENSE }.groupBy { it.category }.mapValues { e -> e.value.sumOf { it.amount } }.entries.sortedByDescending { it.value }
-            if (grouped.isEmpty()) {
-                Text("Belum ada pengeluaran.", fontSize = 12.sp, color = FraxColors.Muted)
-            } else {
-                val maxVal = grouped.first().value.coerceAtLeast(1.0)
-                grouped.forEach { (cat, amt) ->
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(cat, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            Text(formatIDR(amt, state.hideBalances), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Box(modifier = Modifier.fillMaxWidth((amt / maxVal).toFloat().coerceIn(0.05f, 1f)).height(6.dp).clip(RoundedCornerShape(4.dp)).background(FraxColors.Gold))
-                    }
-                }
-            }
-        }
+        Text(formatIDR(sub.amount, state.hideBalances), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
     }
 }

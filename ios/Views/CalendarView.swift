@@ -2,52 +2,75 @@ import SwiftUI
 
 struct CalendarView: View {
     @EnvironmentObject var store: FraxStore
+    @Environment(\.dismiss) private var dismiss
+    var isModal: Bool = false
+
     @State private var selectedDay: Int = 20
     @State private var showAddSheet = false
 
     private let days = Array(1...31)
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 7)
+    private let weekdays = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
 
     var body: some View {
         ZStack {
-            FraxTheme.pearl.ignoresSafeArea()
+            FraxTheme.canvas.ignoresSafeArea()
 
-            ScrollView {
+            ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 18) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Tagihan Bulanan")
-                                .font(FraxFont.medium(12))
-                                .foregroundStyle(FraxTheme.mutedInk)
-                            Text(formatIDR(store.monthlySubscriptionTotal, masked: store.hideBalances))
-                                .font(FraxFont.extraBold(26))
-                                .monospacedDigit()
-                                .foregroundStyle(FraxTheme.obsidian)
+                    if isModal {
+                        HStack {
+                            Spacer()
+                            Button("Tutup") { dismiss() }
+                                .font(FraxFont.semiBold(16))
+                                .foregroundStyle(FraxTheme.goldLight)
                         }
-                        Spacer()
-                        Button {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            showAddSheet = true
-                        } label: {
-                            Image(systemName: "plus")
-                                .font(.headline.weight(.bold))
-                                .foregroundStyle(FraxTheme.obsidian)
-                                .frame(width: 40, height: 40)
-                                .background(FraxTheme.goldLight, in: Circle())
-                        }.buttonStyle(.plain)
+                        .padding(.horizontal, 18)
+                        .padding(.top, 12)
                     }
-                    .padding(.horizontal)
 
-                    // Calendar Grid showing real CDN Subscription Brand Icons right on due dates!
-                    LazyVGrid(columns: columns, spacing: 10) {
+                    // Exact Savvr Month Header + Circular Glass Prev/Next Arrows (savvr_05.png)
+                    HStack {
+                        Text("Desember 2026")
+                            .font(FraxFont.bold(26))
+                            .foregroundStyle(FraxTheme.inkPrimary)
+                        Spacer()
+                        HStack(spacing: 8) {
+                            FraxGlassCircleButton(icon: "chevron.left", size: 36) {}
+                            FraxGlassCircleButton(icon: "chevron.right", size: 36) {}
+                        }
+                    }
+                    .padding(.horizontal, 18)
+
+                    // 2-Column Pemasukan & Pengeluaran Liquid Glass Cards
+                    HStack(spacing: 12) {
+                        calendarSummaryBox(icon: "arrow.up.right", color: FraxTheme.emerald, title: "Pemasukan", amount: store.totalIncome)
+                        calendarSummaryBox(icon: "arrow.down.right", color: FraxTheme.coral, title: "Tagihan / Bln", amount: store.monthlySubscriptionTotal)
+                    }
+                    .padding(.horizontal, 18)
+
+                    // Weekday Row
+                    HStack(spacing: 6) {
+                        ForEach(weekdays, id: \.self) { wd in
+                            Text(wd)
+                                .font(FraxFont.medium(12))
+                                .foregroundStyle(FraxTheme.inkSecondary)
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                    .padding(.horizontal, 18)
+
+                    // Dark OLED Calendar Grid with Real CDN Brand Logos + Glowing Gold Selected Day Square!
+                    LazyVGrid(columns: columns, spacing: 8) {
                         ForEach(days, id: \.self) { day in
                             let subs = store.subscriptions(onDay: day)
                             let isSelected = selectedDay == day
                             VStack(spacing: 4) {
                                 Text("\(day)")
-                                    .font(FraxFont.bold(12))
+                                    .font(isSelected ? FraxFont.extraBold(14) : FraxFont.semiBold(13))
                                     .monospacedDigit()
-                                    .foregroundStyle(isSelected ? .white : FraxTheme.obsidian)
+                                    .foregroundStyle(isSelected ? FraxTheme.obsidian : FraxTheme.inkPrimary)
+
                                 if let first = subs.first {
                                     SubscriptionBrandIconView(
                                         name: first.name,
@@ -57,59 +80,123 @@ struct CalendarView: View {
                                         size: 20
                                     )
                                 } else {
-                                    Color.clear.frame(height: 20)
+                                    Circle()
+                                        .fill(Color.clear)
+                                        .frame(width: 5, height: 5)
+                                }
+
+                                Circle()
+                                    .fill(subs.isEmpty ? Color.clear : (isSelected ? FraxTheme.obsidian : FraxTheme.goldLight))
+                                    .frame(width: 4, height: 4)
+                            }
+                            .frame(height: 58)
+                            .frame(maxWidth: .infinity)
+                            .background {
+                                if isSelected {
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(LinearGradient(colors: [FraxTheme.goldGlow, FraxTheme.goldLight], startPoint: .top, endPoint: .bottom))
+                                        .shadow(color: FraxTheme.goldLight.opacity(0.4), radius: 8, y: 2)
+                                } else if !subs.isEmpty {
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(Color(hex: "1B1E24").opacity(0.85))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                                .stroke(FraxTheme.goldLight.opacity(0.38), lineWidth: 0.9)
+                                        )
                                 }
                             }
-                            .frame(height: 52).frame(maxWidth: .infinity)
-                            .background(isSelected ? FraxTheme.obsidian : FraxTheme.pearl, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(subs.isEmpty ? Color.clear : FraxTheme.gold, lineWidth: 1.2))
                             .onTapGesture {
                                 UISelectionFeedbackGenerator().selectionChanged()
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { selectedDay = day }
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                                    selectedDay = day
+                                }
                             }
                         }
                     }
-                    .padding(14)
-                    .background(Color.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .padding(.horizontal)
+                    .padding(.horizontal, 14)
 
-                    // Selected Day Details
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Jatuh Tempo Tanggal \(selectedDay)")
-                            .font(FraxFont.bold(16))
-                            .foregroundStyle(FraxTheme.obsidian)
-                            .padding(.horizontal)
+                    // Exact Savvr Bottom "Hari Ini / Jatuh Tempo" Card with Glowing "+ Tambah" Pill
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Text("Tanggal \(selectedDay)")
+                                .font(FraxFont.bold(17))
+                                .foregroundStyle(FraxTheme.inkPrimary)
+                            Spacer()
+                            Button {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                showAddSheet = true
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "plus").font(.system(size: 12, weight: .bold))
+                                    Text("Tambah").font(FraxFont.bold(13))
+                                }
+                                .foregroundStyle(FraxTheme.obsidian)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 8)
+                                .background(FraxTheme.goldLight, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+
                         let daySubs = store.subscriptions(onDay: selectedDay)
                         if daySubs.isEmpty {
-                            ContentUnavailableView("Tidak Ada Tagihan", systemImage: "calendar.badge.checkmark", description: Text("Aman! Tidak ada tagihan di tanggal \(selectedDay)."))
+                            Text("Tidak ada tagihan jatuh tempo di tanggal \(selectedDay).")
+                                .font(FraxFont.regular(13))
+                                .foregroundStyle(FraxTheme.inkSecondary)
                         } else {
                             ForEach(daySubs) { sub in
-                                subscriptionRow(sub)
+                                subscriptionGlassRow(sub)
                             }
                         }
                     }
+                    .padding(16)
+                    .fraxGlassCard(cornerRadius: 22)
+                    .padding(.horizontal, 18)
 
-                    // All Subscriptions List with Reminders badge
+                    // All Subscriptions & H-1 Reminders Section
                     if !store.subscriptions.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Semua Langganan & Pengingat H-1")
                                 .font(FraxFont.bold(16))
-                                .foregroundStyle(FraxTheme.obsidian)
-                                .padding(.horizontal)
-                            ForEach(store.subscriptions.sorted(by: { $0.billingDay < $1.billingDay })) { sub in
-                                subscriptionRow(sub)
+                                .foregroundStyle(FraxTheme.inkPrimary)
+                                .padding(.horizontal, 18)
+
+                            VStack(spacing: 10) {
+                                ForEach(store.subscriptions.sorted(by: { $0.billingDay < $1.billingDay })) { sub in
+                                    subscriptionGlassRow(sub)
+                                        .padding(14)
+                                        .fraxGlassCard(cornerRadius: 18)
+                                }
                             }
+                            .padding(.horizontal, 18)
                         }
                     }
                 }
-                .padding(.top, 10)
-                .padding(.bottom, 120)
+                .padding(.bottom, 50)
             }
         }
         .sheet(isPresented: $showAddSheet) { AddSubscriptionSheet(defaultDay: selectedDay) }
     }
 
-    private func subscriptionRow(_ sub: SubscriptionItem) -> some View {
+    private func calendarSummaryBox(icon: String, color: Color, title: String, amount: Double) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Image(systemName: icon).font(.system(size: 11, weight: .bold)).foregroundStyle(color)
+                Text(title).font(FraxFont.medium(12)).foregroundStyle(color)
+            }
+            Text(formatIDR(amount, masked: store.hideBalances))
+                .font(FraxFont.bold(17))
+                .monospacedDigit()
+                .foregroundStyle(FraxTheme.inkPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .fraxGlassCard(cornerRadius: 18)
+    }
+
+    private func subscriptionGlassRow(_ sub: SubscriptionItem) -> some View {
         let acc = store.accounts.first(where: { $0.id == sub.accountId })
         return HStack(spacing: 12) {
             SubscriptionBrandIconView(
@@ -117,28 +204,25 @@ struct CalendarView: View {
                 provider: sub.provider,
                 fallbackSymbol: sub.sfSymbol,
                 accentHex: sub.accentHex,
-                size: 42
+                size: 40
             )
             VStack(alignment: .leading, spacing: 2) {
                 Text(sub.name)
-                    .font(FraxFont.semiBold(14))
-                    .foregroundStyle(FraxTheme.obsidian)
+                    .font(FraxFont.bold(14))
+                    .foregroundStyle(FraxTheme.inkPrimary)
                 HStack(spacing: 5) {
                     Text("Tgl \(sub.billingDay) • \(acc?.institution ?? "Multi-Akun")")
-                    Image(systemName: "bell.badge.fill").foregroundStyle(FraxTheme.gold)
+                    Image(systemName: "bell.badge.fill").foregroundStyle(FraxTheme.goldLight)
                 }
                 .font(FraxFont.medium(11))
-                .foregroundStyle(FraxTheme.mutedInk)
+                .foregroundStyle(FraxTheme.inkSecondary)
             }
             Spacer()
             Text(formatIDR(sub.amount, masked: store.hideBalances))
                 .font(FraxFont.bold(14))
                 .monospacedDigit()
-                .foregroundStyle(FraxTheme.obsidian)
+                .foregroundStyle(FraxTheme.inkPrimary)
         }
-        .padding(14)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .padding(.horizontal)
     }
 }
 
@@ -191,8 +275,10 @@ struct AddSubscriptionSheet: View {
                         store.addSubscription(name: name.isEmpty ? category.rawValue : name, provider: provider, category: category, amount: amt, billingDay: billingDay, accountId: selectedAccountId ?? UUID(), isAutoRenew: isAutoRenew)
                         dismiss()
                     }
+                    .foregroundStyle(FraxTheme.goldLight)
                 }
             }
         }
+        .preferredColorScheme(.dark)
     }
 }

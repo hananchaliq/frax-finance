@@ -38,7 +38,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Boot Android Emulator & Capture Real Screenshots
+      - name: Boot Android Emulator & Capture 6 Real Savvr-Parity Screenshots
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -55,33 +55,39 @@ jobs:
             adb install -r android/Frax-Android.apk
             adb shell pm grant com.frax.finance android.permission.POST_NOTIFICATIONS || true
 
-            # 1. Clean Auth Launch
-            adb shell am force-stop com.frax.finance
-            adb shell am start -W -n com.frax.finance/.MainActivity
-            sleep 4
-            adb exec-out screencap -p > android/screenshots/android-auth.png
-
-            # 2. Home Vault Showcase
+            # 1. Savvr-Parity Beranda
             adb shell am force-stop com.frax.finance
             adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --ei ci_tab 0
             sleep 4
             adb exec-out screencap -p > android/screenshots/android-home.png
 
-            # 3. Stacked EMV Gold-Chip Cards Showcase
+            # 2. Dompet (3-Segment + Stacked EMV Cards + CDN Subscriptions)
             adb shell am force-stop com.frax.finance
             adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --ei ci_tab 1
             sleep 4
             adb exec-out screencap -p > android/screenshots/android-wallet.png
 
-            # 4. Overhauled Tambah Kartu Showcase
+            # 3. Dark Liquid Glass Tambah Kartu
             adb shell am force-stop com.frax.finance
             adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --ei ci_tab 1 --ez ci_add_card true
             sleep 4
             adb exec-out screencap -p > android/screenshots/android-add-card.png
 
-            # 5. Calendar with CDN Brand Subscription Icons & Reminders
+            # 4. Transaksi + Savvr 3x4 Lainnya Liquid Glass Drawer
             adb shell am force-stop com.frax.finance
-            adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --ei ci_tab 2
+            adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --ei ci_tab 2 --es ci_modal lainnya
+            sleep 4
+            adb exec-out screencap -p > android/screenshots/android-lainnya.png
+
+            # 5. Laporan Kesehatan Keuangan (/100 Ring + Peringatan + Insight)
+            adb shell am force-stop com.frax.finance
+            adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --es ci_modal laporan
+            sleep 4
+            adb exec-out screencap -p > android/screenshots/android-laporan.png
+
+            # 6. Kalender Dark OLED + Real CDN Icons + Pengingat H-1
+            adb shell am force-stop com.frax.finance
+            adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --es ci_modal kalender
             sleep 6
             adb exec-out screencap -p > android/screenshots/android-calendar.png
 

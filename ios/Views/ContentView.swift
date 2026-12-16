@@ -1,241 +1,281 @@
 import SwiftUI
 
-struct LaunchEntryWrapper: Identifiable {
-    let id = UUID()
-    let mode: QuickEntryMode
-}
+enum FraxModalRoute: Identifiable {
+    case quickEntry(QuickEntryMode)
+    case laporan
+    case kalender
+    case aiChat
+    case settings
+    case connections
+    case subscriptions
 
-private struct FraxNavItem: Identifiable {
-    let id: Int
-    let title: String
-    let icon: String
+    var id: String {
+        switch self {
+        case .quickEntry(let m): return "qe_\(m.rawValue)"
+        case .laporan: return "laporan"
+        case .kalender: return "kalender"
+        case .aiChat: return "ai"
+        case .settings: return "settings"
+        case .connections: return "conn"
+        case .subscriptions: return "subs"
+        }
+    }
 }
 
 struct ContentView: View {
     @EnvironmentObject var store: FraxStore
-    @State private var selectedTab: Int = 0
-    @State private var showSpeedDial: Bool = false
-    @State private var activeQuickEntry: LaunchEntryWrapper?
-    @Namespace private var navNamespace
-
-    private let navItems: [FraxNavItem] = [
-        FraxNavItem(id: 0, title: "Beranda", icon: "house.fill"),
-        FraxNavItem(id: 1, title: "Kartu", icon: "wallet.bifold.fill"),
-        FraxNavItem(id: 2, title: "Tagihan", icon: "doc.text.fill"),
-        FraxNavItem(id: 3, title: "Analitik", icon: "chart.bar.fill")
-    ]
+    @State private var selectedTab: Int = 0 // 0=Beranda, 1=Dompet, 2=Transaksi
+    @State private var showLainnyaSheet: Bool = false
+    @State private var activeModal: FraxModalRoute?
+    @State private var walletInitialSubTab: Int = 0
 
     var body: some View {
         Group {
             if store.currentUser == nil {
                 AuthView()
-                    .environment(\.colorScheme, .light)
             } else if store.faceIDEnabled && !store.isBiometricUnlocked {
                 ZStack {
-                    FraxTheme.pearl.ignoresSafeArea()
+                    FraxTheme.canvas.ignoresSafeArea()
                     VStack(spacing: 20) {
-                        Image(systemName: "faceid").font(.system(size: 56)).foregroundStyle(FraxTheme.gold)
-                        Text("Brankas Frax Terkunci").font(FraxFont.bold(22)).foregroundStyle(FraxTheme.obsidian)
+                        Image(systemName: "faceid")
+                            .font(.system(size: 56))
+                            .foregroundStyle(FraxTheme.goldLight)
+                        Text("Brankas Frax Terkunci")
+                            .font(FraxFont.bold(22))
+                            .foregroundStyle(FraxTheme.inkPrimary)
                         Button {
                             Task { store.isBiometricUnlocked = await BiometricAuth.authenticate() }
                         } label: {
                             Text("Buka dengan Face ID")
-                                .font(FraxFont.bold(15)).foregroundStyle(FraxTheme.obsidian)
-                                .padding(.horizontal, 26).padding(.vertical, 14)
+                                .font(FraxFont.bold(15))
+                                .foregroundStyle(FraxTheme.obsidian)
+                                .padding(.horizontal, 28)
+                                .padding(.vertical, 14)
                                 .background(FraxTheme.goldLight, in: Capsule())
-                        }.buttonStyle(.plain)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
-                .environment(\.colorScheme, .light)
                 .task { store.isBiometricUnlocked = await BiometricAuth.authenticate() }
             } else {
                 ZStack(alignment: .bottom) {
-                    // Active Tab Content (60% Pearl White canvas)
+                    FraxTheme.canvas.ignoresSafeArea()
+
+                    // Active Main Tab Content
                     Group {
                         switch selectedTab {
                         case 0:
                             HomeView(
-                                onNavigateToWallet: { selectTab(1) },
-                                onNavigateToAnalytics: { selectTab(3) },
-                                onOpenQuickEntry: { activeQuickEntry = LaunchEntryWrapper(mode: .manual) }
+                                onOpenSearch: { selectedTab = 2 },
+                                onOpenNotifications: { activeModal = .kalender },
+                                onOpenConnections: { activeModal = .connections },
+                                onOpenSettings: { activeModal = .settings },
+                                onOpenLaporan: { activeModal = .laporan }
                             )
                         case 1:
-                            WalletView(onNavigateToCalendar: { selectTab(2) })
-                        case 2:
-                            CalendarView()
+                            WalletView(
+                                initialSubTab: walletInitialSubTab,
+                                onOpenCalendar: { activeModal = .kalender }
+                            )
                         default:
-                            AnalyticsView()
+                            TransactionsView(
+                                onOpenAddTx: { activeModal = .quickEntry(.manual) }
+                            )
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .environment(\.colorScheme, .light)
 
-                    // Dim backdrop when Speed-Dial is open
-                    if showSpeedDial {
-                        Color.black.opacity(0.22)
+                    // Dim backdrop when Savvr Lainnya 3x4 Bottom Sheet is open
+                    if showLainnyaSheet {
+                        Color.black.opacity(0.55)
                             .ignoresSafeArea()
+                            .transition(.opacity)
                             .onTapGesture {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                                    showSpeedDial = false
+                                withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+                                    showLainnyaSheet = false
                                 }
                             }
-                    }
 
-                    // Bottom Dock: Dark Obsidian Liquid Glass NavBar + Integrated Gold Squircle FAB (1:1 Android parity!)
-                    VStack(alignment: .trailing, spacing: 10) {
-                        if showSpeedDial {
-                            speedDialItem(title: "Asisten Suara", icon: "mic.fill", mode: .voice)
-                            speedDialItem(title: "Foto Nota", icon: "camera.fill", mode: .scan)
-                            speedDialItem(title: "Input Manual", icon: "square.and.pencil", mode: .manual)
-                        }
-
-                        HStack(spacing: 10) {
-                            darkLiquidNavBar
-
-                            Button {
-                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                                withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
-                                    showSpeedDial.toggle()
+                        LainnyaBottomDrawer(
+                            onSelectRoute: { route in
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                                    showLainnyaSheet = false
                                 }
-                            } label: {
-                                Image(systemName: showSpeedDial ? "xmark" : "plus")
-                                    .font(.title2.weight(.bold))
-                                    .foregroundStyle(showSpeedDial ? .white : FraxTheme.obsidian)
-                                    .frame(width: 58, height: 58)
-                                    .background(
-                                        showSpeedDial
-                                            ? AnyShapeStyle(FraxTheme.obsidian)
-                                            : AnyShapeStyle(LinearGradient(colors: [FraxTheme.goldLight, FraxTheme.gold], startPoint: .topLeading, endPoint: .bottomTrailing)),
-                                        in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                    )
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                            .stroke(showSpeedDial ? FraxTheme.gold.opacity(0.55) : Color.white.opacity(0.45), lineWidth: 1)
-                                    )
-                                    .shadow(color: FraxTheme.obsidian.opacity(0.32), radius: 14, x: 0, y: 6)
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                                    activeModal = route
+                                }
+                            },
+                            onSelectWallet: {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                                    showLainnyaSheet = false
+                                    selectedTab = 1
+                                }
                             }
-                            .buttonStyle(.plain)
-                        }
+                        )
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .zIndex(20)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 10)
+
+                    // Exact Savvr Floating Liquid Glass Dock with CENTER Protruding Glowing '+' Circle
+                    if !showLainnyaSheet {
+                        savvrLiquidBottomDock
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 8)
+                            .zIndex(10)
+                    }
                 }
-                .sheet(item: $activeQuickEntry) { item in
-                    QuickEntrySheet(mode: item.mode)
-                        .environment(\.colorScheme, .light)
+                .sheet(item: $activeModal) { route in
+                    Group {
+                        switch route {
+                        case .quickEntry(let mode):
+                            QuickEntrySheet(mode: mode)
+                        case .laporan:
+                            LaporanSheet()
+                        case .kalender:
+                            CalendarView(isModal: true)
+                        case .aiChat:
+                            FraxAIChatSheet()
+                        case .settings:
+                            SettingsSheet(onOpenConnections: {
+                                activeModal = .connections
+                            })
+                        case .connections:
+                            ConnectionsView()
+                        case .subscriptions:
+                            CalendarView(isModal: true)
+                        }
+                    }
+                    .preferredColorScheme(.dark)
                 }
                 .onAppear {
-                    if ProcessInfo.processInfo.arguments.contains("-UITestWalletTab") {
+                    let args = ProcessInfo.processInfo.arguments
+                    if args.contains("-UITestCreditSubTab") {
+                        walletInitialSubTab = 1
                         selectedTab = 1
-                    } else if ProcessInfo.processInfo.arguments.contains("-UITestCalendarTab") {
+                    } else if args.contains("-UITestCategorySubTab") {
+                        walletInitialSubTab = 2
+                        selectedTab = 1
+                    } else if args.contains("-UITestWalletTab") {
+                        selectedTab = 1
+                    } else if args.contains("-UITestTransactionsTab") {
                         selectedTab = 2
-                    } else if ProcessInfo.processInfo.arguments.contains("-UITestAnalyticsTab") {
-                        selectedTab = 3
+                    }
+                    if args.contains("-UITestLainnya") {
+                        showLainnyaSheet = true
+                    } else if args.contains("-UITestLaporanSheet") {
+                        activeModal = .laporan
+                    } else if args.contains("-UITestCalendarTab") || args.contains("-UITestCalendarSheet") {
+                        activeModal = .kalender
+                    } else if args.contains("-UITestAIChat") {
+                        activeModal = .aiChat
+                    } else if args.contains("-UITestSettings") {
+                        activeModal = .settings
+                    } else if args.contains("-UITestQuickEntry") {
+                        activeModal = .quickEntry(.manual)
                     }
                 }
             }
         }
+        .preferredColorScheme(.dark)
     }
 
-    private func selectTab(_ idx: Int) {
-        UISelectionFeedbackGenerator().selectionChanged()
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
-            selectedTab = idx
-            showSpeedDial = false
-        }
-    }
+    private var savvrLiquidBottomDock: some View {
+        FraxGlassContainer(spacing: 12) {
+            ZStack(alignment: .top) {
+                // Translucent Floating Liquid Glass Bar (4 tabs split around center '+')
+                HStack(spacing: 0) {
+                    dockTabButton(index: 0, title: "Beranda", icon: "house.fill")
+                    dockTabButton(index: 1, title: "Dompet", icon: "creditcard.fill")
 
-    /// Signature Dark Obsidian Liquid Glass Floating Capsule NavBar
-    private var darkLiquidNavBar: some View {
-        HStack(spacing: 4) {
-            ForEach(navItems) { item in
-                let isActive = selectedTab == item.id
+                    // Space reserved for protruding center glowing '+' button
+                    Spacer().frame(width: 72)
+
+                    dockTabButton(index: 2, title: "Transaksi", icon: "arrow.left.arrow.right")
+                    lainnyaButton
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 10)
+                .fraxNativeGlassCapsule(tint: Color(hex: "16181E").opacity(0.84), interactive: true)
+                .shadow(color: .black.opacity(0.45), radius: 18, x: 0, y: 10)
+                .padding(.top, 14)
+
+                // CENTER Protruding Glowing 24K Liquid Gold '+' Circle (Exact Savvr silhouette!)
                 Button {
-                    selectTab(item.id)
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    activeModal = .quickEntry(.manual)
                 } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: item.icon)
-                            .font(.system(size: 17, weight: isActive ? .bold : .semibold))
-                        Text(item.title)
-                            .font(isActive ? FraxFont.bold(10) : FraxFont.medium(10))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(isActive ? FraxTheme.obsidian : Color.white.opacity(0.76))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 46)
-                    .background {
-                        if isActive {
-                            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                .fill(
-                                    LinearGradient(
-                                        colors: [FraxTheme.goldLight, FraxTheme.gold],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
+                    ZStack {
+                        // Subtle warm ambient bloom
+                        Circle()
+                            .fill(FraxTheme.goldLight.opacity(0.32))
+                            .frame(width: 68, height: 68)
+                            .blur(radius: 10)
+
+                        Circle()
+                            .fill(
+                                LinearGradient(
+                                    colors: [FraxTheme.goldGlow, FraxTheme.goldLight, FraxTheme.gold],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
                                 )
-                                .matchedGeometryEffect(id: "FRAX_ACTIVE_TAB", in: navNamespace)
-                                .shadow(color: FraxTheme.gold.opacity(0.35), radius: 6, y: 2)
-                        }
+                            )
+                            .frame(width: 58, height: 58)
+                            .overlay(
+                                Circle()
+                                    .stroke(Color.white.opacity(0.55), lineWidth: 1.1)
+                            )
+                            .shadow(color: FraxTheme.goldLight.opacity(0.45), radius: 12, x: 0, y: 4)
+
+                        Image(systemName: "plus")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundStyle(FraxTheme.obsidian)
                     }
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(6)
-        .background {
-            ZStack {
-                RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .environment(\.colorScheme, .dark)
-                RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color(hex: "1C1E24").opacity(0.92),
-                                FraxTheme.obsidian.opacity(0.96)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-            }
-        }
-        .overlay(
-            RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .stroke(
-                    LinearGradient(
-                        colors: [FraxTheme.goldLight.opacity(0.48), FraxTheme.gold.opacity(0.18)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 1
-                )
-        )
-        .shadow(color: FraxTheme.obsidian.opacity(0.36), radius: 18, x: 0, y: 8)
     }
 
-    private func speedDialItem(title: String, icon: String, mode: QuickEntryMode) -> some View {
-        Button {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { showSpeedDial = false }
-            activeQuickEntry = LaunchEntryWrapper(mode: mode)
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: icon)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(FraxTheme.obsidian)
-                    .frame(width: 32, height: 32)
-                    .background(FraxTheme.goldLight, in: Circle())
-                Text(title)
-                    .font(FraxFont.semiBold(14))
-                    .foregroundStyle(.white)
+    private func dockTabButton(index: Int, title: String, icon: String) -> some View {
+        let isActive = selectedTab == index
+        return Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) {
+                selectedTab = index
             }
-            .padding(.leading, 8).padding(.trailing, 16).padding(.vertical, 8)
-            .background(FraxTheme.obsidian, in: Capsule())
-            .overlay(Capsule().stroke(FraxTheme.gold.opacity(0.45), lineWidth: 1))
-            .shadow(color: FraxTheme.obsidian.opacity(0.25), radius: 8, y: 4)
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 19, weight: isActive ? .bold : .medium))
+                Text(title)
+                    .font(isActive ? FraxFont.bold(10) : FraxFont.medium(10))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(isActive ? FraxTheme.goldLight : Color.white.opacity(0.58))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 2)
         }
         .buttonStyle(.plain)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    private var lainnyaButton: some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+                showLainnyaSheet = true
+            }
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: "square.grid.2x2.fill")
+                    .font(.system(size: 19, weight: .medium))
+                Text("Lainnya")
+                    .font(FraxFont.medium(10))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(showLainnyaSheet ? FraxTheme.goldLight : Color.white.opacity(0.58))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 2)
+        }
+        .buttonStyle(.plain)
     }
 }

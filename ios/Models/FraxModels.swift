@@ -1,23 +1,38 @@
 import Foundation
 import SwiftUI
 
-/// Frax 60 / 30 / 20 Luxury Palette (Guaranteed High Contrast):
-/// 60% Pearl White (#F8F7F4 / #FFFFFF) -> Ink: Obsidian (#121316) & Muted (#52555E)
-/// 30% Dark Obsidian (#121316 / #1C1E24) -> Ink: White (#FFFFFF) & Champagne Gold (#E6C775)
-/// 20% Luxury Gold (#C9A24D / #E6C775) -> Ink: Obsidian (#121316)
+/// Frax v5 — Savvr-Inspired OLED Liquid Glass + Luxury Champagne Gold Palette
+/// Deep Matte Obsidian OLED Canvas + Refractive Translucent Liquid Glass + 24K Champagne Gold + Pearl White Ink
 enum FraxTheme {
+    // Primary Surfaces (Savvr OLED Dark Liquid Glass)
+    static let canvas = Color(hex: "0A0B0E")
+    static let glassSurface = Color(hex: "15171C")
+    static let glassElevated = Color(hex: "1E2128")
+    static let glassStroke = Color.white.opacity(0.11)
+    static let glassTopHighlight = Color.white.opacity(0.22)
+
+    // Backward-compatible aliases
     static let pearl = Color(hex: "F8F7F4")
     static let pureWhite = Color.white
-    static let obsidian = Color(hex: "121316")
-    static let obsidianElevated = Color(hex: "1C1E24")
+    static let obsidian = Color(hex: "0C0D10")
+    static let obsidianElevated = Color(hex: "17191F")
+
+    // Frax Luxury 24K Champagne Gold Accent (elevates Savvr's lime into private-wealth luxury)
     static let gold = Color(hex: "C9A24D")
-    static let goldLight = Color(hex: "E6C775")
-    static let mutedInk = Color(hex: "52555E")
-    static let emerald = Color(hex: "15803D")
-    static let coral = Color(hex: "DC2626")
+    static let goldLight = Color(hex: "E8C96D")
+    static let goldGlow = Color(hex: "F3DC92")
+    static let roseShimmer = Color(hex: "F472B6")
+
+    // Semantic Inks & Status
+    static let inkPrimary = Color(hex: "F8F7F4")
+    static let inkSecondary = Color(hex: "9CA3AF")
+    static let mutedInk = Color(hex: "8E939E")
+    static let emerald = Color(hex: "22C55E")
+    static let coral = Color(hex: "EF4444")
+    static let amber = Color(hex: "F59E0B")
 }
 
-/// Verified Modern Swiss Fintech Typography: Outfit (with tabular numbers across the entire app)
+/// Verified Modern Swiss Fintech Typography: Outfit (with aligned tabular numbers everywhere)
 enum FraxFont {
     static func regular(_ size: CGFloat) -> Font { .custom("Outfit-Regular", size: size) }
     static func medium(_ size: CGFloat) -> Font { .custom("Outfit-Medium", size: size) }
@@ -73,9 +88,35 @@ struct WalletAccount: Identifiable, Codable {
     var lastSyncedAt: Date
 }
 
+struct CreditCardAccount: Identifiable, Codable {
+    let id: UUID
+    var bankLabel: String
+    var cardTitle: String
+    var last4: String
+    var usedAmount: Double
+    var creditLimit: Double
+    var dueInDays: Int
+    var assetName: String
+}
+
+struct CategoryItem: Identifiable, Codable, Hashable {
+    let id: UUID
+    var name: String
+    var emoji: String
+    var kind: TransactionType
+}
+
+struct ChatMessage: Identifiable, Codable {
+    let id: UUID
+    let isUser: Bool
+    let text: String
+    let timestamp: Date
+}
+
 enum TransactionType: String, Codable {
     case expense
     case income
+    case transfer
 }
 
 enum TransactionSource: String, Codable {
@@ -139,6 +180,34 @@ struct BankBrandPreset: Identifiable, Hashable {
     let hasEmvChip: Bool
 }
 
+let DEFAULT_CATEGORIES: [CategoryItem] = [
+    CategoryItem(id: UUID(), name: "Belanja", emoji: "🛍️", kind: .expense),
+    CategoryItem(id: UUID(), name: "Hiburan", emoji: "🎬", kind: .expense),
+    CategoryItem(id: UUID(), name: "Kebutuhan Pokok", emoji: "🛒", kind: .expense),
+    CategoryItem(id: UUID(), name: "Kesehatan", emoji: "💊", kind: .expense),
+    CategoryItem(id: UUID(), name: "Makanan", emoji: "🍔", kind: .expense),
+    CategoryItem(id: UUID(), name: "Pendidikan", emoji: "📚", kind: .expense),
+    CategoryItem(id: UUID(), name: "Utilitas", emoji: "💡", kind: .expense),
+    CategoryItem(id: UUID(), name: "Langganan AI", emoji: "🤖", kind: .expense),
+    CategoryItem(id: UUID(), name: "Investasi", emoji: "📈", kind: .income),
+    CategoryItem(id: UUID(), name: "Gaji Pokok", emoji: "💰", kind: .income)
+]
+
+func emojiForCategory(_ category: String) -> String {
+    let lower = category.lowercased()
+    if lower.contains("makan") || lower.contains("kopi") || lower.contains("minum") { return "🍔" }
+    if lower.contains("belanja") { return "🛍️" }
+    if lower.contains("hiburan") || lower.contains("stream") { return "🎬" }
+    if lower.contains("pokok") || lower.contains("grocer") { return "🛒" }
+    if lower.contains("sehat") { return "💊" }
+    if lower.contains("didik") { return "📚" }
+    if lower.contains("listrik") || lower.contains("util") || lower.contains("air") { return "💡" }
+    if lower.contains("ai") || lower.contains("langganan") { return "🤖" }
+    if lower.contains("invest") || lower.contains("gaji") { return "📈" }
+    if lower.contains("transfer") { return "⇄" }
+    return "💳"
+}
+
 /// 32 Unique Textured Physical Card Templates (Backed by Real Artwork Assets in Assets.xcassets)
 let ALL_ACCOUNT_PRESETS: [BankBrandPreset] = [
     // Bank (18)
@@ -198,7 +267,25 @@ func formatIDR(_ value: Double, masked: Bool = false) -> String {
     if masked { return "Rp ••••••" }
     let formatter = NumberFormatter()
     formatter.numberStyle = .currency
-    formatter.locale = Locale(identifier: "id_ID")
+    formatter.currencyCode = "IDR"
+    formatter.currencySymbol = "Rp"
     formatter.maximumFractionDigits = 0
-    return formatter.string(from: NSNumber(value: value)) ?? "Rp 0"
+    formatter.locale = Locale(identifier: "id_ID")
+    return formatter.string(from: NSNumber(value: value)) ?? "Rp0"
+}
+
+/// Savvr-style compact tabular formatter (e.g. Rp31.5M, Rp120K, Rp1.00B)
+func formatCompactIDR(_ value: Double, masked: Bool = false) -> String {
+    if masked { return "Rp•••" }
+    let absVal = abs(value)
+    let sign = value < 0 ? "-" : ""
+    if absVal >= 1_000_000_000 {
+        return String(format: "%@Rp%.2fB", sign, absVal / 1_000_000_000)
+    } else if absVal >= 1_000_000 {
+        let m = absVal / 1_000_000
+        return m >= 100 ? String(format: "%@Rp%.0fM", sign, m) : String(format: "%@Rp%.1fM", sign, m)
+    } else if absVal >= 1_000 {
+        return String(format: "%@Rp%.0fK", sign, absVal / 1_000)
+    }
+    return "\(sign)\(formatIDR(absVal))"
 }

@@ -2,337 +2,398 @@ import SwiftUI
 
 struct HomeView: View {
     @EnvironmentObject var store: FraxStore
-    var onNavigateToWallet: () -> Void
-    var onNavigateToAnalytics: () -> Void
-    var onOpenQuickEntry: () -> Void
 
-    @State private var selectedPeriod: String = "Semua Periode"
-    @State private var txFilter: String = "Semua"
-    @State private var selectedTx: FinanceTransaction?
-    @State private var showConnectionsSheet = false
+    var onOpenSearch: () -> Void
+    var onOpenNotifications: () -> Void
+    var onOpenConnections: () -> Void
+    var onOpenSettings: () -> Void
+    var onOpenLaporan: () -> Void
 
-    private let periods = ["Semua Periode", "Bulan Ini", "Minggu Ini"]
-    private let txFilters = ["Semua", "Pemasukan", "Pengeluaran"]
-
-    private var filteredTransactions: [FinanceTransaction] {
-        let now = Date()
-        let cal = Calendar.current
-        return store.transactions.filter { tx in
-            let matchesPeriod: Bool
-            switch selectedPeriod {
-            case "Minggu Ini": matchesPeriod = cal.isDate(tx.timestamp, equalTo: now, toGranularity: .weekOfYear)
-            case "Bulan Ini": matchesPeriod = cal.isDate(tx.timestamp, equalTo: now, toGranularity: .month)
-            default: matchesPeriod = true
-            }
-            let matchesType: Bool
-            switch txFilter {
-            case "Pemasukan": matchesType = tx.type == .income
-            case "Pengeluaran": matchesType = tx.type == .expense
-            default: matchesType = true
-            }
-            return matchesPeriod && matchesType
-        }
-    }
-
-    private var groupedDays: [(key: String, total: Double, items: [FinanceTransaction])] {
-        let cal = Calendar.current
-        let grouped = Dictionary(grouping: filteredTransactions) { cal.startOfDay(for: $0.timestamp) }
-        return grouped.keys.sorted(by: >).map { day in
-            let items = grouped[day] ?? []
-            let label = cal.isDateInToday(day) ? "Hari ini" : (cal.isDateInYesterday(day) ? "Kemarin" : day.formatted(.dateTime.day().month(.abbreviated)))
-            let net = items.reduce(0.0) { $0 + ($1.type == .income ? $1.amount : -$1.amount) }
-            return (key: label, total: net, items: items)
-        }
-    }
+    @State private var heroPage: Int = 0
 
     var body: some View {
         ZStack {
-            FraxTheme.pearl.ignoresSafeArea()
+            FraxTheme.canvas.ignoresSafeArea()
 
-            ScrollView {
-                VStack(spacing: 18) {
-                    // Top Bar: Gear, Period Pill, Eye Toggle
-                    HStack {
-                        Button {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            showConnectionsSheet = true
-                        } label: {
-                            Image(systemName: "gearshape.fill")
-                                .font(.body)
-                                .foregroundStyle(FraxTheme.obsidian)
-                                .frame(width: 40, height: 40)
-                                .background(Color.white, in: Circle())
-                                .shadow(color: .black.opacity(0.06), radius: 6, y: 3)
-                        }
-                        .buttonStyle(.plain)
+            // Subtle luxury top ambient glow
+            RadialGradient(
+                colors: [FraxTheme.gold.opacity(0.08), Color.clear],
+                center: .topTrailing,
+                startRadius: 20,
+                endRadius: 340
+            )
+            .ignoresSafeArea()
 
-                        Spacer()
-
-                        Menu {
-                            ForEach(periods, id: \.self) { p in Button(p) { selectedPeriod = p } }
-                        } label: {
-                            HStack(spacing: 6) {
-                                Text(selectedPeriod).font(.subheadline.weight(.semibold))
-                                Image(systemName: "chevron.down").font(.caption2.weight(.bold))
-                            }
-                            .foregroundStyle(FraxTheme.obsidian)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 9)
-                            .background(Color.white, in: Capsule())
-                            .shadow(color: .black.opacity(0.06), radius: 6, y: 3)
-                        }
-                        .buttonStyle(.plain)
-
-                        Spacer()
-
-                        Button {
-                            UISelectionFeedbackGenerator().selectionChanged()
-                            store.toggleHideBalances()
-                        } label: {
-                            Image(systemName: store.hideBalances ? "eye.slash.fill" : "eye.fill")
-                                .font(.body)
-                                .foregroundStyle(FraxTheme.obsidian)
-                                .frame(width: 40, height: 40)
-                                .background(Color.white, in: Circle())
-                                .shadow(color: .black.opacity(0.06), radius: 6, y: 3)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.horizontal)
-
-                    // 30% Obsidian Hero Vault Card + 20% Gold Accents (Savvr Safe-to-Spend)
-                    VStack(spacing: 14) {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("TOTAL KEKAYAAN • FRAX")
-                                    .font(.caption2.weight(.bold))
-                                    .tracking(1.2)
-                                    .foregroundStyle(FraxTheme.goldLight)
-                                Text(formatIDR(store.totalBalance, masked: store.hideBalances))
-                                    .font(FraxFont.extraBold(31))
-                                    .monospacedDigit()
-                                    .foregroundStyle(.white)
-                            }
-                            Spacer()
-                            Text("F")
-                                .font(.title2.weight(.black).leading(.tight))
-                                .foregroundStyle(FraxTheme.obsidian)
-                                .frame(width: 40, height: 40)
-                                .background(
-                                    LinearGradient(colors: [FraxTheme.goldLight, FraxTheme.gold], startPoint: .top, endPoint: .bottom),
-                                    in: Circle()
-                                )
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 18) {
+                    // 1. Exact Savvr Top Header: "Halo, 👋 / Selamat datang" + 5 Liquid Glass Circular Action Buttons
+                    HStack(alignment: .center, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Halo, 👋")
+                                .font(FraxFont.medium(13))
+                                .foregroundStyle(FraxTheme.inkSecondary)
+                            Text("Selamat\ndatang")
+                                .font(FraxFont.bold(22))
+                                .lineSpacing(-2)
+                                .foregroundStyle(FraxTheme.inkPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
 
-                        Divider().overlay(Color.white.opacity(0.14))
+                        Spacer(minLength: 4)
 
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Safe-to-Spend Harian")
-                                    .font(.caption2)
-                                    .foregroundStyle(.white.opacity(0.68))
-                                Text(formatIDR(store.dailySafeToSpend, masked: store.hideBalances))
-                                    .font(FraxFont.bold(15))
-                                    .monospacedDigit()
-                                    .foregroundStyle(FraxTheme.goldLight)
+                        FraxGlassContainer(spacing: 6) {
+                            HStack(spacing: 7) {
+                                FraxGlassCircleButton(icon: "magnifyingglass", size: 37, action: onOpenSearch)
+                                FraxGlassCircleButton(icon: store.hideBalances ? "eye.slash" : "eye", size: 37) {
+                                    store.toggleHideBalances()
+                                }
+                                FraxGlassCircleButton(icon: "bell.fill", size: 37, action: onOpenNotifications)
+                                FraxGlassCircleButton(icon: "slider.horizontal.3", size: 37, action: onOpenConnections)
+                                FraxGlassCircleButton(icon: "rectangle.portrait.and.arrow.right", size: 37, action: onOpenSettings)
                             }
-                            Spacer()
-                            Button { onNavigateToAnalytics() } label: {
-                                Text("50 / 30 / 20 Detail ›")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(FraxTheme.obsidian)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 6)
-                                    .background(FraxTheme.goldLight, in: Capsule())
-                            }
-                            .buttonStyle(.plain)
                         }
                     }
-                    .padding(20)
-                    .background(FraxTheme.obsidian, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(FraxTheme.gold.opacity(0.4), lineWidth: 1))
-                    .shadow(color: FraxTheme.obsidian.opacity(0.22), radius: 14, y: 8)
-                    .padding(.horizontal)
+                    .padding(.horizontal, 18)
+                    .padding(.top, 8)
 
-                    // White Card Container: Keuangan Anda + Transaksi
-                    VStack(alignment: .leading, spacing: 18) {
-                        HStack {
-                            Text("Keuangan Anda")
-                                .font(.title3.weight(.bold))
-                                .foregroundStyle(FraxTheme.obsidian)
-                            Spacer()
-                            Button { onNavigateToAnalytics() } label: {
-                                Text("Detail ›")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(FraxTheme.obsidian)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 6)
-                                    .background(FraxTheme.pearl, in: Capsule())
-                            }
-                            .buttonStyle(.plain)
+                    // 2. Exact Savvr Hero Swipeable Carousel ("Total Aset" + Tier Badge + Gradient Progress Bar)
+                    VStack(spacing: 12) {
+                        TabView(selection: $heroPage) {
+                            totalAssetHeroCard.tag(0)
+                            safeToSpendHeroCard.tag(1)
+                            subscriptionHeroCard.tag(2)
+                            creditLimitHeroCard.tag(3)
                         }
+                        .tabViewStyle(.page(indexDisplayMode: .never))
+                        .frame(height: 176)
 
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 12) {
-                                Image(systemName: "arrow.down.left.circle.fill")
-                                    .font(.title2)
-                                    .foregroundStyle(FraxTheme.emerald)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Pemasukan").font(FraxFont.medium(12)).foregroundStyle(FraxTheme.mutedInk)
-                                    Text(formatIDR(store.totalIncome, masked: store.hideBalances))
-                                        .font(FraxFont.bold(17))
-                                        .monospacedDigit()
-                                        .foregroundStyle(FraxTheme.obsidian)
-                                }
+                        // Exact Savvr 4-dot Carousel Indicator (elongated active Gold pill + 3 dots)
+                        HStack(spacing: 6) {
+                            ForEach(0..<4, id: \.self) { idx in
+                                Capsule()
+                                    .fill(heroPage == idx ? FraxTheme.goldLight : Color.white.opacity(0.2))
+                                    .frame(width: heroPage == idx ? 22 : 6, height: 5)
+                                    .animation(.spring(response: 0.3, dampingFraction: 0.8), value: heroPage)
                             }
-                            .padding(14)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(FraxTheme.pearl, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-
-                            VStack(alignment: .leading, spacing: 12) {
-                                Image(systemName: "arrow.up.right.circle.fill")
-                                    .font(.title2)
-                                    .foregroundStyle(FraxTheme.coral)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Pengeluaran").font(FraxFont.medium(12)).foregroundStyle(FraxTheme.mutedInk)
-                                    Text(formatIDR(store.totalExpense, masked: store.hideBalances))
-                                        .font(FraxFont.bold(17))
-                                        .monospacedDigit()
-                                        .foregroundStyle(FraxTheme.obsidian)
-                                }
-                            }
-                            .padding(14)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(FraxTheme.pearl, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                         }
+                    }
 
-                        HStack {
-                            Text("Transaksi")
-                                .font(.title3.weight(.bold))
-                                .foregroundStyle(FraxTheme.obsidian)
-                            Spacer()
-                            Menu {
-                                ForEach(txFilters, id: \.self) { f in Button(f) { txFilter = f } }
-                            } label: {
+                    // 3. Exact Savvr "Financial Forecasting" Liquid Glass Card (Sisa Runway + Burn Harian + Green Bar)
+                    Button(action: onOpenLaporan) {
+                        VStack(alignment: .leading, spacing: 14) {
+                            HStack {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "chart.line.uptrend.xyaxis")
+                                        .font(.system(size: 16, weight: .bold))
+                                        .foregroundStyle(FraxTheme.goldLight)
+                                    Text("Financial Forecasting")
+                                        .font(FraxFont.bold(16))
+                                        .foregroundStyle(FraxTheme.inkPrimary)
+                                }
+                                Spacer()
                                 HStack(spacing: 4) {
-                                    Text(txFilter)
-                                    Image(systemName: "chevron.down")
+                                    Image(systemName: "checkmark.shield.fill")
+                                        .font(.system(size: 11))
+                                    Text("Aman")
+                                        .font(FraxFont.bold(11))
                                 }
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(FraxTheme.obsidian)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(FraxTheme.pearl, in: Capsule())
+                                .foregroundStyle(FraxTheme.emerald)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(FraxTheme.emerald.opacity(0.15), in: Capsule())
+                                .overlay(Capsule().stroke(FraxTheme.emerald.opacity(0.35), lineWidth: 0.8))
                             }
-                            .buttonStyle(.plain)
+
+                            HStack(alignment: .bottom) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Sisa Runway")
+                                        .font(FraxFont.medium(12))
+                                        .foregroundStyle(FraxTheme.inkSecondary)
+                                    Text("\(store.runwayDays.formatted()) hari")
+                                        .font(FraxFont.extraBold(26))
+                                        .monospacedDigit()
+                                        .foregroundStyle(FraxTheme.inkPrimary)
+                                }
+                                Spacer()
+                                VStack(alignment: .trailing, spacing: 3) {
+                                    Text("Burn Harian")
+                                        .font(FraxFont.medium(12))
+                                        .foregroundStyle(FraxTheme.inkSecondary)
+                                    Text(formatCompactIDR(store.dailyBurnRate, masked: store.hideBalances))
+                                        .font(FraxFont.bold(18))
+                                        .monospacedDigit()
+                                        .foregroundStyle(FraxTheme.inkPrimary)
+                                }
+                            }
+
+                            // Glowing Emerald Runway Bar
+                            GeometryReader { geo in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(Color.white.opacity(0.08))
+                                    Capsule()
+                                        .fill(LinearGradient(colors: [Color(hex: "16A34A"), FraxTheme.emerald], startPoint: .leading, endPoint: .trailing))
+                                        .frame(width: geo.size.width * min(1.0, max(0.18, Double(store.runwayDays) / 365.0)))
+                                        .shadow(color: FraxTheme.emerald.opacity(0.45), radius: 6, y: 1)
+                                }
+                            }
+                            .frame(height: 8)
                         }
-
-                        if store.accounts.isEmpty {
-                            VStack(spacing: 12) {
-                                Image(systemName: "creditcard.and.123")
-                                    .font(.largeTitle)
-                                    .foregroundStyle(FraxTheme.gold)
-                                Text("Brankas Masih Bersih")
-                                    .font(.headline)
-                                    .foregroundStyle(FraxTheme.obsidian)
-                                Text("Tambahkan kartu bank, e-wallet, atau tunai aslimu untuk mulai memantau kekayaan secara real-time.")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .multilineTextAlignment(.center)
-                                Button {
-                                    onNavigateToWallet()
-                                } label: {
-                                    Text("Tambah Kartu Pertama")
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(FraxTheme.obsidian)
-                                        .padding(.horizontal, 20)
-                                        .padding(.vertical, 11)
-                                        .background(FraxTheme.goldLight, in: Capsule())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(18)
-                            .background(FraxTheme.pearl, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        } else if groupedDays.isEmpty {
-                            VStack(spacing: 8) {
-                                Text("Belum ada transaksi")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(FraxTheme.obsidian)
-                                Text("Gunakan tombol + di kanan bawah untuk Asisten Suara, Scan Nota, atau Input Manual.")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .multilineTextAlignment(.center)
-                                Button("Catat Sekarang") { onOpenQuickEntry() }
-                                    .buttonStyle(.bordered)
-                                    .tint(FraxTheme.gold)
-                                    .clipShape(Capsule())
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(16)
-                        } else {
-                            ForEach(groupedDays, id: \.key) { group in
-                                VStack(alignment: .leading, spacing: 8) {
-                                    HStack {
-                                        Text(group.key).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                                        Spacer()
-                                        Text("\(group.total >= 0 ? "+" : "-") \(formatIDR(abs(group.total), masked: store.hideBalances))")
-                                            .font(.caption.weight(.bold))
-                                            .monospacedDigit()
-                                            .foregroundStyle(group.total >= 0 ? FraxTheme.emerald : .secondary)
-                                    }
-
-                                    ForEach(group.items) { tx in
-                                        let acc = store.accounts.first(where: { $0.id == tx.accountId })
-                                        Button {
-                                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                            selectedTx = tx
-                                        } label: {
-                                            HStack(spacing: 12) {
-                                                Image(systemName: tx.type == .income ? "arrow.down.left.circle.fill" : "bag.fill")
-                                                    .font(.subheadline.weight(.semibold))
-                                                    .foregroundStyle(tx.type == .income ? FraxTheme.emerald : FraxTheme.gold)
-                                                    .frame(width: 40, height: 40)
-                                                    .background(FraxTheme.obsidian, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-
-                                                VStack(alignment: .leading, spacing: 2) {
-                                                    Text(tx.title)
-                                                        .font(.subheadline.weight(.semibold))
-                                                        .foregroundStyle(FraxTheme.obsidian)
-                                                    Text("\(acc?.institution ?? "Akun") • \(tx.category)")
-                                                        .font(.caption2)
-                                                        .foregroundStyle(.secondary)
-                                                }
-                                                Spacer()
-                                                VStack(alignment: .trailing, spacing: 2) {
-                                                    Text("\(tx.type == .income ? "+" : "-") \(formatIDR(tx.amount, masked: store.hideBalances))")
-                                                        .font(FraxFont.bold(14))
-                                                        .monospacedDigit()
-                                                        .foregroundStyle(tx.type == .income ? FraxTheme.emerald : FraxTheme.obsidian)
-                                                    Text(tx.timestamp.formatted(date: .omitted, time: .shortened))
-                                                        .font(.caption2)
-                                                        .foregroundStyle(.secondary)
-                                                }
-                                            }
-                                            .padding(12)
-                                            .background(FraxTheme.pearl, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                            }
-                        }
+                        .padding(18)
+                        .fraxGlassCard(cornerRadius: 22)
+                        .padding(.horizontal, 18)
                     }
-                    .padding(18)
-                    .background(Color.white, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-                    .shadow(color: .black.opacity(0.05), radius: 10, y: 4)
-                    .padding(.horizontal)
+                    .buttonStyle(.plain)
+
+                    // 4. Exact Savvr 3-Column Liquid Glass Metric Tiles (Pemasukan | Pengeluaran | Tabungan)
+                    HStack(spacing: 10) {
+                        metricMiniTile(
+                            icon: "arrow.down.left",
+                            iconColor: FraxTheme.emerald,
+                            label: "Pemasukan",
+                            value: formatCompactIDR(store.totalIncome, masked: store.hideBalances)
+                        )
+                        metricMiniTile(
+                            icon: "arrow.up.right",
+                            iconColor: FraxTheme.coral,
+                            label: "Pengeluaran",
+                            value: "-\(formatCompactIDR(store.totalExpense, masked: store.hideBalances))"
+                        )
+                        metricMiniTile(
+                            icon: "leaf.fill",
+                            iconColor: FraxTheme.goldLight,
+                            label: "Tabungan",
+                            value: "\(store.savingsRatePercent)%"
+                        )
+                    }
+                    .padding(.horizontal, 18)
+
+                    // 5. Exact Savvr "Pemasukan vs Pengeluaran (30 hari)" Liquid Glass Chart Card
+                    Button(action: onOpenLaporan) {
+                        VStack(alignment: .leading, spacing: 14) {
+                            HStack {
+                                Text("Pemasukan vs Pengeluaran")
+                                    .font(FraxFont.bold(15))
+                                    .foregroundStyle(FraxTheme.inkPrimary)
+                                Spacer()
+                                Text("30 hari")
+                                    .font(FraxFont.medium(12))
+                                    .foregroundStyle(FraxTheme.inkSecondary)
+                            }
+
+                            // Clean visual cashflow comparison bars (7-bar luxury chart)
+                            HStack(alignment: .bottom, spacing: 10) {
+                                let bars: [(String, CGFloat, CGFloat)] = [
+                                    ("M1", 0.72, 0.25), ("M2", 0.48, 0.35), ("M3", 0.92, 0.22),
+                                    ("M4", 0.60, 0.40), ("M5", 0.85, 0.28), ("M6", 0.55, 0.18), ("Now", 0.96, 0.16)
+                                ]
+                                ForEach(bars, id: \.0) { item in
+                                    VStack(spacing: 6) {
+                                        HStack(alignment: .bottom, spacing: 3) {
+                                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                                .fill(LinearGradient(colors: [FraxTheme.emerald, FraxTheme.emerald.opacity(0.65)], startPoint: .top, endPoint: .bottom))
+                                                .frame(width: 9, height: max(8, 62 * item.1))
+                                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                                .fill(LinearGradient(colors: [FraxTheme.goldLight, FraxTheme.coral.opacity(0.85)], startPoint: .top, endPoint: .bottom))
+                                                .frame(width: 9, height: max(6, 62 * item.2))
+                                        }
+                                        Text(item.0)
+                                            .font(FraxFont.medium(10))
+                                            .foregroundStyle(FraxTheme.inkSecondary)
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                }
+                            }
+                            .frame(height: 82)
+                        }
+                        .padding(18)
+                        .fraxGlassCard(cornerRadius: 22)
+                        .padding(.horizontal, 18)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .padding(.top, 8)
-                .padding(.bottom, 100)
+                .padding(.bottom, 118)
             }
         }
-        .sheet(item: $selectedTx) { tx in TransactionDetailSheet(transaction: tx) }
-        .sheet(isPresented: $showConnectionsSheet) { ConnectionsView() }
+    }
+
+    private var totalAssetHeroCard: some View {
+        let tier = store.wealthTierInfo
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                HStack(spacing: 7) {
+                    Image(systemName: "trophy.fill")
+                        .font(.system(size: 14))
+                        .foregroundStyle(FraxTheme.goldLight)
+                    Text("Total Aset")
+                        .font(FraxFont.medium(13))
+                        .foregroundStyle(FraxTheme.inkSecondary)
+                }
+                Spacer()
+                HStack(spacing: 5) {
+                    Text("🚀")
+                        .font(.system(size: 11))
+                    Text(tier.badge)
+                        .font(FraxFont.bold(11))
+                        .foregroundStyle(FraxTheme.goldGlow)
+                }
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5)
+                .background(FraxTheme.gold.opacity(0.16), in: Capsule())
+                .overlay(Capsule().stroke(FraxTheme.goldLight.opacity(0.42), lineWidth: 0.9))
+            }
+
+            Text(formatIDR(store.totalBalance, masked: store.hideBalances))
+                .font(FraxFont.extraBold(34))
+                .monospacedDigit()
+                .foregroundStyle(
+                    LinearGradient(
+                        colors: [FraxTheme.goldGlow, FraxTheme.goldLight, FraxTheme.roseShimmer.opacity(0.92)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+                .minimumScaleFactor(0.65)
+                .lineLimit(1)
+
+            // Wealth Tier Progress Bar with glowing tip (exact Savvr signature!)
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.08))
+                    Capsule()
+                        .fill(
+                            LinearGradient(
+                                colors: [FraxTheme.roseShimmer, FraxTheme.goldLight, FraxTheme.goldGlow],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .frame(width: max(22, geo.size.width * tier.progress))
+                        .shadow(color: FraxTheme.goldLight.opacity(0.45), radius: 6, y: 0)
+                }
+            }
+            .frame(height: 10)
+
+            HStack {
+                Text(tier.startLabel)
+                    .font(FraxFont.medium(11))
+                    .foregroundStyle(FraxTheme.inkSecondary)
+                Spacer()
+                Text(tier.remainingLabel)
+                    .font(FraxFont.semiBold(11))
+                    .foregroundStyle(FraxTheme.inkPrimary.opacity(0.9))
+                Spacer()
+                HStack(spacing: 4) {
+                    Text("💰")
+                        .font(.system(size: 11))
+                    Text(tier.nextTier)
+                        .font(FraxFont.bold(11))
+                        .foregroundStyle(FraxTheme.goldLight)
+                }
+            }
+        }
+        .padding(18)
+        .fraxGlassCard(cornerRadius: 24, glow: FraxTheme.goldLight)
+        .padding(.horizontal, 18)
+    }
+
+    private var safeToSpendHeroCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("Safe-to-Spend Harian", systemImage: "shield.lefthalf.filled")
+                    .font(FraxFont.medium(13))
+                    .foregroundStyle(FraxTheme.inkSecondary)
+                Spacer()
+                Text("50 / 30 / 20")
+                    .font(FraxFont.bold(11))
+                    .foregroundStyle(FraxTheme.obsidian)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(FraxTheme.goldLight, in: Capsule())
+            }
+            Text(formatIDR(store.dailySafeToSpend, masked: store.hideBalances))
+                .font(FraxFont.extraBold(34))
+                .monospacedDigit()
+                .foregroundStyle(FraxTheme.emerald)
+                .minimumScaleFactor(0.7).lineLimit(1)
+            Spacer(minLength: 4)
+            Text("Sisa dana aman dibelanjakan hari ini setelah mengamankan seluruh tagihan rutin bulanan.")
+                .font(FraxFont.regular(12))
+                .foregroundStyle(FraxTheme.inkSecondary)
+                .lineLimit(2)
+        }
+        .padding(18)
+        .fraxGlassCard(cornerRadius: 24, glow: FraxTheme.emerald)
+        .padding(.horizontal, 18)
+    }
+
+    private var subscriptionHeroCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("Tagihan & Langganan", systemImage: "calendar.badge.clock")
+                    .font(FraxFont.medium(13))
+                    .foregroundStyle(FraxTheme.inkSecondary)
+                Spacer()
+                Text("\(store.subscriptions.count) Aktif")
+                    .font(FraxFont.bold(11))
+                    .foregroundStyle(FraxTheme.goldGlow)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(FraxTheme.gold.opacity(0.16), in: Capsule())
+            }
+            Text(formatIDR(store.monthlySubscriptionTotal, masked: store.hideBalances))
+                .font(FraxFont.extraBold(34))
+                .monospacedDigit()
+                .foregroundStyle(FraxTheme.inkPrimary)
+            Spacer(minLength: 4)
+            Text("Pengingat H-1 otomatis aktif untuk ChatGPT, Netflix, PLN & Spotify.")
+                .font(FraxFont.regular(12))
+                .foregroundStyle(FraxTheme.inkSecondary)
+        }
+        .padding(18)
+        .fraxGlassCard(cornerRadius: 24, glow: FraxTheme.gold)
+        .padding(.horizontal, 18)
+    }
+
+    private var creditLimitHeroCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Limit Kartu Kredit Tersedia", systemImage: "creditcard.fill")
+                .font(FraxFont.medium(13))
+                .foregroundStyle(FraxTheme.inkSecondary)
+            Text(formatIDR(max(0, store.totalCreditLimit - store.totalCreditUsed), masked: store.hideBalances))
+                .font(FraxFont.extraBold(34))
+                .monospacedDigit()
+                .foregroundStyle(FraxTheme.inkPrimary)
+                .minimumScaleFactor(0.7).lineLimit(1)
+            Spacer(minLength: 4)
+            Text("Terpakai \(formatCompactIDR(store.totalCreditUsed)) dari total limit \(formatCompactIDR(store.totalCreditLimit)).")
+                .font(FraxFont.regular(12))
+                .foregroundStyle(FraxTheme.inkSecondary)
+        }
+        .padding(18)
+        .fraxGlassCard(cornerRadius: 24, glow: Color(hex: "3B82F6"))
+        .padding(.horizontal, 18)
+    }
+
+    private func metricMiniTile(icon: String, iconColor: Color, label: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(iconColor)
+                Text(label)
+                    .font(FraxFont.medium(11))
+                    .foregroundStyle(FraxTheme.inkSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            Text(value)
+                .font(FraxFont.extraBold(17))
+                .monospacedDigit()
+                .foregroundStyle(FraxTheme.inkPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 14)
+        .fraxGlassCard(cornerRadius: 18)
     }
 }

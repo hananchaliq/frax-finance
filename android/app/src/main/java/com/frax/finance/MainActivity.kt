@@ -11,19 +11,15 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,6 +27,8 @@ import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.frax.finance.theme.FraxColors
+import com.frax.finance.theme.FraxDarkColorScheme
+import com.frax.finance.theme.FraxTypography
 import com.frax.finance.ui.*
 import com.frax.finance.viewmodel.FraxViewModel
 
@@ -38,138 +36,108 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
         )
         setContent {
             val vm: FraxViewModel = viewModel()
             val ciShowcase = intent?.getBooleanExtra("ci_showcase", false) ?: false
             val ciTab = intent?.getIntExtra("ci_tab", 0) ?: 0
+            val ciSubTab = intent?.getIntExtra("ci_sub_tab", 0) ?: 0
             val ciAddCard = intent?.getBooleanExtra("ci_add_card", false) ?: false
+            val ciModal = intent?.getStringExtra("ci_modal")
+
             LaunchedEffect(ciShowcase) {
                 if (ciShowcase) vm.enableCiShowcase()
             }
+
             val state by vm.state.collectAsState()
             var selectedTab by remember { mutableIntStateOf(ciTab) }
-            var showSpeedDial by remember { mutableStateOf(false) }
-            var quickEntryMode by remember { mutableStateOf<Int?>(null) }
-            var showConnections by remember { mutableStateOf(false) }
+            var showLainnya by remember { mutableStateOf(ciModal == "lainnya") }
+            var activeModal by remember { mutableStateOf(ciModal?.takeIf { it != "lainnya" }) }
 
-            MaterialTheme(typography = com.frax.finance.theme.FraxTypography) {
-                Surface(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars), color = FraxColors.Pearl) {
+            MaterialTheme(colorScheme = FraxDarkColorScheme, typography = FraxTypography) {
+                Surface(
+                    modifier = Modifier.fillMaxSize().background(FraxColors.Canvas).windowInsetsPadding(WindowInsets.systemBars),
+                    color = FraxColors.Canvas
+                ) {
                     if (state.user == null) {
                         AuthScreen(vm = vm)
                     } else if (state.faceIdEnabled && !state.isBiometricUnlocked) {
-                        Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Icon(Icons.Default.Fingerprint, contentDescription = null, tint = FraxColors.Gold, modifier = Modifier.size(64.dp))
+                        Column(modifier = Modifier.fillMaxSize().background(FraxColors.Canvas), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Icon(Icons.Default.Fingerprint, contentDescription = null, tint = FraxColors.GoldLight, modifier = Modifier.size(64.dp))
                             Spacer(Modifier.height(14.dp))
-                            Text("Brankas Frax Terkunci", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = FraxColors.Obsidian)
+                            Text("Brankas Frax Terkunci", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
                             Spacer(Modifier.height(14.dp))
                             Button(onClick = { vm.unlockBiometric() }, shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = FraxColors.GoldLight, contentColor = FraxColors.Obsidian)) {
                                 Text("Buka Brankas", fontWeight = FontWeight.Bold)
                             }
                         }
                     } else {
-                        Box(modifier = Modifier.fillMaxSize()) {
+                        Box(modifier = Modifier.fillMaxSize().background(FraxColors.Canvas)) {
                             when (selectedTab) {
                                 0 -> HomeScreen(
                                     state = state,
                                     vm = vm,
-                                    onNavigateWallet = { selectedTab = 1 },
-                                    onNavigateAnalytics = { selectedTab = 3 },
-                                    onOpenQuickEntry = { quickEntryMode = 0 },
-                                    onOpenConnections = { showConnections = true }
+                                    onOpenSearch = { selectedTab = 2 },
+                                    onOpenNotifications = { activeModal = "kalender" },
+                                    onOpenConnections = { activeModal = "connections" },
+                                    onOpenSettings = { activeModal = "settings" },
+                                    onOpenLaporan = { activeModal = "laporan" }
                                 )
-                                1 -> WalletScreen(state = state, vm = vm, onNavigateCalendar = { selectedTab = 2 }, initialOpenAddCard = ciAddCard)
-                                2 -> CalendarScreen(state = state, vm = vm)
-                                else -> AnalyticsScreen(state = state, vm = vm)
+                                1 -> WalletScreen(
+                                    state = state,
+                                    vm = vm,
+                                    initialSubTab = ciSubTab,
+                                    initialOpenAddCard = ciAddCard,
+                                    onNavigateCalendar = { activeModal = "kalender" }
+                                )
+                                else -> TransactionsScreen(
+                                    state = state,
+                                    onOpenAddTx = { activeModal = "quick_entry" }
+                                )
                             }
 
-                            // Speed-Dial Menu above bottom-right
-                            Column(
-                                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 84.dp),
-                                horizontalAlignment = Alignment.End,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            // Dim backdrop + Exact Savvr 3x4 "Lainnya" Bottom Drawer
+                            AnimatedVisibility(visible = showLainnya, enter = fadeIn(), exit = fadeOut()) {
+                                Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable { showLainnya = false })
+                            }
+                            AnimatedVisibility(
+                                visible = showLainnya,
+                                enter = slideInVertically { it } + fadeIn(),
+                                exit = slideOutVertically { it } + fadeOut(),
+                                modifier = Modifier.align(Alignment.BottomCenter)
                             ) {
-                                AnimatedVisibility(visible = showSpeedDial, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
-                                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        SpeedDialPill("Asisten Suara", Icons.Default.Mic) { showSpeedDial = false; quickEntryMode = 1 }
-                                        SpeedDialPill("Foto Nota", Icons.Default.CameraAlt) { showSpeedDial = false; quickEntryMode = 2 }
-                                        SpeedDialPill("Input Manual", Icons.Default.Edit) { showSpeedDial = false; quickEntryMode = 0 }
-                                    }
-                                }
+                                LainnyaBottomDrawer(
+                                    onOpenWallet = { showLainnya = false; selectedTab = 1 },
+                                    onOpenModal = { modal -> showLainnya = false; activeModal = modal }
+                                )
                             }
 
-                            // Bottom Bar: iOS-identical Floating Liquid Glass NavBar + Squircle '+' FAB
-                            Row(
-                                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                FraxLiquidNavBar(
+                            // Exact Savvr Floating Liquid Glass Dock with Center Protruding '+' Circle
+                            if (!showLainnya) {
+                                FraxSavvrBottomDock(
                                     selectedTab = selectedTab,
-                                    items = listOf(
-                                        "Beranda" to Icons.Default.Home,
-                                        "Kartu" to Icons.Default.AccountBalanceWallet,
-                                        "Tagihan" to Icons.Default.ReceiptLong,
-                                        "Analitik" to Icons.Default.BarChart
-                                    ),
-                                    onSelect = { selectedTab = it },
-                                    modifier = Modifier.weight(1f)
+                                    lainnyaOpen = showLainnya,
+                                    onSelectTab = { selectedTab = it },
+                                    onOpenLainnya = { showLainnya = true },
+                                    onOpenAddTx = { activeModal = "quick_entry" },
+                                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 10.dp)
                                 )
-
-                                Box(
-                                    modifier = Modifier
-                                        .size(58.dp)
-                                        .shadow(14.dp, RoundedCornerShape(20.dp))
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(
-                                            if (showSpeedDial) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(FraxColors.Obsidian, FraxColors.Obsidian))
-                                            else androidx.compose.ui.graphics.Brush.linearGradient(listOf(FraxColors.GoldLight, FraxColors.Gold))
-                                        )
-                                        .border(1.dp, if (showSpeedDial) FraxColors.Gold.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
-                                        .clickable { showSpeedDial = !showSpeedDial },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = if (showSpeedDial) Icons.Default.Close else Icons.Default.Add,
-                                        contentDescription = "Catat",
-                                        tint = if (showSpeedDial) Color.White else FraxColors.Obsidian
-                                    )
-                                }
                             }
                         }
 
-                        quickEntryMode?.let { mode ->
-                            QuickEntryDialog(initialMode = mode, state = state, vm = vm, onDismiss = { quickEntryMode = null })
-                        }
-
-                        if (showConnections) {
-                            ConnectionsDialog(state = state, vm = vm, onDismiss = { showConnections = false })
+                        when (activeModal) {
+                            "quick_entry" -> QuickEntryDialog(0, state, vm) { activeModal = null }
+                            "laporan" -> LaporanModalScreen(state) { activeModal = null }
+                            "kalender" -> CalendarModalScreen(state, vm) { activeModal = null }
+                            "ai" -> FraxAIChatModalScreen(state, vm) { activeModal = null }
+                            "settings" -> SettingsModalScreen(state, vm, onOpenConnections = { activeModal = "connections" }) { activeModal = null }
+                            "connections" -> ConnectionsDialog(state, vm) { activeModal = null }
                         }
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun SpeedDialPill(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .shadow(8.dp, CircleShape)
-            .clip(CircleShape)
-            .background(FraxColors.Obsidian)
-            .border(1.dp, FraxColors.Gold.copy(alpha = 0.45f), CircleShape)
-            .clickable { onClick() }
-            .padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Box(modifier = Modifier.size(30.dp).clip(CircleShape).background(FraxColors.GoldLight), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = FraxColors.Obsidian, modifier = Modifier.size(16.dp))
-        }
-        Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
     }
 }

@@ -33,7 +33,7 @@ struct TransactionDetailSheet: View {
                         Text("Sumber Dana").font(.caption).foregroundStyle(.secondary)
                     }
                     .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(FraxTheme.pearl, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .fraxGlassCard(cornerRadius: 18)
 
                     VStack(alignment: .leading, spacing: 8) {
                         Image(systemName: "tag.fill")
@@ -45,7 +45,7 @@ struct TransactionDetailSheet: View {
                         Text("Kategori").font(.caption).foregroundStyle(.secondary)
                     }
                     .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(FraxTheme.pearl, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .fraxGlassCard(cornerRadius: 18)
                 }
                 .padding(.horizontal)
 
@@ -58,7 +58,7 @@ struct TransactionDetailSheet: View {
                     Spacer()
                 }
                 .padding(14)
-                .background(FraxTheme.pearl, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .fraxGlassCard(cornerRadius: 18)
                 .padding(.horizontal)
 
                 if isEditing {

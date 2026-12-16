@@ -33,7 +33,7 @@ jobs:
           cp -r build/Release-iphoneos/Frax.app build/Payload/
           cd build && zip -r Frax-iOS.ipa Payload
 
-      - name: Build for iOS Simulator & Capture Real Screenshots
+      - name: Build for iOS Simulator & Capture 6 Real Savvr-Parity Screenshots
         working-directory: ios
         run: |
           mkdir -p screenshots
@@ -49,32 +49,38 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" simbuild/Debug-iphonesimulator/Frax.app
 
-          # 1. Clean Auth Launch
-          xcrun simctl launch "$UDID" com.frax.finance
-          sleep 3
-          xcrun simctl io "$UDID" screenshot screenshots/ios-auth.png
-          xcrun simctl terminate "$UDID" com.frax.finance || true
-
-          # 2. Home Vault Showcase
+          # 1. Savvr-Parity Beranda (Total Aset Champion + Forecasting + Floating Liquid Glass Dock)
           xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase
           sleep 3
           xcrun simctl io "$UDID" screenshot screenshots/ios-home.png
           xcrun simctl terminate "$UDID" com.frax.finance || true
 
-          # 3. Stacked EMV Gold-Chip Cards Showcase
+          # 2. Dompet (3-Segment Switch + Stacked EMV Gold-Chip Cards + CDN Subscriptions)
           xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestWalletTab
           sleep 3
           xcrun simctl io "$UDID" screenshot screenshots/ios-wallet.png
           xcrun simctl terminate "$UDID" com.frax.finance || true
 
-          # 4. Overhauled Tambah Kartu Sheet Showcase
+          # 3. Overhauled Dark Liquid Glass Tambah Kartu
           xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestWalletTab -UITestAddCard
           sleep 3
           xcrun simctl io "$UDID" screenshot screenshots/ios-add-card.png
           xcrun simctl terminate "$UDID" com.frax.finance || true
 
-          # 5. Calendar with CDN Brand Subscription Icons & Reminders
-          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestCalendarTab
+          # 4. Transaksi + Savvr 3x4 Lainnya Liquid Glass Drawer
+          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestTransactionsTab -UITestLainnya
+          sleep 3
+          xcrun simctl io "$UDID" screenshot screenshots/ios-lainnya.png
+          xcrun simctl terminate "$UDID" com.frax.finance || true
+
+          # 5. Laporan Kesehatan Keuangan (/100 Ring + Peringatan + Insight + Net Worth)
+          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestLaporanSheet
+          sleep 3
+          xcrun simctl io "$UDID" screenshot screenshots/ios-laporan.png
+          xcrun simctl terminate "$UDID" com.frax.finance || true
+
+          # 6. Kalender Dark OLED + Real CDN Icons + Pengingat H-1
+          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestCalendarSheet
           sleep 4
           xcrun simctl io "$UDID" screenshot screenshots/ios-calendar.png
 

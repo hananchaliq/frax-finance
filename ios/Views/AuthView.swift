@@ -14,98 +14,71 @@ struct AuthView: View {
 
     var body: some View {
         ZStack {
-            FraxTheme.pearl.ignoresSafeArea()
+            FraxTheme.canvas.ignoresSafeArea()
 
-            ScrollView {
-                VStack(spacing: 24) {
-                    Spacer().frame(height: 24)
+            // Soft luxury champagne-gold top aura
+            RadialGradient(
+                colors: [FraxTheme.goldLight.opacity(0.14), Color.clear],
+                center: .top,
+                startRadius: 20,
+                endRadius: 340
+            )
+            .ignoresSafeArea()
 
-                    // Luxury Brand Emblem
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 28, style: .continuous)
-                            .fill(FraxTheme.obsidian)
-                            .frame(width: 84, height: 84)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                                    .stroke(FraxTheme.gold, lineWidth: 1.5)
-                            )
-                            .shadow(color: FraxTheme.obsidian.opacity(0.25), radius: 16, x: 0, y: 10)
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 22) {
+                    Spacer().frame(height: 28)
 
-                        Text("F")
-                            .font(FraxFont.extraBold(42))
-                            .foregroundStyle(
-                                LinearGradient(colors: [FraxTheme.goldLight, FraxTheme.gold], startPoint: .top, endPoint: .bottom)
-                            )
-                    }
+                    // Real Sculpted Liquid Glass Brand AppIcon
+                    Image("frax_brand_icon")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 92, height: 92)
+                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                .stroke(
+                                    LinearGradient(colors: [Color.white.opacity(0.35), FraxTheme.goldLight.opacity(0.65)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                                    lineWidth: 1.2
+                                )
+                        )
+                        .shadow(color: FraxTheme.goldLight.opacity(0.28), radius: 22, x: 0, y: 10)
 
                     VStack(spacing: 6) {
                         Text("Frax")
                             .font(FraxFont.extraBold(34))
-                            .foregroundStyle(FraxTheme.obsidian)
-                        Text("Private Wealth & Real-Time Vault")
+                            .foregroundStyle(FraxTheme.inkPrimary)
+                        Text("Private Wealth & Liquid Glass Vault")
                             .font(FraxFont.medium(14))
-                            .foregroundStyle(FraxTheme.mutedInk)
+                            .foregroundStyle(FraxTheme.inkSecondary)
                     }
 
-                    // 30% Obsidian Auth Card (Guaranteed High Contrast!)
-                    VStack(spacing: 16) {
-                        // Custom High-Contrast Segmented Pill (replaces unreadable system Picker on dark card)
+                    // Liquid Glass Auth Card
+                    VStack(spacing: 14) {
                         HStack(spacing: 4) {
-                            Button {
-                                UISelectionFeedbackGenerator().selectionChanged()
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { isRegister = true }
-                            } label: {
-                                Text("Buat Brankas")
-                                    .font(FraxFont.bold(14))
-                                    .foregroundStyle(isRegister ? FraxTheme.obsidian : Color.white.opacity(0.72))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 10)
-                                    .background(isRegister ? FraxTheme.goldLight : Color.clear, in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-
-                            Button {
-                                UISelectionFeedbackGenerator().selectionChanged()
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { isRegister = false }
-                            } label: {
-                                Text("Masuk")
-                                    .font(FraxFont.bold(14))
-                                    .foregroundStyle(!isRegister ? FraxTheme.obsidian : Color.white.opacity(0.72))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 10)
-                                    .background(!isRegister ? FraxTheme.goldLight : Color.clear, in: Capsule())
-                            }
-                            .buttonStyle(.plain)
+                            authModePill("Buat Brankas", active: isRegister) { isRegister = true }
+                            authModePill("Masuk", active: !isRegister) { isRegister = false }
                         }
                         .padding(4)
-                        .background(Color.white.opacity(0.1), in: Capsule())
+                        .background(Color.white.opacity(0.07), in: Capsule())
 
                         if isRegister {
-                            TextField("", text: $name, prompt: Text("Nama Tampilan").foregroundStyle(Color.white.opacity(0.55)))
-                                .padding(14)
-                                .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                .foregroundStyle(.white)
-                                .tint(FraxTheme.goldLight)
+                            glassField(prompt: "Nama Tampilan", text: $name)
                         }
 
-                        TextField("", text: $email, prompt: Text("Email").foregroundStyle(Color.white.opacity(0.55)))
-                            .keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .padding(14)
-                            .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .foregroundStyle(.white)
-                            .tint(FraxTheme.goldLight)
+                        glassField(prompt: "Email", text: $email, isEmail: true)
 
-                        SecureField("", text: $password, prompt: Text("Kata Sandi Brankas").foregroundStyle(Color.white.opacity(0.55)))
-                            .padding(14)
-                            .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        SecureField("", text: $password, prompt: Text("Kata Sandi Brankas").foregroundStyle(Color.white.opacity(0.5)))
+                            .font(FraxFont.medium(15))
+                            .padding(15)
+                            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.12), lineWidth: 0.8))
                             .foregroundStyle(.white)
                             .tint(FraxTheme.goldLight)
 
                         if let errorMsg {
                             Text(errorMsg)
-                                .font(.caption)
+                                .font(FraxFont.medium(12))
                                 .foregroundStyle(Color(hex: "FCA5A5"))
                         }
 
@@ -117,33 +90,29 @@ struct AuthView: View {
                                 .font(FraxFont.bold(15))
                                 .foregroundStyle(FraxTheme.obsidian)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 15)
+                                .padding(.vertical, 16)
                                 .background(
-                                    LinearGradient(colors: [FraxTheme.goldLight, FraxTheme.gold], startPoint: .leading, endPoint: .trailing),
+                                    LinearGradient(colors: [FraxTheme.goldGlow, FraxTheme.goldLight, FraxTheme.gold], startPoint: .leading, endPoint: .trailing),
                                     in: Capsule()
                                 )
+                                .shadow(color: FraxTheme.goldLight.opacity(0.32), radius: 12, y: 4)
                         }
                         .buttonStyle(.plain)
                     }
                     .padding(22)
-                    .background(FraxTheme.obsidian, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 28, style: .continuous)
-                            .stroke(FraxTheme.gold.opacity(0.35), lineWidth: 1)
-                    )
+                    .fraxGlassCard(cornerRadius: 28, glow: FraxTheme.goldLight)
                     .padding(.horizontal, 20)
 
-                    // Cross-Device Restore (iOS <-> Android)
+                    // Cross-Device Restore Pill (iOS <-> Android)
                     Button {
                         showRestoreSheet = true
                     } label: {
                         Label("Pindah HP? Pulihkan Vault Terenkripsi (FRAX1)", systemImage: "arrow.triangle.2.circlepath.circle.fill")
                             .font(FraxFont.semiBold(13))
-                            .foregroundStyle(FraxTheme.obsidian)
+                            .foregroundStyle(FraxTheme.goldLight)
                             .padding(.horizontal, 18)
-                            .padding(.vertical, 12)
-                            .background(Color.white, in: Capsule())
-                            .overlay(Capsule().stroke(FraxTheme.gold.opacity(0.5), lineWidth: 1))
+                            .padding(.vertical, 13)
+                            .fraxGlassCard(cornerRadius: 24)
                     }
                     .buttonStyle(.plain)
                 }
@@ -154,8 +123,7 @@ struct AuthView: View {
             NavigationStack {
                 Form {
                     Section("Token Vault (FRAX1:...)") {
-                        TextEditor(text: $restoreToken)
-                            .frame(minHeight: 110)
+                        TextEditor(text: $restoreToken).frame(minHeight: 110)
                     }
                     Section("Passphrase Enkripsi") {
                         SecureField("Passphrase", text: $restorePassphrase)
@@ -174,10 +142,40 @@ struct AuthView: View {
                                 errorMsg = "Token atau passphrase tidak cocok."
                             }
                         }
+                        .foregroundStyle(FraxTheme.goldLight)
                     }
                 }
             }
+            .preferredColorScheme(.dark)
         }
+    }
+
+    private func authModePill(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { action() }
+        } label: {
+            Text(title)
+                .font(FraxFont.bold(14))
+                .foregroundStyle(active ? FraxTheme.obsidian : Color.white.opacity(0.68))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 11)
+                .background(active ? FraxTheme.goldLight : Color.clear, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func glassField(prompt: String, text: Binding<String>, isEmail: Bool = false) -> some View {
+        TextField("", text: text, prompt: Text(prompt).foregroundStyle(Color.white.opacity(0.5)))
+            .font(FraxFont.medium(15))
+            .keyboardType(isEmail ? .emailAddress : .default)
+            .textInputAutocapitalization(isEmail ? .never : .words)
+            .autocorrectionDisabled(isEmail)
+            .padding(15)
+            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.12), lineWidth: 0.8))
+            .foregroundStyle(.white)
+            .tint(FraxTheme.goldLight)
     }
 
     private func submit() {
