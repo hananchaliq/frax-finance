@@ -8,15 +8,14 @@ struct AuthView: View {
     @EnvironmentObject var store: FraxStore
 
     @State private var activeStory: Int = 0
-    @State private var cardDragX: CGFloat = 0
-    @State private var cardDragY: CGFloat = 0
     @State private var cardIndex: Int = 0
-    @State private var heroReady: Bool = false
+    @State private var isShowcaseFlipped: Bool = false
     @State private var showAuthSheet: Bool = false
     @State private var authSheetRegister: Bool = true
     @State private var showGuideSheet: Bool = false
 
     private struct WelcomeCardData {
+        let shortPill: String
         let institution: String
         let label: String
         let last4: String
@@ -24,14 +23,54 @@ struct AuthView: View {
         let balance: Double
         let assetName: String
         let badge: String
+        let startHex: String
+        let endHex: String
     }
 
     private let showcaseCards: [WelcomeCardData] = [
-        WelcomeCardData(institution: "Mandiri Livin' Gold", label: "Tabungan Utama", last4: "9012", type: .bank, balance: 18_500_000, assetName: "card_mandiri_gold", badge: "VISA"),
-        WelcomeCardData(institution: "BCA Prioritas", label: "Private Vault", last4: "4821", type: .bank, balance: 34_200_000, assetName: "card_bca_prioritas", badge: "VISA"),
-        WelcomeCardData(institution: "Bank NTT", label: "Tabungan Flobamora", last4: "7734", type: .bank, balance: 7_840_000, assetName: "card_bank_ntt", badge: "GPN"),
-        WelcomeCardData(institution: "Shopee Pay", label: "Dompet Harian", last4: "3319", type: .ewallet, balance: 2_450_000, assetName: "card_shopeepay", badge: "QRIS")
+        WelcomeCardData(shortPill: "Mandiri", institution: "Mandiri Livin' Gold", label: "Tabungan Utama", last4: "9012", type: .bank, balance: 18_500_000, assetName: "card_mandiri_gold", badge: "VISA", startHex: "003D79", endHex: "FFB81C"),
+        WelcomeCardData(shortPill: "BCA", institution: "BCA Prioritas", label: "Private Vault", last4: "4821", type: .bank, balance: 34_200_000, assetName: "card_bca_prioritas", badge: "VISA", startHex: "0C0E14", endHex: "C9A24D"),
+        WelcomeCardData(shortPill: "Bank NTT", institution: "Bank NTT", label: "Tabungan Flobamora", last4: "7734", type: .bank, balance: 7_840_000, assetName: "card_bank_ntt", badge: "GPN", startHex: "00264D", endHex: "FFD100"),
+        WelcomeCardData(shortPill: "ShopeePay", institution: "Shopee Pay", label: "Dompet Harian", last4: "3319", type: .ewallet, balance: 2_450_000, assetName: "card_shopeepay", badge: "QRIS", startHex: "EE4D2D", endHex: "FF7337")
     ]
+
+    private func previewAccount(for card: WelcomeCardData) -> WalletAccount {
+        WalletAccount(
+            id: UUID(),
+            name: card.label,
+            institution: card.institution,
+            type: card.type,
+            finish: .brand,
+            last4: card.last4,
+            balance: card.balance,
+            startHex: card.startHex,
+            endHex: card.endHex,
+            assetName: card.assetName,
+            networkBadge: card.badge,
+            hasEmvChip: true,
+            customImageData: nil,
+            isConnected: true,
+            lastSyncedAt: Date()
+        )
+    }
+
+    private var previewMetrics: AccountCardMetrics {
+        AccountCardMetrics(
+            totalIncome: 14_850_000,
+            totalExpense: 4_320_000,
+            netFlow: 10_530_000,
+            dailyBuckets: [
+                CashflowBucket(id: "d1", label: "Sen", income: 4_200_000, expense: 480_000),
+                CashflowBucket(id: "d2", label: "Sel", income: 0, expense: 620_000),
+                CashflowBucket(id: "d3", label: "Rab", income: 2_500_000, expense: 910_000),
+                CashflowBucket(id: "d4", label: "Kam", income: 0, expense: 540_000),
+                CashflowBucket(id: "d5", label: "Jum", income: 5_400_000, expense: 820_000),
+                CashflowBucket(id: "d6", label: "Sab", income: 1_250_000, expense: 610_000),
+                CashflowBucket(id: "d7", label: "Min", income: 1_500_000, expense: 340_000)
+            ],
+            recentTransactions: []
+        )
+    }
 
     private let stories: [(headline: String, subtitle: String, pill: String)] = [
         ("Semua Kartumu.\nSatu Brankas Hidup.", "Kartu 3D berketebalan nyata dari 59+ bank resmi — balik 180° untuk lihat grafik arus kas terukir.", "Kartu 3D & Grafik ATM"),
@@ -97,127 +136,114 @@ struct AuthView: View {
 
                 Spacer(minLength: 8)
 
-                // 2. INTERACTIVE 3D THICK PHYSICAL CARD STAGE (Drag to Tilt / Swipe to Switch Real Official Bank Cards!)
-                VStack(spacing: 14) {
+                // 2. TRUE HARDWARE-ACCELERATED SCENEKIT PBR 3D PHYSICAL CARD STAGE!
+                // Real solid CNC-milled 24K gold edges + CoreMotion gyro + interactive 3D finger orbit + 180° flip + instant bank switcher!
+                let front = showcaseCards[cardIndex % showcaseCards.count]
+                VStack(spacing: 10) {
                     ZStack {
                         // Subtle watchmaker concentric arc backdrop
                         Circle()
-                            .stroke(FraxTheme.gold.opacity(0.18), lineWidth: 1)
-                            .frame(width: 280, height: 280)
+                            .stroke(FraxTheme.gold.opacity(0.20), lineWidth: 1)
+                            .frame(width: 248, height: 248)
                         Circle()
                             .stroke(FraxTheme.hairline, style: StrokeStyle(lineWidth: 0.8, dash: [4, 6]))
-                            .frame(width: 332, height: 332)
+                            .frame(width: 298, height: 298)
 
-                        // Back card 2 (peeking cleanly behind)
-                        let back2 = showcaseCards[(cardIndex + 2) % showcaseCards.count]
-                        CardTemplateView(
-                            institution: back2.institution,
-                            label: back2.label,
-                            last4: back2.last4,
-                            type: back2.type,
-                            finish: .brand,
-                            balance: back2.balance,
-                            assetName: back2.assetName,
-                            networkBadge: back2.badge,
-                            hasEmvChip: true,
-                            customImageData: nil,
-                            masked: false,
-                            cardHeight: 196
-                        )
-                        .scaleEffect(0.84)
-                        .rotationEffect(.degrees(heroReady ? -7 : 0))
-                        .offset(x: heroReady ? -16 : 0, y: heroReady ? -28 : 0)
-                        .opacity(0.75)
+                        // Soft grounded 3D contact shadow beneath levitating solid card
+                        Ellipse()
+                            .fill(FraxTheme.obsidian.opacity(0.22))
+                            .frame(width: 240, height: 18)
+                            .blur(radius: 11)
+                            .offset(y: 108)
 
-                        // Back card 1
-                        let back1 = showcaseCards[(cardIndex + 1) % showcaseCards.count]
-                        CardTemplateView(
-                            institution: back1.institution,
-                            label: back1.label,
-                            last4: back1.last4,
-                            type: back1.type,
-                            finish: .brand,
-                            balance: back1.balance,
-                            assetName: back1.assetName,
-                            networkBadge: back1.badge,
-                            hasEmvChip: true,
-                            customImageData: nil,
-                            masked: false,
-                            cardHeight: 196
-                        )
-                        .scaleEffect(0.92)
-                        .rotationEffect(.degrees(heroReady ? 4.5 : 0))
-                        .offset(x: heroReady ? 14 : 0, y: heroReady ? -14 : 0)
-                        .opacity(0.90)
-
-                        // Interactive Foreground Physical 3D Thick Card
-                        let front = showcaseCards[cardIndex % showcaseCards.count]
-                        CardTemplateView(
-                            institution: front.institution,
-                            label: front.label,
-                            last4: front.last4,
-                            type: front.type,
-                            finish: .brand,
-                            balance: front.balance,
-                            assetName: front.assetName,
-                            networkBadge: front.badge,
-                            hasEmvChip: true,
-                            customImageData: nil,
-                            masked: false,
-                            cardHeight: 196,
-                            sheenOffset: cardDragX * 0.8
-                        )
-                        .rotation3DEffect(.degrees(Double(cardDragX) / 10.0), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
-                        .rotation3DEffect(.degrees(Double(-cardDragY) / 14.0), axis: (x: 1, y: 0, z: 0), perspective: 0.45)
-                        .offset(x: cardDragX * 0.45, y: heroReady ? 10 : 40)
-                        .gesture(
-                            DragGesture()
-                                .onChanged { v in
-                                    withAnimation(.interactiveSpring(response: 0.16, dampingFraction: 0.8)) {
-                                        cardDragX = max(-110, min(110, v.translation.width))
-                                        cardDragY = max(-45, min(45, v.translation.height))
-                                    }
+                        FraxReal3DCardView(
+                            frontView: CardTemplateView(
+                                institution: front.institution,
+                                label: front.label,
+                                last4: front.last4,
+                                type: front.type,
+                                finish: .brand,
+                                balance: front.balance,
+                                assetName: front.assetName,
+                                networkBadge: front.badge,
+                                hasEmvChip: true,
+                                customImageData: nil,
+                                masked: false,
+                                showFlipCue: true,
+                                cardHeight: 216,
+                                includeThickness: false
+                            ),
+                            backView: CardBackAnalyticsView(
+                                account: previewAccount(for: front),
+                                metrics: previewMetrics,
+                                masked: false,
+                                cardHeight: 216,
+                                includeThickness: false
+                            ),
+                            renderKey: "welcome_\(front.assetName)_\(cardIndex)",
+                            isFlipped: $isShowcaseFlipped,
+                            initialPitch: -0.14,
+                            initialYaw: 0.28,
+                            edgeColorHex: "DFBE6F",
+                            enableGyro: true,
+                            onTapCard: {
+                                isShowcaseFlipped.toggle()
+                            },
+                            onSwipeSwitch: { delta in
+                                withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+                                    cardIndex = (cardIndex + delta + showcaseCards.count) % showcaseCards.count
+                                    activeStory = cardIndex % stories.count
+                                    isShowcaseFlipped = false
                                 }
-                                .onEnded { v in
-                                    if abs(v.translation.width) > 65 {
-                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                        withAnimation(.spring(response: 0.44, dampingFraction: 0.78)) {
-                                            cardIndex = (cardIndex + 1) % showcaseCards.count
-                                            activeStory = (activeStory + 1) % stories.count
-                                            cardDragX = 0; cardDragY = 0
-                                        }
-                                    } else {
-                                        withAnimation(.spring(response: 0.36, dampingFraction: 0.72)) {
-                                            cardDragX = 0; cardDragY = 0
-                                        }
-                                    }
-                                }
-                        )
-                        .onTapGesture {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            withAnimation(.spring(response: 0.44, dampingFraction: 0.78)) {
-                                cardIndex = (cardIndex + 1) % showcaseCards.count
-                                activeStory = (activeStory + 1) % stories.count
                             }
-                        }
+                        )
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 246)
                     }
-                    .padding(.horizontal, 26)
-                    .frame(height: 244)
-                    .padding(.top, 10)
 
-                    // Interactive Card Switcher Cue Pill
-                    HStack(spacing: 6) {
-                        Image(systemName: "hand.draw.fill")
-                            .font(.system(size: 10.5, weight: .bold))
-                            .foregroundStyle(FraxTheme.goldDeep)
-                        Text("Geser atau ketuk kartu untuk ganti bank resmi")
-                            .font(FraxFont.medium(11))
-                            .foregroundStyle(FraxTheme.inkSecondary)
+                    // 4 Tactile Clickable Official Bank Switcher Pills + Instant 180° Flip Toggle!
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 7) {
+                            ForEach(Array(showcaseCards.enumerated()), id: \.offset) { idx, card in
+                                let active = idx == (cardIndex % showcaseCards.count)
+                                Button {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+                                        cardIndex = idx
+                                        activeStory = idx % stories.count
+                                        isShowcaseFlipped = false
+                                    }
+                                } label: {
+                                    Text(card.shortPill)
+                                        .font(active ? FraxFont.bold(11.5) : FraxFont.medium(11.5))
+                                        .foregroundStyle(active ? FraxTheme.goldLight : FraxTheme.inkSecondary)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 6.5)
+                                        .background(active ? FraxTheme.darkCard : FraxTheme.surface, in: Capsule())
+                                        .overlay(Capsule().stroke(active ? FraxTheme.goldLight.opacity(0.55) : FraxTheme.hairline, lineWidth: 0.85))
+                                }
+                                .buttonStyle(FraxTactileButtonStyle())
+                            }
+
+                            Button {
+                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                isShowcaseFlipped.toggle()
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "arrow.triangle.2.circlepath")
+                                        .font(.system(size: 10, weight: .bold))
+                                    Text(isShowcaseFlipped ? "Depan" : "180°")
+                                        .font(FraxFont.bold(11.5))
+                                }
+                                .foregroundStyle(FraxTheme.obsidian)
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, 6.5)
+                                .background(FraxTheme.goldLight, in: Capsule())
+                            }
+                            .buttonStyle(FraxTactileButtonStyle())
+                        }
+                        .padding(.horizontal, 20)
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(FraxTheme.surface, in: Capsule())
-                    .overlay(Capsule().stroke(FraxTheme.hairline, lineWidth: 0.8))
                 }
 
                 Spacer(minLength: 10)
@@ -331,11 +357,6 @@ struct AuthView: View {
                 .fraxDarkCard(cornerRadius: 28)
                 .padding(.horizontal, 18)
                 .padding(.bottom, 16)
-            }
-        }
-        .onAppear {
-            withAnimation(.spring(response: 0.65, dampingFraction: 0.78)) {
-                heroReady = true
             }
         }
         .sheet(isPresented: $showAuthSheet) {

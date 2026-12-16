@@ -11,6 +11,7 @@ struct CardBackAnalyticsView: View {
     let masked: Bool
     var cardHeight: CGFloat = FRAX_CARD_HEIGHT
     var sheenOffset: CGFloat = 0
+    var includeThickness: Bool = true
 
     private var resolvedAsset: String {
         account.finish.overrideAssetName ?? account.assetName
@@ -209,19 +210,19 @@ struct CardBackAnalyticsView: View {
                 )
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: includeThickness ? 21 : 0, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 21, style: .continuous)
+            RoundedRectangle(cornerRadius: includeThickness ? 21 : 0, style: .continuous)
                 .stroke(
                     LinearGradient(
                         colors: [Color.white.opacity(0.68), FraxTheme.goldLight.opacity(0.45), Color.white.opacity(0.14)],
                         startPoint: .top,
                         endPoint: .bottom
                     ),
-                    lineWidth: 1.25
+                    lineWidth: includeThickness ? 1.25 : 0
                 )
         )
-        .modifier(FraxCard3DThicknessModifier(thickness: 3.5, coreColor: FraxTheme.goldLight, sheenOffset: sheenOffset))
+        .modifier(FraxCard3DThicknessModifier(thickness: includeThickness ? 3.5 : 0, coreColor: FraxTheme.goldLight, sheenOffset: sheenOffset))
     }
 
     private func debossedMetricRow(label: String, value: String, color: Color) -> some View {
@@ -252,182 +253,216 @@ struct CardBackAnalyticsView: View {
     }
 }
 
-// MARK: - 2. Zero-Ghost-Touch, 2-Phase Lift-Up -> Advance Forward 3D Floating Card Popup!
-/// - Phase 1 (Lift Up out of wallet pocket) -> Phase 2 (Advance Forward to Center Screen with 3D Thickness!)
-/// - Drag finger slightly on the floating card for real interactive 3D tilt + gliding specular light!
-/// - Tap card 1x -> silky 180° Y-axis 3D flip (EXACT same 212pt size front & back!)
-/// - Tap outside card -> cleanly reverses back into wallet with ZERO ghost touches!
+// MARK: - 2. Zero-Ghost-Touch Hardware-Accelerated SceneKit PBR 3D Floating Card Showcase!
+/// - Real extruded solid 3D physical card mesh with CNC-milled brushed 24K gold thickness walls!
+/// - Drag finger anywhere on card for smooth 3D orbit, swipe left/right or tap ‹ › to switch cards, tap 1x to flip 180°!
+/// - Tap outside dark backdrop -> cleanly returns card to wallet with ZERO ghost touches!
 struct FloatingCard3DOverlay: View {
     @EnvironmentObject var store: FraxStore
-    let account: WalletAccount
+    let accounts: [WalletAccount]
+    @Binding var selectedAccountId: UUID?
     @Binding var isFlipped: Bool
     var onDismiss: () -> Void
-    var onEdit: () -> Void
-    var onCustomize: () -> Void
+    var onEdit: (WalletAccount) -> Void
+    var onCustomize: (WalletAccount) -> Void
 
     @State private var phase: Int = 0 // 0=hidden, 1=lifted up, 2=advanced center
-    @State private var dragTiltX: Double = 0
-    @State private var dragTiltY: Double = 0
-    @State private var sheenOffset: CGFloat = 0
     @State private var isDismissing: Bool = false
 
-    private var flipAngle: Double { isFlipped ? 180 : 0 }
+    private var currentIndex: Int {
+        guard let id = selectedAccountId,
+              let idx = accounts.firstIndex(where: { $0.id == id }) else { return 0 }
+        return idx
+    }
+
+    private var activeAccount: WalletAccount? {
+        guard !accounts.isEmpty else { return nil }
+        return accounts[currentIndex]
+    }
 
     var body: some View {
-        let metrics = store.accountMetrics(for: account.id)
+        if let account = activeAccount {
+            let metrics = store.accountMetrics(for: account.id)
+            let renderKey = "\(account.id.uuidString)_\(account.assetName)_\(account.finish.rawValue)_\(Int(account.balance))_\(account.name)_\(account.institution)_\(account.customImageData?.count ?? 0)_\(store.hideBalances)"
 
-        ZStack {
-            // Isolated Full-Screen Backdrop Dismiss Tap Target (strictly behind card — ZERO ghost touches!)
-            Color.black.opacity(phase >= 1 ? 0.64 : 0)
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    dismissAnimated()
-                }
-
-            VStack(spacing: 18) {
-                // Status Pill
-                HStack(spacing: 6) {
-                    Image(systemName: isFlipped ? "chart.bar.xaxis" : "creditcard.fill")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(FraxTheme.goldLight)
-                    Text(isFlipped ? "Belakang Kartu ATM • Grafik Terukir 3D" : "Kartu 3D Aktif • Ketuk Balik / Geser Miringkan")
-                        .font(FraxFont.semiBold(11))
-                        .foregroundStyle(FraxTheme.darkInkPrimary)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 7)
-                .background(FraxTheme.darkCard.opacity(0.95), in: Capsule())
-                .overlay(Capsule().stroke(FraxTheme.goldLight.opacity(0.36), lineWidth: 0.85))
-                .opacity(phase == 2 ? 1 : 0)
-                .offset(y: phase == 2 ? 0 : -14)
-
-                // TRUE 3D PHYSICAL CARD (EXACT SAME 212pt HEIGHT FRONT & BACK + REAL METALLIC EDGE + INTERACTIVE TILT!)
-                ZStack {
-                    CardTemplateView(
-                        institution: account.institution,
-                        label: account.name,
-                        last4: account.last4,
-                        type: account.type,
-                        finish: account.finish,
-                        balance: account.balance,
-                        assetName: account.assetName,
-                        networkBadge: account.networkBadge,
-                        hasEmvChip: account.hasEmvChip,
-                        customImageData: account.customImageData,
-                        masked: store.hideBalances,
-                        showFlipCue: true,
-                        cardHeight: FRAX_CARD_HEIGHT,
-                        sheenOffset: sheenOffset
-                    )
-                    .opacity(isFlipped ? 0 : 1)
-                    .allowsHitTesting(!isFlipped)
-
-                    CardBackAnalyticsView(
-                        account: account,
-                        metrics: metrics,
-                        masked: store.hideBalances,
-                        cardHeight: FRAX_CARD_HEIGHT,
-                        sheenOffset: -sheenOffset
-                    )
-                    .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
-                    .opacity(isFlipped ? 1 : 0)
-                    .allowsHitTesting(isFlipped)
-                }
-                .frame(height: FRAX_CARD_HEIGHT + 6)
-                .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                // Real 3D Y-axis flip + gentle physical finger tilt
-                .rotation3DEffect(.degrees(flipAngle + dragTiltY), axis: (x: 0, y: 1, z: 0), perspective: 0.42)
-                .rotation3DEffect(.degrees(dragTiltX), axis: (x: 1, y: 0, z: 0), perspective: 0.42)
-                // 2-Phase Apple-Wallet Lift-Up -> Advance Forward Motion
-                .scaleEffect(phase == 0 ? 0.88 : (phase == 1 ? 0.94 : 1.02))
-                .offset(y: phase == 0 ? 110 : (phase == 1 ? -28 : 0))
-                .padding(.horizontal, 18)
-                .highPriorityGesture(
-                    TapGesture().onEnded {
-                        guard !isDismissing else { return }
-                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                        withAnimation(.spring(response: 0.54, dampingFraction: 0.78)) {
-                            isFlipped.toggle()
-                        }
+            ZStack {
+                // Isolated Full-Screen Backdrop Dismiss Tap Target (strictly behind card — ZERO ghost touches!)
+                Color.black.opacity(phase >= 1 ? 0.68 : 0)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        dismissAnimated()
                     }
-                )
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 8)
-                        .onChanged { v in
-                            let tx = max(-14, min(14, -Double(v.translation.height) / 14.0))
-                            let ty = max(-18, min(18, Double(v.translation.width) / 12.0))
-                            withAnimation(.interactiveSpring(response: 0.16, dampingFraction: 0.8)) {
-                                dragTiltX = tx
-                                dragTiltY = ty
-                                sheenOffset = CGFloat(ty * 6.5)
+
+                VStack(spacing: 14) {
+                    // Card Switcher Header Bar (‹ 1 / 4 • BCA Prioritas ›) — Instant Card Switching in 3D Mode!
+                    HStack(spacing: 10) {
+                        if accounts.count > 1 {
+                            Button {
+                                switchCard(by: -1)
+                            } label: {
+                                Image(systemName: "chevron.left")
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(FraxTheme.goldLight)
+                                    .frame(width: 34, height: 34)
+                                    .background(FraxTheme.darkCard.opacity(0.95), in: Circle())
+                                    .overlay(Circle().stroke(FraxTheme.goldLight.opacity(0.4), lineWidth: 0.85))
                             }
+                            .buttonStyle(FraxTactileButtonStyle())
                         }
-                        .onEnded { v in
-                            // Fast horizontal swipe also flips the physical card!
-                            if abs(v.translation.width) > 90 {
-                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                                withAnimation(.spring(response: 0.54, dampingFraction: 0.78)) {
-                                    isFlipped.toggle()
-                                }
+
+                        HStack(spacing: 6) {
+                            Image(systemName: isFlipped ? "chart.bar.xaxis" : "cube.transparent.fill")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(FraxTheme.goldLight)
+                            Text("\(currentIndex + 1)/\(accounts.count) • \(account.institution)")
+                                .font(FraxFont.bold(11.5))
+                                .monospacedDigit()
+                                .foregroundStyle(FraxTheme.darkInkPrimary)
+                                .lineLimit(1)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(FraxTheme.darkCard.opacity(0.95), in: Capsule())
+                        .overlay(Capsule().stroke(FraxTheme.goldLight.opacity(0.40), lineWidth: 0.85))
+
+                        if accounts.count > 1 {
+                            Button {
+                                switchCard(by: 1)
+                            } label: {
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(FraxTheme.goldLight)
+                                    .frame(width: 34, height: 34)
+                                    .background(FraxTheme.darkCard.opacity(0.95), in: Circle())
+                                    .overlay(Circle().stroke(FraxTheme.goldLight.opacity(0.4), lineWidth: 0.85))
                             }
-                            withAnimation(.spring(response: 0.36, dampingFraction: 0.72)) {
-                                dragTiltX = 0
-                                dragTiltY = 0
-                                sheenOffset = 0
-                            }
-                        }
-                )
-
-                // Clean Non-Truncating Action Bar (isolated taps — never triggers backdrop!)
-                HStack(spacing: 10) {
-                    floatingActionPill(
-                        icon: isFlipped ? "creditcard.fill" : "chart.bar.fill",
-                        title: isFlipped ? "Depan" : "Grafik",
-                        accent: true
-                    ) {
-                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                        withAnimation(.spring(response: 0.54, dampingFraction: 0.78)) {
-                            isFlipped.toggle()
+                            .buttonStyle(FraxTactileButtonStyle())
                         }
                     }
-
-                    floatingActionPill(icon: "pencil.line", title: "Edit", accent: false) {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        onEdit()
-                    }
-
-                    floatingActionPill(icon: "paintbrush.fill", title: "Gaya", accent: false) {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        onCustomize()
-                    }
-                }
-                .padding(.horizontal, 18)
-                .opacity(phase == 2 ? 1 : 0)
-                .offset(y: phase == 2 ? 0 : 22)
-
-                Text("Ketuk area gelap di luar kartu untuk memasukkan kembali ke dompet")
-                    .font(FraxFont.medium(11))
-                    .foregroundStyle(Color.white.opacity(0.76))
+                    .padding(.horizontal, 18)
                     .opacity(phase == 2 ? 1 : 0)
-            }
-            .allowsHitTesting(!isDismissing)
-        }
-        .onAppear {
-            if ProcessInfo.processInfo.arguments.contains("-UITestWalletPopup") || ProcessInfo.processInfo.arguments.contains("-UITestWalletFlipped") {
-                phase = 2
-            } else {
-                // Phase 1: Lift UP smoothly out of leather wallet pocket
-                withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
-                    phase = 1
+                    .offset(y: phase == 2 ? 0 : -14)
+
+                    // TRUE HARDWARE-ACCELERATED SCENEKIT PBR 3D SOLID CARD!
+                    ZStack(alignment: .bottom) {
+                        // Grounded ambient 3D floating contact shadow
+                        Ellipse()
+                            .fill(Color.black.opacity(0.55))
+                            .frame(width: 260, height: 22)
+                            .blur(radius: 14)
+                            .offset(y: 4)
+
+                        FraxReal3DCardView(
+                            frontView: CardTemplateView(
+                                institution: account.institution,
+                                label: account.name,
+                                last4: account.last4,
+                                type: account.type,
+                                finish: account.finish,
+                                balance: account.balance,
+                                assetName: account.assetName,
+                                networkBadge: account.networkBadge,
+                                hasEmvChip: account.hasEmvChip,
+                                customImageData: account.customImageData,
+                                masked: store.hideBalances,
+                                showFlipCue: true,
+                                cardHeight: 216,
+                                includeThickness: false
+                            ),
+                            backView: CardBackAnalyticsView(
+                                account: account,
+                                metrics: metrics,
+                                masked: store.hideBalances,
+                                cardHeight: 216,
+                                includeThickness: false
+                            ),
+                            renderKey: renderKey,
+                            isFlipped: $isFlipped,
+                            initialPitch: -0.10,
+                            initialYaw: 0.24,
+                            edgeColorHex: "DFBE6F",
+                            enableGyro: true,
+                            onTapCard: {
+                                guard !isDismissing else { return }
+                                isFlipped.toggle()
+                            },
+                            onSwipeSwitch: accounts.count > 1 ? { delta in
+                                switchCard(by: delta)
+                            } : nil
+                        )
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 274)
+                    }
+                    .scaleEffect(phase == 0 ? 0.86 : (phase == 1 ? 0.94 : 1.0))
+                    .offset(y: phase == 0 ? 110 : (phase == 1 ? -22 : 0))
+
+                    // Interactive 3D Gesture Guide Micro-Caption
+                    Text(isFlipped
+                         ? "Belakang ATM 3D • Putar dengan jari atau ketuk kembali ke depan"
+                         : "Putar kartu 3D dengan jari • Geser kiri/kanan ganti kartu • Ketuk balik 180°")
+                        .font(FraxFont.medium(11))
+                        .foregroundStyle(FraxTheme.goldLight.opacity(0.90))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 24)
+                        .opacity(phase == 2 ? 1 : 0)
+
+                    // Clean Non-Truncating Action Bar (strictly acts on the CURRENTLY active switched card!)
+                    HStack(spacing: 10) {
+                        floatingActionPill(
+                            icon: isFlipped ? "creditcard.fill" : "chart.bar.fill",
+                            title: isFlipped ? "Depan" : "Grafik",
+                            accent: true
+                        ) {
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            isFlipped.toggle()
+                        }
+
+                        floatingActionPill(icon: "pencil.line", title: "Edit", accent: false) {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            onEdit(account)
+                        }
+
+                        floatingActionPill(icon: "paintbrush.fill", title: "Gaya", accent: false) {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            onCustomize(account)
+                        }
+                    }
+                    .padding(.horizontal, 18)
+                    .opacity(phase == 2 ? 1 : 0)
+                    .offset(y: phase == 2 ? 0 : 22)
+
+                    Text("Ketuk area gelap di luar kartu untuk memasukkan kembali ke dompet")
+                        .font(FraxFont.medium(11))
+                        .foregroundStyle(Color.white.opacity(0.74))
+                        .opacity(phase == 2 ? 1 : 0)
                 }
-                // Phase 2: Advance FORWARD into floating 3D showcase
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
-                    withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) {
-                        phase = 2
+                .allowsHitTesting(!isDismissing)
+            }
+            .onAppear {
+                if ProcessInfo.processInfo.arguments.contains("-UITestWalletPopup") || ProcessInfo.processInfo.arguments.contains("-UITestWalletFlipped") {
+                    phase = 2
+                } else {
+                    withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
+                        phase = 1
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                        withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) {
+                            phase = 2
+                        }
                     }
                 }
             }
+        }
+    }
+
+    private func switchCard(by delta: Int) {
+        guard accounts.count > 1, !isDismissing else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        let nextIdx = (currentIndex + delta + accounts.count) % accounts.count
+        isFlipped = false
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+            selectedAccountId = accounts[nextIdx].id
         }
     }
 
@@ -578,6 +613,7 @@ struct EditAccountSheet: View {
                                                 selectedType = preset.type
                                                 networkBadge = preset.networkBadge
                                                 hasEmvChip = preset.hasEmvChip
+                                                customPhotoData = nil
                                                 selectedDesignId = preset.assetName
                                             } label: {
                                                 Text(preset.name)

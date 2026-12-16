@@ -42,37 +42,41 @@ struct FraxCard3DThicknessModifier: ViewModifier {
     var sheenOffset: CGFloat = 0
 
     func body(content: Content) -> some View {
-        content
-            .overlay {
-                // Subtle dynamic studio specular highlight gliding over laminated PVC/metal surface
-                LinearGradient(
-                    colors: [Color.clear, Color.white.opacity(0.16), Color.clear],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                .offset(x: sheenOffset)
-                .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
-                .allowsHitTesting(false)
-            }
-            // Strictly `.background` so extruded metallic thickness layers ALWAYS lock 1:1 to exact card bounds!
-            .background {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 21, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color(hex: "1B1E26"), coreColor.opacity(0.82), Color(hex: "101218")],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .offset(y: thickness)
-                        .shadow(color: Color.black.opacity(0.36), radius: 14, x: 0, y: 9)
-
-                    RoundedRectangle(cornerRadius: 21, style: .continuous)
-                        .fill(coreColor.opacity(0.45))
-                        .offset(y: thickness * 0.52)
+        if thickness <= 0 {
+            content
+        } else {
+            content
+                .overlay {
+                    // Subtle dynamic studio specular highlight gliding over laminated PVC/metal surface
+                    LinearGradient(
+                        colors: [Color.clear, Color.white.opacity(0.16), Color.clear],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    .offset(x: sheenOffset)
+                    .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
+                    .allowsHitTesting(false)
                 }
-            }
+                // Strictly `.background` so extruded metallic thickness layers ALWAYS lock 1:1 to exact card bounds!
+                .background {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 21, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color(hex: "1B1E26"), coreColor.opacity(0.82), Color(hex: "101218")],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
+                            .offset(y: thickness)
+                            .shadow(color: Color.black.opacity(0.36), radius: 14, x: 0, y: 9)
+
+                        RoundedRectangle(cornerRadius: 21, style: .continuous)
+                            .fill(coreColor.opacity(0.45))
+                            .offset(y: thickness * 0.52)
+                    }
+                }
+        }
     }
 }
 
@@ -91,6 +95,7 @@ struct CardTemplateView: View {
     var showFlipCue: Bool = false
     var cardHeight: CGFloat = FRAX_CARD_HEIGHT
     var sheenOffset: CGFloat = 0
+    var includeThickness: Bool = true
     var onCustomize: (() -> Void)? = nil
 
     private var resolvedAsset: String {
@@ -215,20 +220,20 @@ struct CardTemplateView: View {
                 )
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: includeThickness ? 21 : 0, style: .continuous))
         .overlay(
             // Physical laminated top catch-light bevel + hairline micro-border
-            RoundedRectangle(cornerRadius: 21, style: .continuous)
+            RoundedRectangle(cornerRadius: includeThickness ? 21 : 0, style: .continuous)
                 .stroke(
                     LinearGradient(
                         colors: [Color.white.opacity(0.80), FraxTheme.goldLight.opacity(0.45), Color.white.opacity(0.16)],
                         startPoint: .top,
                         endPoint: .bottom
                     ),
-                    lineWidth: 1.25
+                    lineWidth: includeThickness ? 1.25 : 0
                 )
         )
-        .modifier(FraxCard3DThicknessModifier(thickness: 3.5, coreColor: FraxTheme.goldLight, sheenOffset: sheenOffset))
+        .modifier(FraxCard3DThicknessModifier(thickness: includeThickness ? 3.5 : 0, coreColor: FraxTheme.goldLight, sheenOffset: sheenOffset))
     }
 
     @ViewBuilder

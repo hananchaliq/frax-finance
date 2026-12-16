@@ -21,11 +21,6 @@ struct WalletView: View {
     @State private var payAmountText = ""
     @State private var newCatName = ""
 
-    private var activeFloatingAccount: WalletAccount? {
-        guard let fid = floatingAccountId else { return nil }
-        return store.accounts.first(where: { $0.id == fid })
-    }
-
     var body: some View {
         ZStack {
             FraxTheme.canvas.ignoresSafeArea()
@@ -53,10 +48,11 @@ struct WalletView: View {
             .scaleEffect(floatingAccountId != nil ? 0.97 : 1.0)
             .animation(.spring(response: 0.34, dampingFraction: 0.84), value: floatingAccountId != nil)
 
-            // Floating 3D Pop-Out Card Overlay (2-Phase Lift-Up -> Advance Forward + 180° Real ATM Back Flip!)
-            if let floating = activeFloatingAccount {
+            // Floating True SceneKit PBR 3D Pop-Out Card Overlay (+ Live Card Switcher ‹ 1/4 › + 180° ATM Back Flip!)
+            if floatingAccountId != nil, !store.accounts.isEmpty {
                 FloatingCard3DOverlay(
-                    account: floating,
+                    accounts: store.accounts,
+                    selectedAccountId: $floatingAccountId,
                     isFlipped: $isFloatingCardFlipped,
                     onDismiss: {
                         withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
@@ -64,11 +60,11 @@ struct WalletView: View {
                             isFloatingCardFlipped = false
                         }
                     },
-                    onEdit: {
-                        editingAccount = floating
+                    onEdit: { targetAcc in
+                        editingAccount = targetAcc
                     },
-                    onCustomize: {
-                        customizingAccount = floating
+                    onCustomize: { targetAcc in
+                        customizingAccount = targetAcc
                     }
                 )
                 .zIndex(80)
@@ -220,11 +216,44 @@ struct WalletView: View {
                     }
                     .padding(.horizontal, 20)
 
+                    // Quick One-Tap Card Switcher Strip (guaranteed instant selection for ANY card!)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(store.accounts) { acc in
+                                Button {
+                                    guard floatingAccountId == nil else { return }
+                                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                    isFloatingCardFlipped = false
+                                    withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+                                        floatingAccountId = acc.id
+                                    }
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Circle()
+                                            .fill(FraxTheme.goldLight)
+                                            .frame(width: 6, height: 6)
+                                        Text(acc.institution)
+                                            .font(FraxFont.bold(11.5))
+                                            .foregroundStyle(FraxTheme.inkPrimary)
+                                            .lineLimit(1)
+                                    }
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                                    .background(FraxTheme.surface, in: Capsule())
+                                    .overlay(Capsule().stroke(FraxTheme.hairlineStrong, lineWidth: 0.8))
+                                }
+                                .buttonStyle(FraxTactileButtonStyle())
+                            }
+                        }
+                        .padding(.horizontal, 18)
+                    }
+
                     // Physical Non-Clipping 3D Stacked Wallet Deck Inside Handcrafted Obsidian Leather Pocket!
-                    // Zero backward X-tilt interpenetration — real parallel planes with 3.5pt physical thickness & crisp 58pt slits!
+                    // Uses real layout `.padding(.top, ...)` + `Button` BEFORE padding so EVERY slit (including back card 0)
+                    // has 100% exact hit-testing — front cards NEVER steal taps from back cards!
                     let totalCards = store.accounts.count
-                    let slitStep: CGFloat = 58
-                    let deckHeight: CGFloat = FRAX_CARD_HEIGHT + CGFloat(max(0, totalCards - 1)) * slitStep + 14
+                    let slitStep: CGFloat = 60
+                    let deckHeight: CGFloat = FRAX_CARD_HEIGHT + CGFloat(max(0, totalCards - 1)) * slitStep + 18
 
                     ZStack(alignment: .top) {
                         // Subtle Handcrafted Obsidian Leather Pocket Backplate framing the deck cleanly
@@ -238,45 +267,46 @@ struct WalletView: View {
                             )
                             .overlay(
                                 RoundedRectangle(cornerRadius: 26, style: .continuous)
-                                    .stroke(FraxTheme.goldLight.opacity(0.24), lineWidth: 1)
+                                    .stroke(FraxTheme.goldLight.opacity(0.28), lineWidth: 1)
                             )
                             .padding(.top, 26)
                             .padding(.horizontal, -6)
-                            .shadow(color: FraxTheme.obsidian.opacity(0.22), radius: 18, x: 0, y: 10)
+                            .shadow(color: FraxTheme.obsidian.opacity(0.24), radius: 18, x: 0, y: 10)
 
                         ForEach(Array(store.accounts.enumerated()), id: \.element.id) { index, acc in
                             let depthFromFront = CGFloat(totalCards - 1 - index)
                             let cardScale = max(0.93, 1.0 - depthFromFront * 0.020)
                             let isCurrentlyFloating = floatingAccountId == acc.id
 
-                            CardTemplateView(
-                                institution: acc.institution,
-                                label: acc.name,
-                                last4: acc.last4,
-                                type: acc.type,
-                                finish: acc.finish,
-                                balance: acc.balance,
-                                assetName: acc.assetName,
-                                networkBadge: acc.networkBadge,
-                                hasEmvChip: acc.hasEmvChip,
-                                customImageData: acc.customImageData,
-                                masked: store.hideBalances,
-                                cardHeight: FRAX_CARD_HEIGHT,
-                                onCustomize: { customizingAccount = acc }
-                            )
-                            .scaleEffect(cardScale, anchor: .top)
-                            .offset(y: CGFloat(index) * slitStep)
-                            .opacity(isCurrentlyFloating ? 0.0 : 1.0)
-                            .zIndex(Double(index))
-                            .contentShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
-                            .onTapGesture {
+                            Button {
                                 guard floatingAccountId == nil else { return }
                                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                                 isFloatingCardFlipped = false
                                 withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
                                     floatingAccountId = acc.id
                                 }
+                            } label: {
+                                CardTemplateView(
+                                    institution: acc.institution,
+                                    label: acc.name,
+                                    last4: acc.last4,
+                                    type: acc.type,
+                                    finish: acc.finish,
+                                    balance: acc.balance,
+                                    assetName: acc.assetName,
+                                    networkBadge: acc.networkBadge,
+                                    hasEmvChip: acc.hasEmvChip,
+                                    customImageData: acc.customImageData,
+                                    masked: store.hideBalances,
+                                    cardHeight: FRAX_CARD_HEIGHT
+                                )
+                                .scaleEffect(cardScale, anchor: .top)
+                                .contentShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
                             }
+                            .buttonStyle(.plain)
+                            .padding(.top, CGFloat(index) * slitStep)
+                            .opacity(isCurrentlyFloating ? 0.0 : 1.0)
+                            .zIndex(Double(index))
                         }
                     }
                     .frame(height: deckHeight, alignment: .top)

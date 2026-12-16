@@ -13,7 +13,7 @@ struct AddAccountSheet: View {
     @State private var selectedCategory: AccountType = .bank
     @State private var selectedPreset: BankBrandPreset = ALL_ACCOUNT_PRESETS[0]
     @State private var selectedDesignCategory: CardStyleCategory = .all
-    @State private var selectedDesignId: String = "proc_kawung_gold" // Showcase rich decoupled styling!
+    @State private var selectedDesignId: String = ALL_ACCOUNT_PRESETS[0].assetName // Syncs live when switching banks; freely overridable with any of 125 designs!
     @State private var customPhotoItem: PhotosPickerItem?
     @State private var customPhotoData: Data?
     @State private var labelName: String = "Rekening Utama"
@@ -123,6 +123,8 @@ struct AddAccountSheet: View {
                                                 selectedCategory = cat
                                                 if let first = ALL_ACCOUNT_PRESETS.first(where: { $0.type == cat }) {
                                                     selectedPreset = first
+                                                    customPhotoData = nil
+                                                    selectedDesignId = first.assetName
                                                 }
                                             }
                                         } label: {
@@ -146,7 +148,11 @@ struct AddAccountSheet: View {
                                             let active = selectedPreset.id == preset.id
                                             Button {
                                                 UISelectionFeedbackGenerator().selectionChanged()
-                                                withAnimation(.snappy(duration: 0.24)) { selectedPreset = preset }
+                                                withAnimation(.snappy(duration: 0.24)) {
+                                                    selectedPreset = preset
+                                                    customPhotoData = nil
+                                                    selectedDesignId = preset.assetName
+                                                }
                                             } label: {
                                                 Text(preset.name)
                                                     .font(active ? FraxFont.bold(12) : FraxFont.medium(12))
