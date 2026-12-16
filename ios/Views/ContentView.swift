@@ -180,59 +180,58 @@ struct ContentView: View {
     }
 
     private var savvrLiquidBottomDock: some View {
+        // Translucent Native iOS 26 Floating Liquid Glass Bar with center glowing '+' overlaid ABOVE glass plane!
         FraxGlassContainer(spacing: 12) {
-            ZStack(alignment: .top) {
-                // Translucent Floating Liquid Glass Bar (4 tabs split around center '+')
-                HStack(spacing: 0) {
-                    dockTabButton(index: 0, title: "Beranda", icon: "house.fill")
-                    dockTabButton(index: 1, title: "Dompet", icon: "creditcard.fill")
+            HStack(spacing: 0) {
+                dockTabButton(index: 0, title: "Beranda", icon: "house.fill")
+                dockTabButton(index: 1, title: "Dompet", icon: "creditcard.fill")
 
-                    // Space reserved for protruding center glowing '+' button
-                    Spacer().frame(width: 72)
+                // Space reserved for protruding center glowing '+' button
+                Spacer().frame(width: 72)
 
-                    dockTabButton(index: 2, title: "Transaksi", icon: "arrow.left.arrow.right")
-                    lainnyaButton
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 10)
-                .fraxNativeGlassCapsule(tint: Color(hex: "16181E").opacity(0.84), interactive: true)
-                .shadow(color: .black.opacity(0.45), radius: 18, x: 0, y: 10)
-                .padding(.top, 14)
-
-                // CENTER Protruding Glowing 24K Liquid Gold '+' Circle (Exact Savvr silhouette!)
-                Button {
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    activeModal = .quickEntry(.manual)
-                } label: {
-                    ZStack {
-                        // Subtle warm ambient bloom
-                        Circle()
-                            .fill(FraxTheme.goldLight.opacity(0.32))
-                            .frame(width: 68, height: 68)
-                            .blur(radius: 10)
-
-                        Circle()
-                            .fill(
-                                LinearGradient(
-                                    colors: [FraxTheme.goldGlow, FraxTheme.goldLight, FraxTheme.gold],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                            .frame(width: 58, height: 58)
-                            .overlay(
-                                Circle()
-                                    .stroke(Color.white.opacity(0.55), lineWidth: 1.1)
-                            )
-                            .shadow(color: FraxTheme.goldLight.opacity(0.45), radius: 12, x: 0, y: 4)
-
-                        Image(systemName: "plus")
-                            .font(.system(size: 24, weight: .bold))
-                            .foregroundStyle(FraxTheme.obsidian)
-                    }
-                }
-                .buttonStyle(.plain)
+                dockTabButton(index: 2, title: "Transaksi", icon: "arrow.left.arrow.right")
+                lainnyaButton
             }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 10)
+            .fraxNativeGlassCapsule(tint: Color(hex: "16181E").opacity(0.84), interactive: true)
+            .shadow(color: .black.opacity(0.45), radius: 18, x: 0, y: 10)
+        }
+        .padding(.top, 14)
+        .overlay(alignment: .top) {
+            // CENTER Protruding Glowing 24K Liquid Gold '+' Circle rendered strictly ABOVE iOS 26 glass backdrop!
+            Button {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                activeModal = .quickEntry(.manual)
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(FraxTheme.goldLight.opacity(0.32))
+                        .frame(width: 68, height: 68)
+                        .blur(radius: 10)
+
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: [FraxTheme.goldGlow, FraxTheme.goldLight, FraxTheme.gold],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 58, height: 58)
+                        .overlay(
+                            Circle()
+                                .stroke(Color.white.opacity(0.55), lineWidth: 1.1)
+                        )
+                        .shadow(color: FraxTheme.goldLight.opacity(0.45), radius: 12, x: 0, y: 4)
+
+                    Image(systemName: "plus")
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundStyle(FraxTheme.obsidian)
+                }
+            }
+            .buttonStyle(.plain)
+            .zIndex(99)
         }
     }
 
