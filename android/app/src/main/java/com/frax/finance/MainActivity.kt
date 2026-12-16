@@ -31,6 +31,8 @@ import com.frax.finance.theme.FraxDarkColorScheme
 import com.frax.finance.theme.FraxTypography
 import com.frax.finance.ui.*
 import com.frax.finance.viewmodel.FraxViewModel
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,32 +84,35 @@ class MainActivity : FragmentActivity() {
                             }
                         }
                     } else {
+                        val hazeState = rememberHazeState()
                         Box(modifier = Modifier.fillMaxSize().background(FraxColors.Canvas)) {
-                            when (selectedTab) {
-                                0 -> HomeScreen(
-                                    state = state,
-                                    vm = vm,
-                                    onOpenSearch = { selectedTab = 2 },
-                                    onOpenNotifications = { activeModal = "kalender" },
-                                    onOpenSettings = { activeModal = "settings" },
-                                    onOpenLaporan = { activeModal = "laporan" },
-                                    onOpenAssets = { activeModal = "assets" }
-                                )
-                                1 -> WalletScreen(
-                                    state = state,
-                                    vm = vm,
-                                    initialSubTab = ciSubTab,
-                                    initialOpenAddCard = ciAddCard,
-                                    onNavigateCalendar = { activeModal = "kalender" }
-                                )
-                                else -> TransactionsScreen(
-                                    state = state,
-                                    vm = vm,
-                                    onOpenAddTx = { activeModal = "quick_entry" }
-                                )
+                            Box(modifier = Modifier.fillMaxSize().hazeSource(state = hazeState)) {
+                                when (selectedTab) {
+                                    0 -> HomeScreen(
+                                        state = state,
+                                        vm = vm,
+                                        onOpenSearch = { selectedTab = 2 },
+                                        onOpenNotifications = { activeModal = "kalender" },
+                                        onOpenSettings = { activeModal = "settings" },
+                                        onOpenLaporan = { activeModal = "laporan" },
+                                        onOpenAssets = { activeModal = "assets" }
+                                    )
+                                    1 -> WalletScreen(
+                                        state = state,
+                                        vm = vm,
+                                        initialSubTab = ciSubTab,
+                                        initialOpenAddCard = ciAddCard,
+                                        onNavigateCalendar = { activeModal = "kalender" }
+                                    )
+                                    else -> TransactionsScreen(
+                                        state = state,
+                                        vm = vm,
+                                        onOpenAddTx = { activeModal = "quick_entry" }
+                                    )
+                                }
                             }
 
-                            // Dim backdrop + 3x4 "Lainnya" Drawer (ALL 11 Real Interactive Modules!)
+                            // Dim backdrop + 3x4 "Lainnya" Drawer (Real GPU Haze Frosted Blur!)
                             AnimatedVisibility(visible = showLainnya, enter = fadeIn(), exit = fadeOut()) {
                                 Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable { showLainnya = false })
                             }
@@ -118,6 +123,7 @@ class MainActivity : FragmentActivity() {
                                 modifier = Modifier.align(Alignment.BottomCenter)
                             ) {
                                 LainnyaBottomDrawer(
+                                    hazeState = hazeState,
                                     onOpenModal = { modal ->
                                         showLainnya = false
                                         activeModal = modal
@@ -125,7 +131,7 @@ class MainActivity : FragmentActivity() {
                                 )
                             }
 
-                            // Floating Liquid Glass Bottom Dock with Center '+' Circle
+                            // Floating Liquid Glass Bottom Dock with Real GPU Haze Backdrop Blur + Center '+' Circle
                             if (!showLainnya) {
                                 FraxSavvrBottomDock(
                                     selectedTab = selectedTab,
@@ -133,13 +139,14 @@ class MainActivity : FragmentActivity() {
                                     onSelectTab = { selectedTab = it },
                                     onOpenLainnya = { showLainnya = true },
                                     onOpenAddTx = { activeModal = "quick_entry" },
+                                    hazeState = hazeState,
                                     modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 10.dp)
                                 )
                             }
                         }
 
                         when (activeModal) {
-                            "quick_entry" -> QuickEntryDialog(0, state, vm) { activeModal = null }
+                            "quick_entry" -> QuickEntryDialog(0, state, vm, ciPrefill = ciShowcase) { activeModal = null }
                             "assets" -> PortfolioAssetsModal(state, vm) { activeModal = null }
                             "goals" -> GoalsModal(state, vm) { activeModal = null }
                             "budget" -> BudgetModal(state, vm) { activeModal = null }

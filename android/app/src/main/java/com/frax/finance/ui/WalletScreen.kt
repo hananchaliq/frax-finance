@@ -5,7 +5,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -93,8 +95,11 @@ fun WalletScreen(
                         var cumulativeOffset = 0.dp
                         state.accounts.forEachIndexed { idx, acc ->
                             val isExp = expandedId == acc.id
+                            val isLast = idx == state.accounts.lastIndex
                             val targetY = cumulativeOffset
-                            val animY by animateDpAsState(targetValue = targetY, animationSpec = spring(dampingRatio = 0.82f), label = "stackY")
+                            val animY by animateDpAsState(targetValue = targetY, animationSpec = spring(dampingRatio = 0.8f), label = "stackY")
+                            val animTilt by animateFloatAsState(targetValue = if (isExp || isLast) 0f else -3.5f, animationSpec = spring(dampingRatio = 0.8f), label = "tiltX")
+                            val animScale by animateFloatAsState(targetValue = if (isExp) 1.015f else 1f, animationSpec = spring(dampingRatio = 0.8f), label = "scale")
                             CardTemplateCard(
                                 institution = acc.institution,
                                 label = acc.name,
@@ -109,7 +114,15 @@ fun WalletScreen(
                                 masked = state.hideBalances,
                                 onCustomize = { customizingAccount = acc },
                                 onClick = { expandedId = if (isExp) null else acc.id },
-                                modifier = Modifier.offset(y = animY).zIndex(if (isExp) 50f else idx.toFloat())
+                                modifier = Modifier
+                                    .offset(y = animY)
+                                    .graphicsLayer {
+                                        rotationX = animTilt
+                                        cameraDistance = 14f * density
+                                        scaleX = animScale
+                                        scaleY = animScale
+                                    }
+                                    .zIndex(if (isExp) 50f else idx.toFloat())
                             )
                             cumulativeOffset += if (isExp) 196.dp else 66.dp
                         }

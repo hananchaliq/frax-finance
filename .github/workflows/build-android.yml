@@ -106,6 +106,18 @@ jobs:
             sleep 6
             adb exec-out screencap -p > android/screenshots/android-calendar.png
 
+            # 8. Finnit-Style 44-Tick Radial Budget Gauge + Live HARI INI Needle
+            adb shell am force-stop com.frax.finance
+            adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --es ci_modal budget
+            sleep 4
+            adb exec-out screencap -p > android/screenshots/android-budget.png
+
+            # 9. Finnit-Style Calculator Keypad + Rolling Odometer + Kinetic Slide-to-Save Pill
+            adb shell am force-stop com.frax.finance
+            adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --es ci_modal quick_entry
+            sleep 4
+            adb exec-out screencap -p > android/screenshots/android-quick-entry.png
+
             ls -lh android/screenshots/
 
       - uses: actions/upload-artifact@v4

@@ -38,6 +38,7 @@ struct ContentView: View {
     @State private var showLainnyaSheet: Bool = false
     @State private var activeModal: FraxModalRoute?
     @State private var walletInitialSubTab: Int = 0
+    @Namespace private var dockNS
 
     var body: some View {
         Group {
@@ -158,6 +159,7 @@ struct ContentView: View {
                     }
                     if args.contains("-UITestLainnya") { activeModal = nil; showLainnyaSheet = true }
                     else if args.contains("-UITestAssetsSheet") { activeModal = .assets }
+                    else if args.contains("-UITestBudgetSheet") { activeModal = .budget }
                     else if args.contains("-UITestGoalsSheet") { activeModal = .goals }
                     else if args.contains("-UITestLaporanSheet") { activeModal = .laporan }
                     else if args.contains("-UITestCalendarTab") || args.contains("-UITestCalendarSheet") { activeModal = .kalender }
@@ -210,13 +212,14 @@ struct ContentView: View {
         let isActive = selectedTab == index
         return Button {
             UISelectionFeedbackGenerator().selectionChanged()
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
                 selectedTab = index
             }
         } label: {
             VStack(spacing: 3) {
                 Image(systemName: icon)
                     .font(.system(size: 18, weight: isActive ? .semibold : .regular))
+                    .fraxPowJump(trigger: isActive, height: 4)
                 Text(title)
                     .font(isActive ? FraxFont.bold(10) : FraxFont.medium(10))
                     .lineLimit(1)
@@ -224,6 +227,13 @@ struct ContentView: View {
             .foregroundStyle(isActive ? FraxTheme.goldLight : Color.white.opacity(0.56))
             .frame(maxWidth: .infinity)
             .frame(minHeight: 44)
+            .background {
+                if isActive {
+                    Capsule()
+                        .fill(FraxTheme.goldLight.opacity(0.12))
+                        .matchedGeometryEffect(id: "DOCK_PILL", in: dockNS)
+                }
+            }
         }
         .buttonStyle(FraxTactileButtonStyle())
     }

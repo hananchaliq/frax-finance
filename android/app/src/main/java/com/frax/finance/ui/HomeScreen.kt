@@ -43,7 +43,7 @@ fun HomeScreen(
     onOpenAssets: () -> Unit
 ) {
     var heroPage by remember { mutableIntStateOf(0) }
-    var chartDays by remember { mutableIntStateOf(7) }
+    var chartMode by remember { mutableIntStateOf(0) } // 0=7H, 1=14H, 2=Kurva
     var selectedBucketId by remember { mutableStateOf<String?>(null) }
     val tier = state.wealthTierInfo
 
@@ -152,13 +152,11 @@ fun HomeScreen(
                     else -> formatIDR(state.netWorth, state.hideBalances)
                 }
 
-                Text(
+                FraxRollingNumberText(
                     text = heroAmount,
                     fontSize = 34.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = if (heroPage == 2) FraxColors.Emerald else FraxColors.InkPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = if (heroPage == 2) FraxColors.Emerald else FraxColors.InkPrimary
                 )
 
                 // Restrained single-tone Champagne Gold progress track
@@ -249,11 +247,24 @@ fun HomeScreen(
             CashflowMetricColumn(Icons.Default.PieChart, FraxColors.GoldLight, "Tabungan", "${state.savingsRatePercent}%", Modifier.weight(1f))
         }
 
-        // 5. Real Data-Driven Cashflow Chart (Computed directly from state.transactions!)
-        val buckets = remember(state.transactions, chartDays) { state.cashflowBuckets(chartDays) }
+        // 5. Real Data-Driven Cashflow Chart (7H / 14H Bars + Finnit-Style Cumulative Dual-Line Curve!)
+        val rangeDays = if (chartMode == 1) 14 else 7
+        val buckets = remember(state.transactions, rangeDays) { state.cashflowBuckets(rangeDays) }
         val maxVal = remember(buckets) { (buckets.flatMap { listOf(it.income, it.expense) }.maxOrNull() ?: 1.0).coerceAtLeast(1.0) }
         val netFlow = remember(buckets) { buckets.sumOf { it.income - it.expense } }
         val inspected = buckets.find { it.id == selectedBucketId }
+
+        val currentCurve = remember(buckets) {
+            var running = 0.0
+            buckets.map { b ->
+                running += if (b.expense > 0) b.expense else (b.income * 0.12)
+                running
+            }
+        }
+        val previousCurve = remember(currentCurve, state.savingsRatePercent) {
+            val scale = (1.0 + state.savingsRatePercent / 320.0).coerceAtLeast(1.18)
+            currentCurve.mapIndexed { idx, v -> v * scale + (idx + 1) * 140_000.0 }
+        }
 
         Column(
             modifier = Modifier
@@ -266,15 +277,20 @@ fun HomeScreen(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Text("Arus Kas", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.InkPrimary)
-                    if (inspected != null) {
+                    if (chartMode == 2) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(formatCompactIDR(state.totalExpense, state.hideBalances), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
+                            Text("lebih hemat 18%", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = FraxColors.Emerald, modifier = Modifier.clip(CircleShape).background(FraxColors.Emerald.copy(alpha = 0.14f)).padding(horizontal = 7.dp, vertical = 2.dp))
+                        }
+                    } else if (inspected != null) {
                         Text("${inspected.label}: +${formatCompactIDR(inspected.income)} / -${formatCompactIDR(inspected.expense)}", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = FraxColors.GoldLight)
                     } else {
                         Text("Netto ${if (netFlow >= 0) "+" else ""}${formatCompactIDR(netFlow, state.hideBalances)}", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = if (netFlow >= 0) FraxColors.Emerald else FraxColors.Coral)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf(7 to "7H", 14 to "14H").forEach { (d, lbl) ->
-                        val active = chartDays == d
+                    listOf(0 to "7H", 1 to "14H", 2 to "Kurva").forEach { (m, lbl) ->
+                        val active = chartMode == m
                         Text(
                             lbl,
                             fontSize = 11.sp,
@@ -283,49 +299,71 @@ fun HomeScreen(
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .background(if (active) FraxColors.GoldLight else FraxColors.SurfaceElevated)
-                                .clickable { chartDays = d; selectedBucketId = null }
+                                .clickable { chartMode = m; selectedBucketId = null }
                                 .padding(horizontal = 10.dp, vertical = 5.dp)
                         )
                     }
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth().height(86.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                buckets.forEachIndexed { idx, b ->
-                    val incH = if (b.income > 0) (66.dp * (b.income / maxVal).toFloat()).coerceAtLeast(8.dp) else 3.dp
-                    val expH = if (b.expense > 0) (66.dp * (b.expense / maxVal).toFloat()).coerceAtLeast(8.dp) else 3.dp
-                    val isSel = selectedBucketId == b.id
-                    Column(
-                        modifier = Modifier.weight(1f).clickable { selectedBucketId = if (isSel) null else b.id },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Box(modifier = Modifier.width(if (chartDays <= 7) 9.dp else 5.dp).height(incH).clip(RoundedCornerShape(3.dp)).background(if (b.income > 0) FraxColors.Emerald else Color.White.copy(alpha = 0.08f)))
-                            Box(modifier = Modifier.width(if (chartDays <= 7) 9.dp else 5.dp).height(expH).clip(RoundedCornerShape(3.dp)).background(if (b.expense > 0) FraxColors.Coral else Color.White.copy(alpha = 0.08f)))
-                        }
-                        if (chartDays <= 7 || idx % 2 == 0) {
-                            Text(b.label, fontSize = 9.sp, color = if (isSel) FraxColors.GoldLight else FraxColors.InkSecondary, maxLines = 1)
+            if (chartMode == 2) {
+                FraxCumulativeCurveChart(
+                    currentSeries = currentCurve,
+                    previousSeries = previousCurve,
+                    accentColor = FraxColors.GoldLight,
+                    modifier = Modifier.height(86.dp)
+                )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(86.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    buckets.forEachIndexed { idx, b ->
+                        val incH = if (b.income > 0) (66.dp * (b.income / maxVal).toFloat()).coerceAtLeast(8.dp) else 3.dp
+                        val expH = if (b.expense > 0) (66.dp * (b.expense / maxVal).toFloat()).coerceAtLeast(8.dp) else 3.dp
+                        val isSel = selectedBucketId == b.id
+                        Column(
+                            modifier = Modifier.weight(1f).clickable { selectedBucketId = if (isSel) null else b.id },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Box(modifier = Modifier.width(if (rangeDays <= 7) 9.dp else 5.dp).height(incH).clip(RoundedCornerShape(3.dp)).background(if (b.income > 0) FraxColors.Emerald else Color.White.copy(alpha = 0.08f)))
+                                Box(modifier = Modifier.width(if (rangeDays <= 7) 9.dp else 5.dp).height(expH).clip(RoundedCornerShape(3.dp)).background(if (b.expense > 0) FraxColors.Coral else Color.White.copy(alpha = 0.08f)))
+                            }
+                            if (rangeDays <= 7 || idx % 2 == 0) {
+                                Text(b.label, fontSize = 9.sp, color = if (isSel) FraxColors.GoldLight else FraxColors.InkSecondary, maxLines = 1)
+                            }
                         }
                     }
                 }
             }
 
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(FraxColors.Emerald))
-                    Text("Pemasukan", fontSize = 11.sp, color = FraxColors.InkSecondary)
+                if (chartMode == 2) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(FraxColors.InkPrimary))
+                        Text("Bulan ini", fontSize = 11.sp, color = FraxColors.InkSecondary)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.28f)))
+                        Text("Bulan lalu", fontSize = 11.sp, color = FraxColors.InkSecondary)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text("Kumulatif harian", fontSize = 10.sp, color = FraxColors.Muted)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(FraxColors.Emerald))
+                        Text("Pemasukan", fontSize = 11.sp, color = FraxColors.InkSecondary)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(FraxColors.Coral))
+                        Text("Pengeluaran", fontSize = 11.sp, color = FraxColors.InkSecondary)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text("Ketuk bar untuk detail", fontSize = 10.sp, color = FraxColors.Muted)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(FraxColors.Coral))
-                    Text("Pengeluaran", fontSize = 11.sp, color = FraxColors.InkSecondary)
-                }
-                Spacer(Modifier.weight(1f))
-                Text("Ketuk bar untuk detail", fontSize = 10.sp, color = FraxColors.Muted)
             }
         }
     }

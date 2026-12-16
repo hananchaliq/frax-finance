@@ -37,7 +37,7 @@ struct LainnyaBottomDrawer: View {
 
             FraxGlassContainer(spacing: 14) {
                 LazyVGrid(columns: cols, spacing: 20) {
-                    ForEach(items) { item in
+                    ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
                         Button {
                             UIImpactFeedbackGenerator(style: .light).impactOccurred()
                             onSelectRoute(item.route)
@@ -60,6 +60,7 @@ struct LainnyaBottomDrawer: View {
                             }
                         }
                         .buttonStyle(FraxTactileButtonStyle())
+                        .fraxStagger(idx)
                     }
                 }
             }
@@ -142,29 +143,15 @@ struct LaporanSheet: View {
                                 .foregroundStyle(FraxTheme.emerald)
                         }
 
-                        HStack(spacing: 18) {
-                            ZStack {
-                                Circle()
-                                    .stroke(Color.white.opacity(0.09), lineWidth: 10)
-                                Circle()
-                                    .trim(from: 0, to: CGFloat(store.financialHealthScore) / 100.0)
-                                    .stroke(
-                                        store.financialHealthScore >= 80 ? FraxTheme.emerald : FraxTheme.goldLight,
-                                        style: StrokeStyle(lineWidth: 10, lineCap: .round)
-                                    )
-                                    .rotationEffect(.degrees(-90))
-
-                                VStack(spacing: 0) {
-                                    Text("\(store.financialHealthScore)")
-                                        .font(FraxFont.extraBold(28))
-                                        .monospacedDigit()
-                                        .foregroundStyle(FraxTheme.inkPrimary)
-                                    Text("/ 100")
-                                        .font(FraxFont.medium(11))
-                                        .foregroundStyle(FraxTheme.inkSecondary)
-                                }
-                            }
-                            .frame(width: 104, height: 104)
+                        HStack(spacing: 16) {
+                            FraxTickRadialGauge(
+                                progress: Double(store.financialHealthScore) / 100.0,
+                                tickCount: 32,
+                                accentColor: store.financialHealthScore >= 80 ? FraxTheme.emerald : FraxTheme.goldLight,
+                                centerTitle: "\(store.financialHealthScore)",
+                                centerSubtitle: "/ 100",
+                                diameter: 118
+                            )
 
                             VStack(spacing: 10) {
                                 scoreBarRow(label: "Tabungan", progress: Double(store.savingsRatePercent) / 100.0, valueText: "\(store.savingsRatePercent)%", tint: FraxTheme.emerald)

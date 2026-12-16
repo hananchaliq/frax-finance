@@ -1,11 +1,18 @@
 name: Frax
 options:
   bundleIdPrefix: com.frax
+packages:
+  Pow:
+    url: https://github.com/EmergeTools/Pow
+    from: 1.0.6
 targets:
   Frax:
     type: application
     platform: iOS
     deploymentTarget: "17.0"
+    dependencies:
+      - package: Pow
+        product: Pow
     sources:
       - path: .
         excludes:
@@ -25,8 +32,8 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: Frax
-        CFBundleShortVersionString: "6.0.0"
-        CFBundleVersion: "9"
+        CFBundleShortVersionString: "7.0.0"
+        CFBundleVersion: "10"
         NSFaceIDUsageDescription: "Buka kunci Brankas Frax dengan Face ID"
         NSPhotoLibraryUsageDescription: "Pilih foto kartu asli atau scan nota dari galeri"
         NSMicrophoneUsageDescription: "Gunakan asisten suara Frax untuk mencatat transaksi"
@@ -47,5 +54,5 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: com.frax.finance
         PRODUCT_NAME: Frax
-        MARKETING_VERSION: "6.0.0"
-        CURRENT_PROJECT_VERSION: "9"
+        MARKETING_VERSION: "7.0.0"
+        CURRENT_PROJECT_VERSION: "10"

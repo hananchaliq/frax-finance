@@ -116,10 +116,13 @@ struct WalletView: View {
                             onCustomize: { customizingAccount = acc }
                         )
                         .padding(.bottom, (isLast || isExpanded) ? 14 : -122)
+                        .rotation3DEffect(.degrees(isExpanded ? 0 : (isLast ? 0 : -3.5)), axis: (x: 1, y: 0, z: 0), perspective: 0.48)
+                        .scaleEffect(isExpanded ? 1.015 : 1.0)
+                        .fraxPowShine(trigger: isExpanded)
                         .zIndex(Double(index) + (isExpanded ? 50 : 0))
                         .onTapGesture {
                             UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            withAnimation(.spring(response: 0.38, dampingFraction: 0.84)) {
+                            withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) {
                                 expandedAccountId = isExpanded ? nil : acc.id
                             }
                         }

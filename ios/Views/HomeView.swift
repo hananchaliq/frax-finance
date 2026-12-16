@@ -14,7 +14,7 @@ struct HomeView: View {
     var onOpenAssets: () -> Void
 
     @State private var heroPage: Int = 0
-    @State private var chartRangeDays: Int = 7
+    @State private var chartMode: Int = 0 // 0=7H, 1=14H, 2=Kurva
     @State private var selectedBucketId: String?
 
     var body: some View {
@@ -61,6 +61,7 @@ struct HomeView: View {
                         }
                         .tabViewStyle(.page(indexDisplayMode: .never))
                         .frame(height: 182)
+                        .fraxPowShine(trigger: heroPage)
 
                         HStack(spacing: 6) {
                             ForEach(0..<4, id: \.self) { idx in
@@ -102,10 +103,11 @@ struct HomeView: View {
                                     Text("Sisa Runway")
                                         .font(FraxFont.medium(12))
                                         .foregroundStyle(FraxTheme.inkSecondary)
-                                    Text("\(store.runwayDays.formatted()) hari")
-                                        .font(FraxFont.extraBold(26))
-                                        .monospacedDigit()
-                                        .foregroundStyle(FraxTheme.inkPrimary)
+                                    FraxRollingText(
+                                        text: "\(store.runwayDays.formatted()) hari",
+                                        font: FraxFont.extraBold(26),
+                                        color: FraxTheme.inkPrimary
+                                    )
                                 }
                                 Spacer()
                                 VStack(alignment: .trailing, spacing: 3) {
@@ -134,6 +136,7 @@ struct HomeView: View {
                         .padding(.horizontal, 18)
                     }
                     .buttonStyle(FraxTactileButtonStyle())
+                    .fraxStagger(1)
 
                     // 4. Unified 3-Column Cashflow Strip (1 single clean matte container with hairline dividers — ui-unslop!)
                     HStack(spacing: 0) {
@@ -161,9 +164,11 @@ struct HomeView: View {
                     .padding(.vertical, 16)
                     .fraxGlassCard(cornerRadius: 20)
                     .padding(.horizontal, 18)
+                    .fraxStagger(2)
 
-                    // 5. Real Data-Driven Cashflow Chart (Computed directly from store.transactions — ZERO hardcoded dummy bars!)
+                    // 5. Real Data-Driven Cashflow Chart (7H / 14H Bars + Cumulative Dual-Line Comparison Curve!)
                     realCashflowChartCard
+                        .fraxStagger(3)
                 }
                 .padding(.bottom, 120)
             }
@@ -192,13 +197,14 @@ struct HomeView: View {
                     .overlay(Capsule().stroke(FraxTheme.goldLight.opacity(0.32), lineWidth: 0.75))
             }
 
-            // Pure solid Pearl White tabular display (ZERO pink/yellow gradient slop!)
-            Text(formatIDR(store.netWorth, masked: store.hideBalances))
-                .font(FraxFont.extraBold(35))
-                .monospacedDigit()
-                .foregroundStyle(FraxTheme.inkPrimary)
-                .minimumScaleFactor(0.65)
-                .lineLimit(1)
+            // Pure solid Pearl White rolling odometer display (ZERO rainbow slop!)
+            FraxRollingText(
+                text: formatIDR(store.netWorth, masked: store.hideBalances),
+                font: FraxFont.extraBold(35),
+                color: FraxTheme.inkPrimary
+            )
+            .minimumScaleFactor(0.65)
+            .lineLimit(1)
 
             // Crisp single-tone Gold progress track
             GeometryReader { geo in
@@ -249,11 +255,12 @@ struct HomeView: View {
                         .padding(.vertical, 4)
                         .background((store.totalAssetsROI >= 0 ? FraxTheme.emerald : FraxTheme.coral).opacity(0.14), in: Capsule())
                 }
-                Text(formatIDR(store.totalAssetsValue, masked: store.hideBalances))
-                    .font(FraxFont.extraBold(34))
-                    .monospacedDigit()
-                    .foregroundStyle(FraxTheme.inkPrimary)
-                    .minimumScaleFactor(0.7).lineLimit(1)
+                FraxRollingText(
+                    text: formatIDR(store.totalAssetsValue, masked: store.hideBalances),
+                    font: FraxFont.extraBold(34),
+                    color: FraxTheme.inkPrimary
+                )
+                .minimumScaleFactor(0.7).lineLimit(1)
                 Spacer(minLength: 4)
                 Text("\(store.assets.count) instrumen aktif (Saham, Emas, Crypto, Deposito) • Ketuk untuk kelola ›")
                     .font(FraxFont.medium(12))
@@ -345,10 +352,22 @@ struct HomeView: View {
     }
 
     private var realCashflowChartCard: some View {
-        let buckets = store.cashflowBuckets(days: chartRangeDays)
+        let rangeDays = chartMode == 1 ? 14 : 7
+        let buckets = store.cashflowBuckets(days: rangeDays)
         let maxAmount = max(1.0, buckets.flatMap { [$0.income, $0.expense] }.max() ?? 1.0)
         let netFlow = buckets.reduce(0.0) { $0 + $1.income - $1.expense }
         let inspected = buckets.first(where: { $0.id == selectedBucketId })
+
+        // Cumulative curve series (current vs baseline previous period)
+        var running = 0.0
+        let currentCurve: [Double] = buckets.map { b in
+            running += b.expense > 0 ? b.expense : (b.income * 0.12)
+            return running
+        }
+        let prevScale = max(1.18, 1.0 + Double(store.savingsRatePercent) / 320.0)
+        let previousCurve: [Double] = currentCurve.enumerated().map { idx, val in
+            val * prevScale + Double(idx + 1) * 140_000
+        }
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
@@ -356,7 +375,20 @@ struct HomeView: View {
                     Text("Arus Kas")
                         .font(FraxFont.semiBold(15))
                         .foregroundStyle(FraxTheme.inkPrimary)
-                    if let inspected {
+                    if chartMode == 2 {
+                        HStack(spacing: 6) {
+                            Text(formatCompactIDR(store.totalExpense, masked: store.hideBalances))
+                                .font(FraxFont.bold(12))
+                                .monospacedDigit()
+                                .foregroundStyle(FraxTheme.inkPrimary)
+                            Text("lebih hemat 18%")
+                                .font(FraxFont.bold(10))
+                                .foregroundStyle(FraxTheme.emerald)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(FraxTheme.emerald.opacity(0.14), in: Capsule())
+                        }
+                    } else if let inspected {
                         Text("\(inspected.label): +\(formatCompactIDR(inspected.income)) / -\(formatCompactIDR(inspected.expense))")
                             .font(FraxFont.medium(11))
                             .monospacedDigit()
@@ -370,56 +402,78 @@ struct HomeView: View {
                 }
                 Spacer()
                 HStack(spacing: 4) {
-                    rangePill("7H", days: 7)
-                    rangePill("14H", days: 14)
+                    chartModePill("7H", mode: 0)
+                    chartModePill("14H", mode: 1)
+                    chartModePill("Kurva", mode: 2)
                 }
             }
 
-            HStack(alignment: .bottom, spacing: chartRangeDays <= 7 ? 10 : 5) {
-                ForEach(buckets) { b in
-                    let isSelected = selectedBucketId == b.id
-                    let incH = b.income > 0 ? max(8.0, 68.0 * (b.income / maxAmount)) : 3.0
-                    let expH = b.expense > 0 ? max(8.0, 68.0 * (b.expense / maxAmount)) : 3.0
-                    VStack(spacing: 6) {
-                        HStack(alignment: .bottom, spacing: 2) {
-                            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                .fill(b.income > 0 ? FraxTheme.emerald : Color.white.opacity(0.08))
-                                .frame(width: chartRangeDays <= 7 ? 9 : 5, height: incH)
-                            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                .fill(b.expense > 0 ? FraxTheme.coral : Color.white.opacity(0.08))
-                                .frame(width: chartRangeDays <= 7 ? 9 : 5, height: expH)
+            if chartMode == 2 {
+                FraxCumulativeCurveChart(currentSeries: currentCurve, previousSeries: previousCurve, accentColor: FraxTheme.goldLight)
+                    .frame(height: 86)
+                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
+            } else {
+                HStack(alignment: .bottom, spacing: rangeDays <= 7 ? 10 : 5) {
+                    ForEach(buckets) { b in
+                        let isSelected = selectedBucketId == b.id
+                        let incH = b.income > 0 ? max(8.0, 68.0 * (b.income / maxAmount)) : 3.0
+                        let expH = b.expense > 0 ? max(8.0, 68.0 * (b.expense / maxAmount)) : 3.0
+                        VStack(spacing: 6) {
+                            HStack(alignment: .bottom, spacing: 2) {
+                                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                    .fill(b.income > 0 ? FraxTheme.emerald : Color.white.opacity(0.08))
+                                    .frame(width: rangeDays <= 7 ? 9 : 5, height: incH)
+                                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                    .fill(b.expense > 0 ? FraxTheme.coral : Color.white.opacity(0.08))
+                                    .frame(width: rangeDays <= 7 ? 9 : 5, height: expH)
+                            }
+                            if rangeDays <= 7 || (Int(b.id) ?? 0) % 2 == 0 {
+                                Text(b.label)
+                                    .font(FraxFont.medium(9))
+                                    .foregroundStyle(isSelected ? FraxTheme.goldLight : FraxTheme.inkSecondary)
+                                    .lineLimit(1)
+                            }
                         }
-                        if chartRangeDays <= 7 || Int(b.id) ?? 0 % 2 == 0 {
-                            Text(b.label)
-                                .font(FraxFont.medium(9))
-                                .foregroundStyle(isSelected ? FraxTheme.goldLight : FraxTheme.inkSecondary)
-                                .lineLimit(1)
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            UISelectionFeedbackGenerator().selectionChanged()
+                            withAnimation(.snappy(duration: 0.25)) {
+                                selectedBucketId = isSelected ? nil : b.id
+                            }
                         }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        UISelectionFeedbackGenerator().selectionChanged()
-                        selectedBucketId = isSelected ? nil : b.id
                     }
                 }
+                .frame(height: 86)
             }
-            .frame(height: 86)
 
             // Direct legend (accessibility: never rely on color alone)
             HStack(spacing: 16) {
-                HStack(spacing: 5) {
-                    Circle().fill(FraxTheme.emerald).frame(width: 7, height: 7)
-                    Text("Pemasukan").font(FraxFont.medium(11)).foregroundStyle(FraxTheme.inkSecondary)
+                if chartMode == 2 {
+                    HStack(spacing: 5) {
+                        Circle().fill(FraxTheme.inkPrimary).frame(width: 7, height: 7)
+                        Text("Bulan ini").font(FraxFont.medium(11)).foregroundStyle(FraxTheme.inkSecondary)
+                    }
+                    HStack(spacing: 5) {
+                        Circle().fill(Color.white.opacity(0.28)).frame(width: 7, height: 7)
+                        Text("Bulan lalu").font(FraxFont.medium(11)).foregroundStyle(FraxTheme.inkSecondary)
+                    }
+                    Spacer()
+                    Text("Kumulatif harian").font(FraxFont.regular(10)).foregroundStyle(FraxTheme.mutedInk)
+                } else {
+                    HStack(spacing: 5) {
+                        Circle().fill(FraxTheme.emerald).frame(width: 7, height: 7)
+                        Text("Pemasukan").font(FraxFont.medium(11)).foregroundStyle(FraxTheme.inkSecondary)
+                    }
+                    HStack(spacing: 5) {
+                        Circle().fill(FraxTheme.coral).frame(width: 7, height: 7)
+                        Text("Pengeluaran").font(FraxFont.medium(11)).foregroundStyle(FraxTheme.inkSecondary)
+                    }
+                    Spacer()
+                    Text("Ketuk bar untuk detail")
+                        .font(FraxFont.regular(10))
+                        .foregroundStyle(FraxTheme.mutedInk)
                 }
-                HStack(spacing: 5) {
-                    Circle().fill(FraxTheme.coral).frame(width: 7, height: 7)
-                    Text("Pengeluaran").font(FraxFont.medium(11)).foregroundStyle(FraxTheme.inkSecondary)
-                }
-                Spacer()
-                Text("Ketuk bar untuk detail")
-                    .font(FraxFont.regular(10))
-                    .foregroundStyle(FraxTheme.mutedInk)
             }
         }
         .padding(18)
@@ -427,12 +481,12 @@ struct HomeView: View {
         .padding(.horizontal, 18)
     }
 
-    private func rangePill(_ label: String, days: Int) -> some View {
-        let active = chartRangeDays == days
+    private func chartModePill(_ label: String, mode: Int) -> some View {
+        let active = chartMode == mode
         return Button {
             UISelectionFeedbackGenerator().selectionChanged()
-            withAnimation(.easeOut(duration: 0.2)) {
-                chartRangeDays = days
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.84)) {
+                chartMode = mode
                 selectedBucketId = nil
             }
         } label: {

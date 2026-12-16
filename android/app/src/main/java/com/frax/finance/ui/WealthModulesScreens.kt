@@ -3,6 +3,7 @@ package com.frax.finance.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -16,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -28,6 +30,7 @@ import com.frax.finance.model.*
 import com.frax.finance.theme.FraxColors
 import com.frax.finance.viewmodel.FraxUiState
 import com.frax.finance.viewmodel.FraxViewModel
+import java.util.Calendar
 import java.util.Locale
 
 @Composable
@@ -209,49 +212,145 @@ fun GoalsModal(state: FraxUiState, vm: FraxViewModel, onDismiss: () -> Unit) {
     }
 }
 
-// MARK: - 3. Real Per-Category Monthly Budgets Modal
+// MARK: - 3. Real Per-Category Monthly Budgets Modal (Finnit-Style 44-Tick Radial Gauge + Live "HARI INI" Needle!)
 @Composable
 fun BudgetModal(state: FraxUiState, vm: FraxViewModel, onDismiss: () -> Unit) {
+    var selectedFilter by remember { mutableStateOf<String?>(null) }
     var showAdd by remember { mutableStateOf(false) }
+
+    val activeTint = when {
+        selectedFilter == null -> FraxColors.GoldLight
+        selectedFilter!!.lowercase().contains("makan") -> FraxColors.Emerald
+        selectedFilter!!.lowercase().contains("belanja") -> FraxColors.Amber
+        selectedFilter!!.lowercase().contains("util") -> FraxColors.Coral
+        else -> FraxColors.GoldLight
+    }
+
+    val filtered = if (selectedFilter == null) state.budgets else state.budgets.filter { it.categoryName == selectedFilter }
+    val totalLim = filtered.sumOf { it.monthlyLimit }
+    val totalSpent = filtered.sumOf { state.spentForCategory(it.categoryName) }
+    val remaining = (totalLim - totalSpent).coerceAtLeast(0.0)
+    val spentRatio = if (totalLim > 0) (totalSpent / totalLim).toFloat().coerceIn(0f, 1f) else 0f
+    val leftPct = ((1f - spentRatio) * 100).toInt().coerceAtLeast(0)
+    val cal = remember { Calendar.getInstance() }
+    val dayOfMonth = cal.get(Calendar.DAY_OF_MONTH)
+    val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH).coerceAtLeast(28)
+    val daysLeft = (daysInMonth - dayOfMonth + 1).coerceAtLeast(1)
+    val todayRatio = dayOfMonth.toFloat() / daysInMonth.toFloat()
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize(), color = FraxColors.Canvas) {
-            Column(
-                modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                ModalTopHeader("Anggaran Bulanan", { showAdd = true }, onDismiss)
-                val totalLim = state.budgets.sumOf { it.monthlyLimit }
-                val totalSpent = state.budgets.sumOf { state.spentForCategory(it.categoryName) }
-                Column(modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 20.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Terpakai dari Total Anggaran", fontSize = 13.sp, color = FraxColors.InkSecondary)
-                    Text(formatIDR(totalSpent, state.hideBalances), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = FraxColors.InkPrimary)
-                    Text("Batas bulanan ${formatIDR(totalLim, state.hideBalances)}", fontSize = 12.sp, color = FraxColors.InkSecondary)
-                }
+            Box(modifier = Modifier.fillMaxSize()) {
+                // Subtle category-adaptive ambient top wash
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(260.dp)
+                        .background(Brush.verticalGradient(listOf(activeTint.copy(alpha = 0.11f), Color.Transparent)))
+                )
 
-                Column(modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 20.dp)) {
-                    state.budgets.forEachIndexed { idx, b ->
-                        val spent = state.spentForCategory(b.categoryName)
-                        val ratio = if (b.monthlyLimit > 0) (spent / b.monthlyLimit).toFloat().coerceIn(0f, 1f) else 0f
-                        val barColor = when { ratio >= 0.9f -> FraxColors.Coral; ratio >= 0.7f -> FraxColors.Amber; else -> FraxColors.Emerald }
-                        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Box(modifier = Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(FraxColors.SurfaceElevated), contentAlignment = Alignment.Center) {
-                                    Icon(iconForCategory(b.categoryName), contentDescription = null, tint = FraxColors.GoldLight, modifier = Modifier.size(16.dp))
-                                }
-                                Text(b.categoryName, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary, modifier = Modifier.weight(1f))
-                                Text("${(ratio * 100).toInt()}%", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = barColor)
-                            }
-                            Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f))) {
-                                Box(modifier = Modifier.fillMaxWidth(ratio.coerceAtLeast(0.04f)).fillMaxHeight().clip(CircleShape).background(barColor))
-                            }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Terpakai ${formatCompactIDR(spent, state.hideBalances)}", fontSize = 12.sp, color = FraxColors.InkSecondary)
-                                Text("Sisa ${formatCompactIDR((b.monthlyLimit - spent).coerceAtLeast(0.0), state.hideBalances)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.InkPrimary)
+                Column(
+                    modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    ModalTopHeader("Anggaran Bulanan", { showAdd = true }, onDismiss)
+
+                    // Category Filter Pills
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val allActive = selectedFilter == null
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (allActive) activeTint else FraxColors.Surface)
+                                .border(0.75.dp, if (allActive) Color.Transparent else FraxColors.Hairline, CircleShape)
+                                .clickable { selectedFilter = null }
+                                .padding(horizontal = 13.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(Icons.Default.GridView, contentDescription = null, tint = if (allActive) FraxColors.Obsidian else FraxColors.InkSecondary, modifier = Modifier.size(13.dp))
+                            Text("Semua", fontSize = 12.sp, fontWeight = if (allActive) FontWeight.Bold else FontWeight.Medium, color = if (allActive) FraxColors.Obsidian else FraxColors.InkSecondary)
+                        }
+                        state.budgets.forEach { b ->
+                            val active = selectedFilter == b.categoryName
+                            Row(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(if (active) activeTint else FraxColors.Surface)
+                                    .border(0.75.dp, if (active) Color.Transparent else FraxColors.Hairline, CircleShape)
+                                    .clickable { selectedFilter = b.categoryName }
+                                    .padding(horizontal = 13.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(iconForCategory(b.categoryName), contentDescription = null, tint = if (active) FraxColors.Obsidian else FraxColors.InkSecondary, modifier = Modifier.size(13.dp))
+                                Text(b.categoryName, fontSize = 12.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, color = if (active) FraxColors.Obsidian else FraxColors.InkSecondary)
                             }
                         }
-                        if (idx < state.budgets.lastIndex) HorizontalDivider(color = FraxColors.Hairline, modifier = Modifier.padding(horizontal = 16.dp))
                     }
+
+                    // Finnit-Inspired 44-Tick Precision Semicircular Budget Gauge + Live "HARI INI" Needle
+                    Column(
+                        modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 22.dp).padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FraxTickRadialGauge(
+                            progress = spentRatio,
+                            tickCount = 44,
+                            accentColor = if (spentRatio >= 0.9f) FraxColors.Coral else activeTint,
+                            todayMarkerRatio = todayRatio,
+                            centerTitle = formatCompactIDR(remaining, state.hideBalances),
+                            centerSubtitle = "${(spentRatio * 100).toInt()}% terpakai • Hari ke-$dayOfMonth/$daysInMonth",
+                            topBadge = "$leftPct% tersisa",
+                            diameter = 224.dp
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(FraxColors.SurfaceElevated)
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Aman / Hari", fontSize = 11.sp, color = FraxColors.InkSecondary)
+                                Text(formatCompactIDR(remaining / daysLeft, state.hideBalances), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
+                            }
+                            Box(modifier = Modifier.width(0.75.dp).height(34.dp).background(FraxColors.Hairline))
+                            Column(modifier = Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Batas Bulanan", fontSize = 11.sp, color = FraxColors.InkSecondary)
+                                Text(formatCompactIDR(totalLim, state.hideBalances), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary)
+                            }
+                        }
+                    }
+
+                    Column(modifier = Modifier.fillMaxWidth().fraxGlassCard(cornerRadius = 20.dp)) {
+                        filtered.forEachIndexed { idx, b ->
+                            val spent = state.spentForCategory(b.categoryName)
+                            val ratio = if (b.monthlyLimit > 0) (spent / b.monthlyLimit).toFloat().coerceIn(0f, 1f) else 0f
+                            val barColor = when { ratio >= 0.9f -> FraxColors.Coral; ratio >= 0.7f -> FraxColors.Amber; else -> FraxColors.Emerald }
+                            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Box(modifier = Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(FraxColors.SurfaceElevated), contentAlignment = Alignment.Center) {
+                                        Icon(iconForCategory(b.categoryName), contentDescription = null, tint = FraxColors.GoldLight, modifier = Modifier.size(16.dp))
+                                    }
+                                    Text(b.categoryName, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = FraxColors.InkPrimary, modifier = Modifier.weight(1f))
+                                    Text("${(ratio * 100).toInt()}%", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = barColor)
+                                }
+                                Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f))) {
+                                    Box(modifier = Modifier.fillMaxWidth(ratio.coerceAtLeast(0.04f)).fillMaxHeight().clip(CircleShape).background(barColor))
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Terpakai ${formatCompactIDR(spent, state.hideBalances)}", fontSize = 12.sp, color = FraxColors.InkSecondary)
+                                    Text("Sisa ${formatCompactIDR((b.monthlyLimit - spent).coerceAtLeast(0.0), state.hideBalances)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = FraxColors.InkPrimary)
+                                }
+                            }
+                            if (idx < filtered.lastIndex) HorizontalDivider(color = FraxColors.Hairline, modifier = Modifier.padding(horizontal = 16.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
                 }
             }
         }

@@ -89,6 +89,18 @@ jobs:
           xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestCalendarSheet
           sleep 4
           xcrun simctl io "$UDID" screenshot screenshots/ios-calendar.png
+          xcrun simctl terminate "$UDID" com.frax.finance || true
+
+          # 8. Finnit-Style 44-Tick Radial Budget Gauge + Live HARI INI Needle
+          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestBudgetSheet
+          sleep 3
+          xcrun simctl io "$UDID" screenshot screenshots/ios-budget.png
+          xcrun simctl terminate "$UDID" com.frax.finance || true
+
+          # 9. Finnit-Style Calculator Keypad + Rolling Odometer + Kinetic Slide-to-Save Pill
+          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestQuickEntry
+          sleep 3
+          xcrun simctl io "$UDID" screenshot screenshots/ios-quick-entry.png
 
       - uses: actions/upload-artifact@v4
         with:

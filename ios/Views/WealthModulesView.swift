@@ -265,43 +265,120 @@ struct GoalsSheet: View {
     }
 }
 
-// MARK: - 3. Real Per-Category Monthly Budgets (Live Computed from Transactions)
+// MARK: - 3. Real Per-Category Monthly Budgets (Finnit-Style 44-Tick Radial Gauge + Live "HARI INI" Needle!)
 struct BudgetSheet: View {
     @EnvironmentObject var store: FraxStore
     @Environment(\.dismiss) private var dismiss
 
+    @State private var selectedCategoryFilter: String? = nil
     @State private var showAdd = false
     @State private var catName = "Makanan"
     @State private var limitText = ""
 
+    private var activeTint: Color {
+        guard let filter = selectedCategoryFilter else { return FraxTheme.goldLight }
+        if filter.lowercased().contains("makan") { return FraxTheme.emerald }
+        if filter.lowercased().contains("belanja") { return FraxTheme.amber }
+        if filter.lowercased().contains("util") { return FraxTheme.coral }
+        return FraxTheme.goldLight
+    }
+
     var body: some View {
-        ZStack {
+        let filteredBudgets = selectedCategoryFilter == nil
+            ? store.budgets
+            : store.budgets.filter { $0.categoryName == selectedCategoryFilter }
+        let totalLimit = filteredBudgets.reduce(0) { $0 + $1.monthlyLimit }
+        let totalSpent = filteredBudgets.reduce(0) { $0 + store.spentForCategory($1.categoryName) }
+        let remaining = max(0, totalLimit - totalSpent)
+        let spentRatio = totalLimit > 0 ? min(1.0, totalSpent / totalLimit) : 0
+        let leftPct = Int(max(0, (1.0 - spentRatio) * 100))
+        let dayOfMonth = Calendar.current.component(.day, from: Date())
+        let daysInMonth = Calendar.current.range(of: .day, in: .month, for: Date())?.count ?? 30
+        let daysLeft = max(1, daysInMonth - dayOfMonth + 1)
+        let todayRatio = Double(dayOfMonth) / Double(daysInMonth)
+
+        ZStack(alignment: .top) {
             FraxTheme.canvas.ignoresSafeArea()
+
+            // Subtle category-adaptive ambient top wash (Finnit-inspired, restrained zero-slop opacity)
+            LinearGradient(colors: [activeTint.opacity(0.11), Color.clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: 280)
+                .ignoresSafeArea(edges: .top)
+                .animation(.easeInOut(duration: 0.35), value: selectedCategoryFilter)
+
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
                     modalHeader(title: "Anggaran Bulanan", onAdd: { showAdd = true }, onDismiss: { dismiss() })
 
-                    let totalLimit = store.budgets.reduce(0) { $0 + $1.monthlyLimit }
-                    let totalSpent = store.budgets.reduce(0) { $0 + store.spentForCategory($1.categoryName) }
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Terpakai dari Total Anggaran")
-                            .font(FraxFont.medium(13))
-                            .foregroundStyle(FraxTheme.inkSecondary)
-                        Text("\(formatIDR(totalSpent, masked: store.hideBalances))")
-                            .font(FraxFont.extraBold(28))
-                            .monospacedDigit()
-                            .foregroundStyle(FraxTheme.inkPrimary)
-                        Text("Batas bulanan \(formatIDR(totalLimit, masked: store.hideBalances))")
-                            .font(FraxFont.medium(12))
-                            .foregroundStyle(FraxTheme.inkSecondary)
+                    // Category Filter Pills
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            budgetFilterChip(title: "Semua", icon: "circle.grid.2x2.fill", active: selectedCategoryFilter == nil) {
+                                withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) { selectedCategoryFilter = nil }
+                            }
+                            ForEach(store.budgets) { b in
+                                budgetFilterChip(title: b.categoryName, icon: symbolForCategory(b.categoryName), active: selectedCategoryFilter == b.categoryName) {
+                                    withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) { selectedCategoryFilter = b.categoryName }
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 18)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(18)
-                    .fraxGlassCard(cornerRadius: 20)
+
+                    // Finnit-Inspired 44-Tick Precision Semicircular Budget Gauge + Live "HARI INI" Needle
+                    VStack(spacing: 8) {
+                        FraxTickRadialGauge(
+                            progress: spentRatio,
+                            tickCount: 44,
+                            accentColor: spentRatio >= 0.9 ? FraxTheme.coral : activeTint,
+                            todayMarkerRatio: todayRatio,
+                            centerTitle: formatCompactIDR(remaining, masked: store.hideBalances),
+                            centerSubtitle: "\(Int(spentRatio * 100))% terpakai • Hari ke-\(dayOfMonth)/\(daysInMonth)",
+                            topBadge: "\(leftPct)% tersisa",
+                            diameter: 224
+                        )
+                        .fraxPowShine(trigger: selectedCategoryFilter ?? "all")
+
+                        // Unified 2-Col Hairline Summary Strip (Sisa Harian | Batas Bulanan)
+                        HStack(spacing: 0) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Aman / Hari")
+                                    .font(FraxFont.medium(11))
+                                    .foregroundStyle(FraxTheme.inkSecondary)
+                                FraxRollingText(
+                                    text: formatCompactIDR(remaining / Double(daysLeft), masked: store.hideBalances),
+                                    font: FraxFont.bold(16),
+                                    color: FraxTheme.inkPrimary
+                                )
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 16)
+
+                            Rectangle().fill(FraxTheme.hairline).frame(width: 0.75, height: 34)
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Batas Bulanan")
+                                    .font(FraxFont.medium(11))
+                                    .foregroundStyle(FraxTheme.inkSecondary)
+                                FraxRollingText(
+                                    text: formatCompactIDR(totalLimit, masked: store.hideBalances),
+                                    font: FraxFont.bold(16),
+                                    color: FraxTheme.inkPrimary
+                                )
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 16)
+                        }
+                        .padding(.vertical, 12)
+                        .background(FraxTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(16)
+                    .fraxGlassCard(cornerRadius: 22)
                     .padding(.horizontal, 18)
 
                     VStack(spacing: 0) {
-                        ForEach(Array(store.budgets.enumerated()), id: \.element.id) { idx, budget in
+                        ForEach(Array(filteredBudgets.enumerated()), id: \.element.id) { idx, budget in
                             let spent = store.spentForCategory(budget.categoryName)
                             let ratio = budget.monthlyLimit > 0 ? min(1.0, spent / budget.monthlyLimit) : 0
                             let barColor = ratio >= 0.9 ? FraxTheme.coral : (ratio >= 0.7 ? FraxTheme.amber : FraxTheme.emerald)
@@ -341,7 +418,7 @@ struct BudgetSheet: View {
                             }
                             .padding(16)
 
-                            if idx < store.budgets.count - 1 {
+                            if idx < filteredBudgets.count - 1 {
                                 Divider().background(FraxTheme.hairline).padding(.horizontal, 16)
                             }
                         }
@@ -362,6 +439,24 @@ struct BudgetSheet: View {
             }
             Button("Batal", role: .cancel) {}
         }
+    }
+
+    private func budgetFilterChip(title: String, icon: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            action()
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: icon).font(.system(size: 11, weight: .semibold))
+                Text(title).font(active ? FraxFont.bold(12) : FraxFont.medium(12))
+            }
+            .foregroundStyle(active ? FraxTheme.obsidian : FraxTheme.inkSecondary)
+            .padding(.horizontal, 13)
+            .padding(.vertical, 8)
+            .background(active ? activeTint : FraxTheme.surface, in: Capsule())
+            .overlay(Capsule().stroke(active ? Color.clear : FraxTheme.hairline, lineWidth: 0.75))
+        }
+        .buttonStyle(FraxTactileButtonStyle())
     }
 }
 

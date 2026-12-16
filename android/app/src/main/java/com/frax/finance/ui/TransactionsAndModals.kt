@@ -35,6 +35,10 @@ import com.frax.finance.model.*
 import com.frax.finance.theme.FraxColors
 import com.frax.finance.viewmodel.FraxUiState
 import com.frax.finance.viewmodel.FraxViewModel
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -166,9 +170,12 @@ fun TransactionsScreen(
     }
 }
 
-// MARK: - 2. Lainnya 3x4 Drawer — ALL 11 Items Wire to REAL Dedicated Modules!
+// MARK: - 2. Lainnya 3x4 Drawer — ALL 11 Items Wire to REAL Dedicated Modules + Real GPU Haze Blur!
 @Composable
-fun LainnyaBottomDrawer(onOpenModal: (String) -> Unit) {
+fun LainnyaBottomDrawer(
+    hazeState: HazeState? = null,
+    onOpenModal: (String) -> Unit
+) {
     data class GridAction(val title: String, val icon: ImageVector, val route: String)
 
     val items = listOf(
@@ -185,12 +192,30 @@ fun LainnyaBottomDrawer(onOpenModal: (String) -> Unit) {
         GridAction("Pengaturan", Icons.Default.Settings, "settings")
     )
 
+    val drawerShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val drawerBg = if (hazeState != null) {
+        Modifier
+            .clip(drawerShape)
+            .hazeEffect(
+                state = hazeState,
+                style = HazeStyle(
+                    backgroundColor = FraxColors.Surface,
+                    blurRadius = 24.dp,
+                    tint = HazeTint(FraxColors.Surface.copy(alpha = 0.86f)),
+                    noiseFactor = 0.08f
+                )
+            )
+    } else {
+        Modifier
+            .clip(drawerShape)
+            .background(FraxColors.Surface.copy(alpha = 0.96f))
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-            .background(FraxColors.Surface.copy(alpha = 0.96f))
-            .border(0.75.dp, FraxColors.HairlineStrong, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+            .then(drawerBg)
+            .border(0.75.dp, FraxColors.HairlineStrong, drawerShape)
             .padding(top = 12.dp, bottom = 28.dp, start = 20.dp, end = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp)
@@ -250,19 +275,15 @@ fun LaporanModalScreen(state: FraxUiState, onDismiss: () -> Unit) {
                         Icon(Icons.Default.CheckCircle, contentDescription = null, tint = FraxColors.Emerald, modifier = Modifier.size(22.dp))
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        Box(modifier = Modifier.size(104.dp), contentAlignment = Alignment.Center) {
-                            val sweep = (state.financialHealthScore / 100f) * 360f
-                            val ringColor = if (state.financialHealthScore >= 80) FraxColors.Emerald else FraxColors.GoldLight
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                drawArc(Color.White.copy(alpha = 0.09f), 0f, 360f, false, style = Stroke(22f, cap = StrokeCap.Round))
-                                drawArc(ringColor, -90f, sweep, false, style = Stroke(22f, cap = StrokeCap.Round))
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("${state.financialHealthScore}", fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, color = FraxColors.InkPrimary)
-                                Text("/ 100", fontSize = 11.sp, color = FraxColors.InkSecondary)
-                            }
-                        }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        FraxTickRadialGauge(
+                            progress = state.financialHealthScore / 100f,
+                            tickCount = 32,
+                            accentColor = if (state.financialHealthScore >= 80) FraxColors.Emerald else FraxColors.GoldLight,
+                            centerTitle = "${state.financialHealthScore}",
+                            centerSubtitle = "/ 100",
+                            diameter = 118.dp
+                        )
 
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             val debtRatio = if (state.netWorth > 0) ((state.totalCreditUsed + state.totalPayableDebt) / state.netWorth).toFloat() else 0f

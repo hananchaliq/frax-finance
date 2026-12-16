@@ -33,6 +33,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.frax.finance.theme.FraxColors
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 
 /// Clean Matte OLED Content Card (ui-unslop: NO muddy gradient fog, NO decorative glow blobs!)
 fun Modifier.fraxGlassCard(
@@ -185,7 +189,7 @@ fun FraxLiquidToggle(
     }
 }
 
-/// Floating Liquid Glass Bottom Dock (1:1 Twin of Native iOS 26 GlassEffectContainer Dock — zero neon halo blob!)
+/// Floating Liquid Glass Bottom Dock — Powered by REAL GPU Haze Backdrop Blur (1:1 Twin of Native iOS 26 GlassEffectContainer!)
 @Composable
 fun FraxSavvrBottomDock(
     selectedTab: Int,
@@ -193,9 +197,29 @@ fun FraxSavvrBottomDock(
     onSelectTab: (Int) -> Unit,
     onOpenLainnya: () -> Unit,
     onOpenAddTx: () -> Unit,
+    hazeState: HazeState? = null,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val dockShape = RoundedCornerShape(28.dp)
+    val glassBgModifier = if (hazeState != null) {
+        Modifier
+            .clip(dockShape)
+            .hazeEffect(
+                state = hazeState,
+                style = HazeStyle(
+                    backgroundColor = Color(0xFF14161C),
+                    blurRadius = 22.dp,
+                    tint = HazeTint(Color(0xFF14161C).copy(alpha = 0.72f)),
+                    noiseFactor = 0.08f
+                )
+            )
+    } else {
+        Modifier
+            .clip(dockShape)
+            .background(Brush.verticalGradient(listOf(Color(0xFF1D2028).copy(alpha = 0.90f), Color(0xFF121419).copy(alpha = 0.96f))))
+    }
+
     Box(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.TopCenter
@@ -204,10 +228,9 @@ fun FraxSavvrBottomDock(
             modifier = Modifier
                 .padding(top = 14.dp)
                 .fillMaxWidth()
-                .shadow(18.dp, RoundedCornerShape(28.dp))
-                .clip(RoundedCornerShape(28.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF1D2028).copy(alpha = 0.90f), Color(0xFF121419).copy(alpha = 0.96f))))
-                .border(0.85.dp, FraxColors.HairlineStrong, RoundedCornerShape(28.dp))
+                .shadow(18.dp, dockShape)
+                .then(glassBgModifier)
+                .border(0.85.dp, FraxColors.HairlineStrong, dockShape)
                 .padding(horizontal = 8.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -247,9 +270,16 @@ fun FraxSavvrBottomDock(
 
 @Composable
 private fun DockTabItem(label: String, icon: ImageVector, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val bgColor by animateColorAsState(
+        targetValue = if (active) FraxColors.GoldLight.copy(alpha = 0.12f) else Color.Transparent,
+        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+        label = "dockBg"
+    )
     Column(
         modifier = modifier
             .heightIn(min = 44.dp)
+            .clip(CircleShape)
+            .background(bgColor)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClick() },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
