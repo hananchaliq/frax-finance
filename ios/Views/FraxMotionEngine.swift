@@ -49,7 +49,61 @@ extension View {
     }
 }
 
-// MARK: - 3. Precision Segmented Tick-Mark Radial Gauge + Optional Live "HARI INI" Needle
+// MARK: - 3. Precision Segmented Tick-Mark Radial Gauge (Animatable 120Hz Shape + Optional Live "HARI INI" Needle)
+struct FraxTickArcShape: Shape {
+    var progress: Double // 0...1 (or 1.0 for background track)
+    let tickCount: Int
+    let majorOnly: Bool
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        let radius = min(rect.width, rect.height) / 2 - 14
+        let startDeg = 150.0
+        let sweepDeg = 240.0
+        let activeTicks = Int(round(Double(tickCount) * min(1.0, max(0.0, progress))))
+
+        for i in 0..<activeTicks {
+            let isMajor = i % 5 == 0
+            if isMajor != majorOnly { continue }
+            let frac = Double(i) / Double(max(1, tickCount - 1))
+            let angleRad = (startDeg + frac * sweepDeg) * .pi / 180.0
+            let tickLen: CGFloat = isMajor ? 15 : 9.5
+            let innerR = radius - tickLen
+            path.move(to: CGPoint(x: center.x + CGFloat(cos(angleRad)) * innerR, y: center.y + CGFloat(sin(angleRad)) * innerR))
+            path.addLine(to: CGPoint(x: center.x + CGFloat(cos(angleRad)) * radius, y: center.y + CGFloat(sin(angleRad)) * radius))
+        }
+        return path
+    }
+}
+
+struct FraxTodayNeedleShape: Shape {
+    var ratio: Double
+
+    var animatableData: Double {
+        get { ratio }
+        set { ratio = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        let radius = min(rect.width, rect.height) / 2 - 14
+        let clamped = min(1.0, max(0.0, ratio))
+        let angleRad = (150.0 + clamped * 240.0) * .pi / 180.0
+        let innerR = radius - 21
+        let outerR = radius + 6
+        path.move(to: CGPoint(x: center.x + CGFloat(cos(angleRad)) * innerR, y: center.y + CGFloat(sin(angleRad)) * innerR))
+        path.addLine(to: CGPoint(x: center.x + CGFloat(cos(angleRad)) * outerR, y: center.y + CGFloat(sin(angleRad)) * outerR))
+        return path
+    }
+}
+
 struct FraxTickRadialGauge: View {
     let progress: Double // 0...1
     var tickCount: Int = 44
@@ -60,49 +114,29 @@ struct FraxTickRadialGauge: View {
     var topBadge: String? = nil
     var diameter: CGFloat = 216
 
-    @State private var animatedProgress: Double = 0
-
     var body: some View {
+        let clampedProgress = min(1.0, max(0.0, progress))
+
         ZStack {
-            Canvas { context, size in
-                let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                let radius = min(size.width, size.height) / 2 - 14
-                let startDeg = 150.0
-                let sweepDeg = 240.0
-                let activeTicks = Int(round(Double(tickCount) * min(1.0, max(0.0, animatedProgress))))
+            // Inactive background tick track (minor + major)
+            FraxTickArcShape(progress: 1.0, tickCount: tickCount, majorOnly: false)
+                .stroke(Color.white.opacity(0.11), style: StrokeStyle(lineWidth: 1.9, lineCap: .round))
+            FraxTickArcShape(progress: 1.0, tickCount: tickCount, majorOnly: true)
+                .stroke(Color.white.opacity(0.16), style: StrokeStyle(lineWidth: 2.7, lineCap: .round))
 
-                for i in 0..<tickCount {
-                    let frac = Double(i) / Double(max(1, tickCount - 1))
-                    let angleDeg = startDeg + frac * sweepDeg
-                    let angleRad = angleDeg * .pi / 180.0
-                    let isMajor = i % 5 == 0
-                    let tickLen: CGFloat = isMajor ? 14 : 9
-                    let innerR = radius - tickLen
-                    let p1 = CGPoint(x: center.x + CGFloat(cos(angleRad)) * innerR, y: center.y + CGFloat(sin(angleRad)) * innerR)
-                    let p2 = CGPoint(x: center.x + CGFloat(cos(angleRad)) * radius, y: center.y + CGFloat(sin(angleRad)) * radius)
+            // Active filled ticks (120Hz Animatable Shape in crisp Champagne Gold / Emerald / Coral!)
+            FraxTickArcShape(progress: clampedProgress, tickCount: tickCount, majorOnly: false)
+                .stroke(accentColor, style: StrokeStyle(lineWidth: 2.1, lineCap: .round))
+                .animation(.spring(response: 0.56, dampingFraction: 0.82), value: clampedProgress)
+            FraxTickArcShape(progress: clampedProgress, tickCount: tickCount, majorOnly: true)
+                .stroke(accentColor, style: StrokeStyle(lineWidth: 3.0, lineCap: .round))
+                .animation(.spring(response: 0.56, dampingFraction: 0.82), value: clampedProgress)
 
-                    var path = Path()
-                    path.move(to: p1)
-                    path.addLine(to: p2)
-
-                    let isFilled = i < activeTicks
-                    let color = isFilled ? accentColor : Color.white.opacity(0.11)
-                    context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: isMajor ? 2.6 : 1.8, lineCap: .round))
-                }
-
-                // Optional "HARI INI" precision radial needle (Finnit-inspired)
-                if let todayRatio = todayMarkerRatio {
-                    let clamped = min(1.0, max(0.0, todayRatio))
-                    let angleRad = (startDeg + clamped * sweepDeg) * .pi / 180.0
-                    let innerR = radius - 20
-                    let outerR = radius + 6
-                    var needle = Path()
-                    needle.move(to: CGPoint(x: center.x + CGFloat(cos(angleRad)) * innerR, y: center.y + CGFloat(sin(angleRad)) * innerR))
-                    needle.addLine(to: CGPoint(x: center.x + CGFloat(cos(angleRad)) * outerR, y: center.y + CGFloat(sin(angleRad)) * outerR))
-                    context.stroke(needle, with: .color(.white), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
-                }
+            // Optional crisp white "HARI INI" radial needle
+            if let todayRatio = todayMarkerRatio {
+                FraxTodayNeedleShape(ratio: todayRatio)
+                    .stroke(Color.white, style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
             }
-            .frame(width: diameter, height: diameter)
 
             VStack(spacing: 4) {
                 if let topBadge {
@@ -125,16 +159,7 @@ struct FraxTickRadialGauge: View {
             .frame(maxWidth: diameter * 0.72)
             .offset(y: 6)
         }
-        .onAppear {
-            withAnimation(.spring(response: 0.72, dampingFraction: 0.82)) {
-                animatedProgress = progress
-            }
-        }
-        .onChange(of: progress) { _, next in
-            withAnimation(.spring(response: 0.52, dampingFraction: 0.82)) {
-                animatedProgress = next
-            }
-        }
+        .frame(width: diameter, height: diameter)
     }
 }
 

@@ -92,11 +92,8 @@ fun FraxTickRadialGauge(
     topBadge: String? = null,
     diameter: Dp = 216.dp
 ) {
-    var started by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { started = true }
-
     val animProgress by animateFloatAsState(
-        targetValue = if (started) progress.coerceIn(0f, 1f) else 0f,
+        targetValue = progress.coerceIn(0f, 1f),
         animationSpec = spring(dampingRatio = 0.82f, stiffness = 210f),
         label = "gaugeProgress"
     )
@@ -114,16 +111,17 @@ fun FraxTickRadialGauge(
                 val frac = i.toDouble() / (tickCount - 1).coerceAtLeast(1).toDouble()
                 val rad = Math.toRadians(startDeg + frac * sweepDeg)
                 val isMajor = i % 5 == 0
-                val tickLen = if (isMajor) 14.dp.toPx() else 9.dp.toPx()
+                val tickLen = if (isMajor) 15.dp.toPx() else 9.5.dp.toPx()
                 val innerR = radius - tickLen
                 val p1 = Offset(cx + (cos(rad) * innerR).toFloat(), cy + (sin(rad) * innerR).toFloat())
                 val p2 = Offset(cx + (cos(rad) * radius).toFloat(), cy + (sin(rad) * radius).toFloat())
-                val color = if (i < activeTicks) accentColor else Color.White.copy(alpha = 0.11f)
+                val isFilled = i < activeTicks
+                val color = if (isFilled) accentColor else Color.White.copy(alpha = if (isMajor) 0.16f else 0.11f)
                 drawLine(
                     color = color,
                     start = p1,
                     end = p2,
-                    strokeWidth = if (isMajor) 2.6.dp.toPx() else 1.8.dp.toPx(),
+                    strokeWidth = if (isFilled) (if (isMajor) 3.0.dp.toPx() else 2.1.dp.toPx()) else (if (isMajor) 2.6.dp.toPx() else 1.8.dp.toPx()),
                     cap = StrokeCap.Round
                 )
             }

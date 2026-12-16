@@ -72,14 +72,16 @@ jobs:
 
             # 2. Dompet (3-Segment + Stacked EMV Cards + CDN Subscriptions)
             adb shell am force-stop com.frax.finance
+            sleep 1
             adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --ei ci_tab 1
-            sleep 4
+            sleep 5
             adb exec-out screencap -p > android/screenshots/android-wallet.png
 
             # 3. Dark OLED Tambah Kartu
             adb shell am force-stop com.frax.finance
+            sleep 1
             adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --ei ci_tab 1 --ez ci_add_card true
-            sleep 4
+            sleep 5
             adb exec-out screencap -p > android/screenshots/android-add-card.png
 
             # 4. Transaksi + 3x4 Lainnya Drawer (All 11 Real Modules)
@@ -108,14 +110,16 @@ jobs:
 
             # 8. Finnit-Style 44-Tick Radial Budget Gauge + Live HARI INI Needle
             adb shell am force-stop com.frax.finance
+            sleep 1
             adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --es ci_modal budget
-            sleep 4
+            sleep 5
             adb exec-out screencap -p > android/screenshots/android-budget.png
 
             # 9. Finnit-Style Calculator Keypad + Rolling Odometer + Kinetic Slide-to-Save Pill
             adb shell am force-stop com.frax.finance
+            sleep 1
             adb shell am start -W -n com.frax.finance/.MainActivity --ez ci_showcase true --es ci_modal quick_entry
-            sleep 4
+            sleep 5
             adb exec-out screencap -p > android/screenshots/android-quick-entry.png
 
             ls -lh android/screenshots/

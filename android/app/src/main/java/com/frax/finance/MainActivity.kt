@@ -49,8 +49,10 @@ class MainActivity : FragmentActivity() {
             val ciAddCard = intent?.getBooleanExtra("ci_add_card", false) ?: false
             val ciModal = intent?.getStringExtra("ci_modal")
 
-            LaunchedEffect(ciShowcase) {
+            // Synchronously seed CI showcase BEFORE first frame so zero dialogs/tabs race with AuthScreen!
+            remember(ciShowcase) {
                 if (ciShowcase) vm.enableCiShowcase()
+                true
             }
 
             val state by vm.state.collectAsState()
