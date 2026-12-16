@@ -200,11 +200,16 @@ struct FraxMiniFloatingCardView: View {
         .overlay(
             RoundedRectangle(cornerRadius: 15, style: .continuous)
                 .stroke(
-                    LinearGradient(colors: [Color.white.opacity(0.65), FraxTheme.goldLight.opacity(0.5), Color.white.opacity(0.14)], startPoint: .top, endPoint: .bottom),
-                    lineWidth: 1.0
+                    LinearGradient(colors: [Color.white.opacity(0.75), FraxTheme.goldLight.opacity(0.55), Color.white.opacity(0.16)], startPoint: .top, endPoint: .bottom),
+                    lineWidth: 1.05
                 )
         )
-        .shadow(color: Color.black.opacity(0.45), radius: 14, x: 0, y: 8)
+        .background(
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .fill(LinearGradient(colors: [Color(hex: "1B1E26"), FraxTheme.goldLight.opacity(0.75), Color(hex: "101218")], startPoint: .leading, endPoint: .trailing))
+                .offset(y: 3.0)
+        )
+        .shadow(color: Color.black.opacity(0.48), radius: 14, x: 0, y: 8)
     }
 }
 
@@ -370,34 +375,43 @@ struct FraxDashboardSkeletonView: View {
     }
 }
 
-// MARK: - 3. Personalized Post-Login Onboarding Interview (Tailors Frax to the User!)
+// MARK: - 3. Post-Registration 5-Step Welcome Q&A, Security Setup (PIN/Face ID) & Mini-Guide Tour!
 struct FraxOnboardingQuizView: View {
     @EnvironmentObject var store: FraxStore
     var onComplete: () -> Void
 
-    @State private var step: Int = 0
+    @State private var step: Int = 0 // 0=Discovery Q&A, 1=Goal, 2=Banks, 3=Savings & PIN/FaceID, 4=Quick 30s Guide
+    @State private var discoverySource: String = "Threads / X"
     @State private var selectedGoal: String = "Satukan Semua Bank & E-Wallet"
-    @State private var selectedInstitutions: Set<String> = ["BCA", "Mandiri", "ShopeePay"]
+    @State private var selectedInstitutions: Set<String> = ["BCA", "Mandiri", "Bank NTT", "ShopeePay"]
     @State private var targetSavings: Double = 30
     @State private var enableReminders: Bool = true
     @State private var enableCloudSync: Bool = true
-    @State private var enableFaceID: Bool = true
+    @State private var enableFaceID: Bool = false
+    @State private var enablePin: Bool = false
+    @State private var showPinSetup: Bool = false
+
+    private let discoveryOptions: [(title: String, subtitle: String, icon: String)] = [
+        ("Threads / X", "Melihat preview atau rekomendasi di lini masa", "bubble.left.and.text.bubble.right.fill"),
+        ("TikTok / Instagram Reels", "Menemukan demo animasi kartu 3D & Liquid Glass", "play.rectangle.fill"),
+        ("Rekomendasi Teman", "Diajak teman, keluarga, atau komunitas", "person.2.fill"),
+        ("App Store / Pencarian", "Mencari aplikasi pengelola keuangan & kartu", "magnifyingglass")
+    ]
 
     private let goals: [(title: String, subtitle: String, icon: String)] = [
-        ("Satukan Semua Bank & E-Wallet", "Kartu bertumpuk real-time & saldo lintas rekening", "creditcard.fill"),
+        ("Satukan Semua Bank & E-Wallet", "Kartu 3D real-time & saldo lintas rekening", "creditcard.fill"),
         ("Kontrol Pengeluaran Harian", "Anggaran 44-tick, Safe-to-Spend & catat cepat", "chart.pie.fill"),
         ("Tumbuhkan Portofolio & Aset", "Pantau saham, emas, crypto & net worth live", "chart.line.uptrend.xyaxis"),
         ("Kelola Tagihan & Bebas Cicilan", "Kalender langganan otomatis & pengingat H-1", "calendar.badge.clock")
     ]
 
-    private let banks = ["BCA", "Mandiri", "BRI", "BNI", "BSI", "Jago", "SeaBank", "GoPay", "OVO", "ShopeePay", "DANA", "Blu"]
+    private let banks = ["BCA", "Mandiri", "BRI", "BNI", "BSI", "Bank NTT", "Jago", "SeaBank", "GoPay", "OVO", "ShopeePay", "DANA"]
 
     var body: some View {
         ZStack {
             FraxTheme.canvas.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Top Progress Bar & Skip
                 VStack(spacing: 14) {
                     HStack {
                         HStack(spacing: 8) {
@@ -406,12 +420,12 @@ struct FraxOnboardingQuizView: View {
                                 .scaledToFill()
                                 .frame(width: 28, height: 28)
                                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            Text("Personalisasi Frax")
+                            Text("Selamat Datang di Frax")
                                 .font(FraxFont.bold(15))
                                 .foregroundStyle(FraxTheme.inkPrimary)
                         }
                         Spacer()
-                        Text("Langkah \(step + 1) / 4")
+                        Text("Langkah \(step + 1) / 5")
                             .font(FraxFont.semiBold(12))
                             .monospacedDigit()
                             .foregroundStyle(FraxTheme.goldDeep)
@@ -420,9 +434,8 @@ struct FraxOnboardingQuizView: View {
                             .background(FraxTheme.goldLight.opacity(0.24), in: Capsule())
                     }
 
-                    // Animated 24K Gold Step Progress Bar
                     HStack(spacing: 6) {
-                        ForEach(0..<4, id: \.self) { idx in
+                        ForEach(0..<5, id: \.self) { idx in
                             Capsule()
                                 .fill(idx <= step ? FraxTheme.gold : FraxTheme.hairlineStrong)
                                 .frame(height: 4.5)
@@ -438,10 +451,11 @@ struct FraxOnboardingQuizView: View {
                     VStack(alignment: .leading, spacing: 18) {
                         Group {
                             switch step {
-                            case 0: stepGoalView
-                            case 1: stepBanksView
-                            case 2: stepSavingsView
-                            default: stepSmartFeaturesView
+                            case 0: stepDiscoveryView
+                            case 1: stepGoalView
+                            case 2: stepBanksView
+                            case 3: stepSecurityAndSavingsView
+                            default: stepQuickGuideTourView
                             }
                         }
                         .id(step)
@@ -454,7 +468,6 @@ struct FraxOnboardingQuizView: View {
                     .padding(.bottom, 28)
                 }
 
-                // Bottom Navigation Bar
                 HStack(spacing: 12) {
                     if step > 0 {
                         Button {
@@ -473,7 +486,7 @@ struct FraxOnboardingQuizView: View {
 
                     Button {
                         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                        if step < 3 {
+                        if step < 4 {
                             withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) { step += 1 }
                         } else {
                             let profile = FraxUserProfile(
@@ -482,16 +495,17 @@ struct FraxOnboardingQuizView: View {
                                 targetSavingsPercent: Int(targetSavings),
                                 remindersEnabled: enableReminders,
                                 cloudSyncEnabled: enableCloudSync,
-                                completedOnboarding: true
+                                completedOnboarding: true,
+                                discoverySource: discoverySource
                             )
-                            store.completeOnboarding(profile: profile, enableFaceID: enableFaceID)
+                            store.completeOnboarding(profile: profile, enableFaceID: enableFaceID, enablePin: enablePin)
                             onComplete()
                         }
                     } label: {
                         HStack(spacing: 8) {
-                            Text(step < 3 ? "Lanjutkan" : "Mulai Kelola Keuangan")
+                            Text(step < 4 ? "Lanjutkan" : "Buka Brankas Frax")
                                 .font(FraxFont.bold(16))
-                            Image(systemName: step < 3 ? "arrow.right" : "checkmark")
+                            Image(systemName: step < 4 ? "arrow.right" : "checkmark")
                                 .font(.system(size: 14, weight: .bold))
                         }
                         .foregroundStyle(FraxTheme.goldLight)
@@ -507,6 +521,58 @@ struct FraxOnboardingQuizView: View {
                 .padding(.vertical, 14)
                 .background(FraxTheme.canvas)
             }
+        }
+        .sheet(isPresented: $showPinSetup) {
+            FraxPinSetupSheet { _ in
+                enablePin = true
+            }
+        }
+    }
+
+    private var stepDiscoveryView: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Dari mana kamu\nmengenal Frax?")
+                .font(FraxFont.extraBold(28))
+                .foregroundStyle(FraxTheme.inkPrimary)
+            Text("Bantu kami mengenalmu agar pengalaman awal, panduan, dan personalisasi brankas lebih pas.")
+                .font(FraxFont.regular(14))
+                .foregroundStyle(FraxTheme.inkSecondary)
+
+            VStack(spacing: 12) {
+                ForEach(discoveryOptions, id: \.title) { opt in
+                    let active = discoverySource == opt.title
+                    Button {
+                        UISelectionFeedbackGenerator().selectionChanged()
+                        withAnimation(.snappy(duration: 0.24)) { discoverySource = opt.title }
+                    } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: opt.icon)
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(active ? FraxTheme.obsidian : FraxTheme.goldDeep)
+                                .frame(width: 44, height: 44)
+                                .background(active ? FraxTheme.goldLight : FraxTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(opt.title)
+                                    .font(FraxFont.bold(15))
+                                    .foregroundStyle(active ? FraxTheme.darkInkPrimary : FraxTheme.inkPrimary)
+                                Text(opt.subtitle)
+                                    .font(FraxFont.regular(12))
+                                    .foregroundStyle(active ? FraxTheme.darkInkSecondary : FraxTheme.inkSecondary)
+                            }
+                            Spacer()
+                            Image(systemName: active ? "checkmark.circle.fill" : "circle")
+                                .font(.system(size: 20))
+                                .foregroundStyle(active ? FraxTheme.goldLight : FraxTheme.hairlineStrong)
+                        }
+                        .padding(16)
+                        .background(active ? FraxTheme.darkCard : FraxTheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(active ? FraxTheme.goldLight.opacity(0.5) : FraxTheme.hairline, lineWidth: active ? 1.2 : 0.8))
+                        .shadow(color: FraxTheme.obsidian.opacity(active ? 0.14 : 0.04), radius: 10, x: 0, y: 4)
+                    }
+                    .buttonStyle(FraxTactileButtonStyle())
+                }
+            }
+            .padding(.top, 4)
         }
     }
 
@@ -600,77 +666,115 @@ struct FraxOnboardingQuizView: View {
         }
     }
 
-    private var stepSavingsView: some View {
+    private var stepSecurityAndSavingsView: some View {
         let savePct = Int(targetSavings)
-        let needsPct = min(60, 100 - savePct - 20)
-        let wantsPct = max(10, 100 - savePct - needsPct)
-
-        return VStack(alignment: .leading, spacing: 16) {
-            Text("Target rasio tabungan\nbulananmu?")
+        return VStack(alignment: .leading, spacing: 14) {
+            Text("Target tabungan &\nkeamanan brankas")
                 .font(FraxFont.extraBold(28))
                 .foregroundStyle(FraxTheme.inkPrimary)
-            Text("Digunakan untuk menghitung Safe-to-Spend harian dan Skor Kesehatan Keuanganmu.")
-                .font(FraxFont.regular(14))
+            Text("Atur rasio tabungan serta aktifkan PIN 6 digit & \(BiometricAuth.biometryLabel) agar brankasmu tetap privat.")
+                .font(FraxFont.regular(13.5))
                 .foregroundStyle(FraxTheme.inkSecondary)
 
-            // 30% Dark Anchor Preview Card
-            VStack(spacing: 16) {
-                Text("TARGET TABUNGAN")
-                    .font(FraxFont.bold(11))
-                    .tracking(1.6)
-                    .foregroundStyle(FraxTheme.goldLight)
-
-                FraxRollingText(
-                    text: "\(savePct)%",
-                    font: FraxFont.extraBold(48),
-                    color: FraxTheme.darkInkPrimary
-                )
-
-                Slider(value: $targetSavings, in: 10...60, step: 5)
-                    .tint(FraxTheme.goldLight)
-
-                HStack(spacing: 0) {
-                    ratioCol("Kebutuhan", "\(needsPct)%")
-                    Rectangle().fill(FraxTheme.darkHairline).frame(width: 0.75, height: 30)
-                    ratioCol("Gaya Hidup", "\(wantsPct)%")
-                    Rectangle().fill(FraxTheme.darkHairline).frame(width: 0.75, height: 30)
-                    ratioCol("Tabungan", "\(savePct)%", highlight: true)
+            VStack(spacing: 12) {
+                HStack {
+                    Text("TARGET TABUNGAN BULANAN")
+                        .font(FraxFont.bold(10.5))
+                        .tracking(1.4)
+                        .foregroundStyle(FraxTheme.goldLight)
+                    Spacer()
+                    FraxRollingText(text: "\(savePct)%", font: FraxFont.extraBold(26), color: FraxTheme.darkInkPrimary)
                 }
-                .padding(.vertical, 10)
-                .background(FraxTheme.darkCardElevated, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                Slider(value: $targetSavings, in: 10...60, step: 5).tint(FraxTheme.goldLight)
             }
-            .padding(20)
-            .fraxDarkCard(cornerRadius: 22)
-        }
-    }
-
-    private func ratioCol(_ label: String, _ value: String, highlight: Bool = false) -> some View {
-        VStack(spacing: 2) {
-            Text(label).font(FraxFont.medium(11)).foregroundStyle(FraxTheme.darkInkSecondary)
-            Text(value).font(FraxFont.bold(15)).monospacedDigit().foregroundStyle(highlight ? FraxTheme.goldLight : FraxTheme.darkInkPrimary)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private var stepSmartFeaturesView: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Keamanan & sinkronisasi\nlintas perangkat")
-                .font(FraxFont.extraBold(28))
-                .foregroundStyle(FraxTheme.inkPrimary)
-            Text("Data keuanganmu terenkripsi AES-256-GCM dan otomatis ikut ke HP baru cukup dengan login akun.")
-                .font(FraxFont.regular(14))
-                .foregroundStyle(FraxTheme.inkSecondary)
+            .padding(16)
+            .fraxDarkCard(cornerRadius: 20)
 
             VStack(spacing: 0) {
-                onboardingToggleRow(icon: "icloud.and.arrow.up.fill", title: "Cloud Sync Akun Otomatis", subtitle: "Pindah HP cukup login akun — saldo & riwayat utuh", isOn: $enableCloudSync)
+                onboardingToggleRow(icon: "lock.fill", title: "Kunci PIN 6 Digit", subtitle: enablePin ? "PIN 6 digit aktif" : "Ketuk untuk membuat PIN brankas", isOn: Binding(
+                    get: { enablePin && FraxPinVault.hasPin },
+                    set: { want in
+                        if want { showPinSetup = true } else { FraxPinVault.clearPin(); enablePin = false }
+                    }
+                ))
                 Divider().background(FraxTheme.hairline).padding(.horizontal, 16)
-                onboardingToggleRow(icon: "bell.badge.fill", title: "Pengingat Tagihan H-1", subtitle: "Notifikasi jatuh tempo AI, listrik, WiFi & streaming", isOn: $enableReminders)
+                onboardingToggleRow(icon: BiometricAuth.biometryIcon, title: "Gunakan \(BiometricAuth.biometryLabel)", subtitle: "Buka kunci otomatis dengan biometrik", isOn: Binding(
+                    get: { enableFaceID },
+                    set: { want in
+                        if want {
+                            Task {
+                                let res = await BiometricAuth.authenticate(reason: "Aktifkan \(BiometricAuth.biometryLabel) untuk Frax")
+                                await MainActor.run { enableFaceID = res.success }
+                            }
+                        } else {
+                            enableFaceID = false
+                        }
+                    }
+                ))
                 Divider().background(FraxTheme.hairline).padding(.horizontal, 16)
-                onboardingToggleRow(icon: "faceid", title: "Kunci Brankas Face ID", subtitle: "Lindungi seluruh saldo & kartu dengan biometrik", isOn: $enableFaceID)
+                onboardingToggleRow(icon: "icloud.and.arrow.up.fill", title: "Cloud Sync Akun 3-Lapis", subtitle: "Logout & pindah HP tetap utuh tanpa hilang data", isOn: $enableCloudSync)
             }
             .fraxGlassCard(cornerRadius: 20)
-            .padding(.top, 6)
         }
+    }
+
+    private var stepQuickGuideTourView: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Panduan cepat 30 detik\nsebelum mulai")
+                .font(FraxFont.extraBold(28))
+                .foregroundStyle(FraxTheme.inkPrimary)
+            Text("Akunmu sudah siap! Ini 3 fitur inti Frax agar pengelolaan uangmu langsung terasa nyaman:")
+                .font(FraxFont.regular(13.5))
+                .foregroundStyle(FraxTheme.inkSecondary)
+
+            VStack(spacing: 12) {
+                miniGuideCard(
+                    stepNum: "01",
+                    icon: "square.stack.3d.up.fill",
+                    title: "Kartu 3D Asli & Grafik Belakang 180°",
+                    body: "Buka Dompet, ketuk kartu mana saja agar meluncur maju 3D, lalu ketuk 1× lagi untuk membaliknya & lihat grafik pemasukan/pengeluaran terukir."
+                )
+                miniGuideCard(
+                    stepNum: "02",
+                    icon: "envelope.badge.shield.half.filled.fill",
+                    title: "Baca Otomatis Email & Notif Akun",
+                    body: "Hubungkan Automasi iOS Shortcuts (frax://ingest) di menu Koneksi atau Panduan — parser otomatis membedakan pemasukan vs pengeluaran."
+                )
+                miniGuideCard(
+                    stepNum: "03",
+                    icon: "lock.icloud.fill",
+                    title: "Edit/Hapus di Mode Edit & Logout Aman",
+                    body: "Edit saldo, 59 bank, 125 corak, atau hapus kartu dari tombol Edit. Semua data tersimpan terenkripsi saat kamu logout."
+                )
+            }
+        }
+    }
+
+    private func miniGuideCard(stepNum: String, icon: String, title: String, body: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(FraxTheme.obsidian)
+                    .frame(width: 40, height: 40)
+                    .background(FraxTheme.goldLight, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                Text(stepNum)
+                    .font(FraxFont.extraBold(10))
+                    .foregroundStyle(FraxTheme.goldDeep)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(FraxFont.bold(14.5))
+                    .foregroundStyle(FraxTheme.inkPrimary)
+                Text(body)
+                    .font(FraxFont.regular(12.5))
+                    .foregroundStyle(FraxTheme.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(15)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fraxGlassCard(cornerRadius: 18)
     }
 
     private func onboardingToggleRow(icon: String, title: String, subtitle: String, isOn: Binding<Bool>) -> some View {

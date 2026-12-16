@@ -468,6 +468,9 @@ struct SettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     var onOpenConnections: () -> Void
 
+    @State private var showPinSetup = false
+    @State private var securityBanner: String?
+
     var body: some View {
         ZStack {
             FraxTheme.canvas.ignoresSafeArea()
@@ -560,10 +563,57 @@ struct SettingsSheet: View {
                     .padding(.horizontal, 18)
 
                     settingsSectionHeader("Keamanan & Privasi")
+                    if let securityBanner {
+                        Text(securityBanner)
+                            .font(FraxFont.semiBold(12))
+                            .foregroundStyle(FraxTheme.goldDeep)
+                            .padding(.horizontal, 22)
+                    }
                     VStack(spacing: 0) {
-                        toggleRow(icon: "lock", title: "Aktifkan PIN", isOn: Binding(get: { store.pinEnabled }, set: { store.setPinEnabled($0) }))
+                        toggleRow(icon: "lock", title: "Aktifkan PIN 6 Digit", isOn: Binding(
+                            get: { store.pinEnabled && FraxPinVault.hasPin },
+                            set: { wantOn in
+                                if wantOn {
+                                    showPinSetup = true
+                                } else {
+                                    FraxPinVault.clearPin()
+                                    store.setPinEnabled(false)
+                                    securityBanner = "PIN 6 digit dinonaktifkan."
+                                }
+                            }
+                        ))
+                        if store.pinEnabled && FraxPinVault.hasPin {
+                            rowDivider
+                            Button {
+                                showPinSetup = true
+                            } label: {
+                                settingsRow(icon: "key.fill", title: "Ubah PIN 6 Digit", trailing: "Aktif")
+                            }
+                            .buttonStyle(.plain)
+                        }
                         rowDivider
-                        toggleRow(icon: "faceid", title: "Gunakan Face ID / Touch ID", isOn: Binding(get: { store.faceIDEnabled }, set: { store.setFaceIDEnabled($0) }))
+                        toggleRow(icon: BiometricAuth.biometryIcon, title: "Gunakan \(BiometricAuth.biometryLabel)", isOn: Binding(
+                            get: { store.faceIDEnabled },
+                            set: { wantOn in
+                                if wantOn {
+                                    Task {
+                                        let res = await BiometricAuth.authenticate(reason: "Aktifkan \(BiometricAuth.biometryLabel) untuk mengunci Brankas Frax")
+                                        await MainActor.run {
+                                            if res.success {
+                                                store.setFaceIDEnabled(true)
+                                                securityBanner = "\(BiometricAuth.biometryLabel) aktif & siap mengunci brankas."
+                                            } else {
+                                                store.setFaceIDEnabled(false)
+                                                securityBanner = res.message ?? "Biometrik gagal diverifikasi."
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    store.setFaceIDEnabled(false)
+                                    securityBanner = "\(BiometricAuth.biometryLabel) dinonaktifkan."
+                                }
+                            }
+                        ))
                         rowDivider
                         toggleRow(icon: "eye.slash", title: "Sembunyikan Saldo", isOn: Binding(get: { store.hideBalances }, set: { _ in store.toggleHideBalances() }))
                         rowDivider
@@ -593,6 +643,12 @@ struct SettingsSheet: View {
                     .padding(.horizontal, 18)
                 }
                 .padding(.bottom, 40)
+            }
+        }
+        .sheet(isPresented: $showPinSetup) {
+            FraxPinSetupSheet { _ in
+                store.setPinEnabled(true)
+                securityBanner = "PIN 6 digit berhasil disimpan & aktif."
             }
         }
     }

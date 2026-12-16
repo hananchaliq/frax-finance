@@ -78,7 +78,16 @@ final class FraxStore: ObservableObject {
         }
         currentUser = AuthSyncService.shared.currentSession()
         loadVault()
-        if !faceIDEnabled { isBiometricUnlocked = true }
+        if !faceIDEnabled && !pinEnabled {
+            isBiometricUnlocked = true
+        }
+    }
+
+    func lockIfProtected() {
+        guard !ProcessInfo.processInfo.arguments.contains("-UITestShowcase") else { return }
+        if currentUser != nil && (faceIDEnabled || (pinEnabled && FraxPinVault.hasPin)) {
+            isBiometricUnlocked = false
+        }
     }
 
     private func loadShowcaseForCI() {
@@ -90,7 +99,7 @@ final class FraxStore: ObservableObject {
         let p4 = ALL_ACCOUNT_PRESETS.first { $0.name == "Shopee Pay" } ?? ALL_ACCOUNT_PRESETS[0]
         let a1 = WalletAccount(id: UUID(), name: "Prioritas", institution: p1.name, type: p1.type, finish: .brand, last4: "4821", balance: 18_500_000, startHex: p1.startHex, endHex: p1.endHex, assetName: p1.assetName, networkBadge: p1.networkBadge, hasEmvChip: p1.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
         let a2 = WalletAccount(id: UUID(), name: "Tabungan Emas", institution: p2.name, type: p2.type, finish: .brand, last4: "9012", balance: 7_250_000, startHex: p2.startHex, endHex: p2.endHex, assetName: p2.assetName, networkBadge: p2.networkBadge, hasEmvChip: p2.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
-        let a3 = WalletAccount(id: UUID(), name: "Tabungan Tenun", institution: p3.name, type: p3.type, finish: .brand, last4: "7734", balance: 4_840_000, startHex: "2B1215", endHex: "5C1F26", assetName: "proc_tenun_ende", networkBadge: p3.networkBadge, hasEmvChip: p3.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
+        let a3 = WalletAccount(id: UUID(), name: "Tabungan Flobamora", institution: p3.name, type: p3.type, finish: .brand, last4: "7734", balance: 4_840_000, startHex: p3.startHex, endHex: p3.endHex, assetName: p3.assetName, networkBadge: p3.networkBadge, hasEmvChip: p3.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
         let a4 = WalletAccount(id: UUID(), name: "ShopeePay", institution: p4.name, type: p4.type, finish: .brand, last4: "3319", balance: 960_000, startHex: p4.startHex, endHex: p4.endHex, assetName: p4.assetName, networkBadge: p4.networkBadge, hasEmvChip: p4.hasEmvChip, customImageData: nil, isConnected: true, lastSyncedAt: Date())
         accounts = [a1, a2, a3, a4]
 
@@ -202,10 +211,11 @@ final class FraxStore: ObservableObject {
         return true
     }
 
-    func completeOnboarding(profile: FraxUserProfile, enableFaceID: Bool) {
+    func completeOnboarding(profile: FraxUserProfile, enableFaceID: Bool, enablePin: Bool = false) {
         isSyncingVault = true
         userProfile = profile
         faceIDEnabled = enableFaceID
+        pinEnabled = enablePin && FraxPinVault.hasPin
         needsOnboarding = false
         saveVault()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.50) { [weak self] in

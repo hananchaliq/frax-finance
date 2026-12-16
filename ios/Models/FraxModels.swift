@@ -56,6 +56,7 @@ struct FraxUserProfile: Codable {
     var remindersEnabled: Bool
     var cloudSyncEnabled: Bool
     var completedOnboarding: Bool
+    var discoverySource: String?
 }
 
 /// Live Rupiah Input Formula: converts any typed string immediately into "Rp 1.250.000"
@@ -384,7 +385,7 @@ let ALL_ACCOUNT_PRESETS: [BankBrandPreset] = [
     BankBrandPreset(name: "Bank Sinarmas", type: .bank, startHex: "5C0A0A", endHex: "DC2626", badgeHex: "FCA5A5", shortCode: "BSIM", assetName: "bank_sinarmas_official", networkBadge: "GPN", hasEmvChip: true),
     BankBrandPreset(name: "Bank Muamalat", type: .bank, startHex: "2E1065", endHex: "7C3AED", badgeHex: "C4B5FD", shortCode: "BMI", assetName: "bank_muamalat_official", networkBadge: "VISA", hasEmvChip: true),
     BankBrandPreset(name: "KB Bank (Bukopin)", type: .bank, startHex: "3F3F46", endHex: "CA8A04", badgeHex: "FDE047", shortCode: "KBB", assetName: "bank_kb_official", networkBadge: "GPN", hasEmvChip: true),
-    BankBrandPreset(name: "Bank NTT", type: .bank, startHex: "082F49", endHex: "0284C7", badgeHex: "FACC15", shortCode: "BNTT", assetName: "bank_ntt_official", networkBadge: "GPN", hasEmvChip: true),
+    BankBrandPreset(name: "Bank NTT", type: .bank, startHex: "00264D", endHex: "0069B4", badgeHex: "FFD100", shortCode: "BNTT", assetName: "card_bank_ntt", networkBadge: "GPN", hasEmvChip: true),
     BankBrandPreset(name: "Bank DKI", type: .bank, startHex: "7F1D1D", endHex: "EA580C", badgeHex: "FDBA74", shortCode: "DKI", assetName: "bank_dki_official", networkBadge: "GPN", hasEmvChip: true),
     BankBrandPreset(name: "Bank BJB", type: .bank, startHex: "0C2D57", endHex: "0EA5E9", badgeHex: "FACC15", shortCode: "BJB", assetName: "bank_bjb_official", networkBadge: "GPN", hasEmvChip: true),
     BankBrandPreset(name: "Bank Jateng", type: .bank, startHex: "1E3A8A", endHex: "DC2626", badgeHex: "FACC15", shortCode: "JTG", assetName: "bank_jateng_official", networkBadge: "GPN", hasEmvChip: true),

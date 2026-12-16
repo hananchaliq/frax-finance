@@ -1,194 +1,262 @@
 import PhotosUI
 import SwiftUI
 
-// MARK: - 1. Back of 3D Physical Card: Detailed Income & Expense Analytics Graph!
+// MARK: - 1. Authentic Real ATM / Bank Card Back with 3D Laser-Engraved (Debossed) Analytics!
+/// EXACT SAME FIXED HEIGHT (`FRAX_CARD_HEIGHT = 212pt`) AS THE CARD FRONT — ZERO RESIZE JUMP!
+/// Uses THAT bank card's own real visual artwork as its back laminate + magnetic stripe + signature strip + CVV
+/// + lightweight 3D debossed/recessed engraved analytics plate carved into the card back!
 struct CardBackAnalyticsView: View {
     let account: WalletAccount
     let metrics: AccountCardMetrics
     let masked: Bool
+    var cardHeight: CGFloat = FRAX_CARD_HEIGHT
+    var sheenOffset: CGFloat = 0
+
+    private var resolvedAsset: String {
+        account.finish.overrideAssetName ?? account.assetName
+    }
 
     var body: some View {
         let maxVal = max(1, metrics.dailyBuckets.map { max($0.income, $0.expense) }.max() ?? 1)
 
-        VStack(alignment: .leading, spacing: 10) {
-            // Subtle Physical Card Magnetic Stripe & Identity Bar
+        VStack(alignment: .leading, spacing: 0) {
+            // 1. Authentic ATM Back Top Micro-Print
             HStack {
-                HStack(spacing: 6) {
-                    Circle().fill(FraxTheme.goldLight).frame(width: 7, height: 7)
-                    Text("\(account.institution) • \(account.last4 == "0000" ? account.type.rawValue : "•••\(account.last4)")")
-                        .font(FraxFont.bold(12))
-                        .foregroundStyle(FraxTheme.darkInkPrimary)
-                        .lineLimit(1)
-                }
+                Text("ISSUED BY \(account.institution.uppercased()) • ELECTRONIC USE ONLY")
+                    .font(FraxFont.semiBold(7.5))
+                    .tracking(0.6)
+                    .foregroundStyle(Color.white.opacity(0.68))
+                    .lineLimit(1)
                 Spacer()
-                Text("GRAFIK KARTU 7H")
-                    .font(FraxFont.extraBold(9))
-                    .tracking(1.1)
-                    .foregroundStyle(FraxTheme.goldLight)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(FraxTheme.goldLight.opacity(0.14), in: Capsule())
+                Text("24H CALL")
+                    .font(FraxFont.bold(7.5))
+                    .foregroundStyle(Color.white.opacity(0.58))
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 14)
+            .padding(.horizontal, 14)
+            .padding(.top, 7)
+            .padding(.bottom, 4)
 
-            // 3-Column Exact Card Financial Breakdown (Masuk | Keluar | Netto)
-            HStack(spacing: 0) {
-                metricCol(title: "Pemasukan", value: formatCompactIDR(metrics.totalIncome, masked: masked), color: FraxTheme.emeraldBright)
-                Rectangle().fill(FraxTheme.darkHairline).frame(width: 0.75, height: 28)
-                metricCol(title: "Pengeluaran", value: formatCompactIDR(metrics.totalExpense, masked: masked), color: FraxTheme.coralBright)
-                Rectangle().fill(FraxTheme.darkHairline).frame(width: 0.75, height: 28)
-                metricCol(
-                    title: "Arus Bersih",
-                    value: "\(metrics.netFlow >= 0 ? "+" : "")\(formatCompactIDR(metrics.netFlow, masked: masked))",
-                    color: metrics.netFlow >= 0 ? FraxTheme.goldLight : FraxTheme.coralBright
+            // 2. Real Edge-to-Edge Satin Black ATM Magnetic Stripe (HiCo Magstripe)
+            Rectangle()
+                .fill(
+                    LinearGradient(
+                        colors: [Color(hex: "07080B"), Color(hex: "1B1E26"), Color(hex: "060709")],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
                 )
-            }
-            .padding(.vertical, 8)
-            .background(FraxTheme.darkCardElevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .padding(.horizontal, 14)
+                .frame(height: 28)
+                .overlay(Rectangle().fill(Color.white.opacity(0.10)).frame(height: 0.6), alignment: .top)
+                .overlay(Rectangle().fill(Color.black.opacity(0.6)).frame(height: 0.8), alignment: .bottom)
 
-            // Detailed 7-Day Dual-Bar Cashflow Chart (Specifically for THIS Card!)
-            VStack(spacing: 5) {
+            // 3. Authentic Authorized Signature Strip + Embossed CVV Box
+            HStack(spacing: 8) {
                 HStack {
-                    HStack(spacing: 10) {
-                        HStack(spacing: 4) {
-                            Circle().fill(FraxTheme.emeraldBright).frame(width: 6, height: 6)
-                            Text("Masuk").font(FraxFont.medium(9.5)).foregroundStyle(FraxTheme.darkInkSecondary)
-                        }
-                        HStack(spacing: 4) {
-                            Circle().fill(FraxTheme.coralBright).frame(width: 6, height: 6)
-                            Text("Keluar").font(FraxFont.medium(9.5)).foregroundStyle(FraxTheme.darkInkSecondary)
-                        }
-                    }
+                    Text("AUTHORIZED SIGNATURE  •  \(account.name)")
+                        .font(.system(size: 8.5, weight: .semibold, design: .serif))
+                        .italic()
+                        .foregroundStyle(Color(hex: "2B2D36").opacity(0.75))
+                        .lineLimit(1)
                     Spacer()
-                    Text("Saldo \(formatCompactIDR(account.balance, masked: masked))")
-                        .font(FraxFont.bold(10))
-                        .monospacedDigit()
-                        .foregroundStyle(FraxTheme.goldLight)
                 }
+                .padding(.horizontal, 8)
+                .frame(height: 22)
+                .background(
+                    LinearGradient(
+                        colors: [Color(hex: "E9E6DE"), Color(hex: "F6F4EE"), Color(hex: "DDD9CF")],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    ),
+                    in: RoundedRectangle(cornerRadius: 4, style: .continuous)
+                )
 
-                HStack(alignment: .bottom, spacing: 6) {
-                    ForEach(metrics.dailyBuckets) { b in
-                        let incH = b.income > 0 ? max(8, CGFloat(b.income / maxVal) * 58) : 3
-                        let expH = b.expense > 0 ? max(8, CGFloat(b.expense / maxVal) * 58) : 3
-                        VStack(spacing: 4) {
-                            HStack(alignment: .bottom, spacing: 3) {
-                                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                    .fill(b.income > 0 ? FraxTheme.emeraldBright : Color.white.opacity(0.10))
-                                    .frame(width: 9, height: incH)
-                                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                    .fill(b.expense > 0 ? FraxTheme.coralBright : Color.white.opacity(0.10))
-                                    .frame(width: 9, height: expH)
-                            }
-                            .frame(height: 60, alignment: .bottom)
-
-                            Text(b.label)
-                                .font(FraxFont.medium(9))
-                                .foregroundStyle(FraxTheme.darkInkSecondary)
-                                .lineLimit(1)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
+                // CVV Security Box
+                HStack(spacing: 3) {
+                    Text("CVV")
+                        .font(FraxFont.bold(7))
+                        .foregroundStyle(Color(hex: "525866"))
+                    Text(String(account.last4.suffix(3)))
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .italic()
+                        .foregroundStyle(Color(hex: "111318"))
                 }
+                .padding(.horizontal, 8)
+                .frame(height: 22)
+                .background(Color.white.opacity(0.92), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
             }
-            .padding(.horizontal, 16)
-
-            // Latest Card Transactions Mini Ledger
-            VStack(spacing: 4) {
-                if metrics.recentTransactions.isEmpty {
-                    Text("Belum ada transaksi tercatat di kartu ini.")
-                        .font(FraxFont.regular(11))
-                        .foregroundStyle(FraxTheme.darkInkSecondary)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.vertical, 6)
-                } else {
-                    ForEach(metrics.recentTransactions.prefix(2)) { tx in
-                        HStack(spacing: 8) {
-                            Circle()
-                                .fill(tx.type == .income ? FraxTheme.emeraldBright : FraxTheme.coralBright)
-                                .frame(width: 5, height: 5)
-                            Text(tx.title)
-                                .font(FraxFont.medium(11))
-                                .foregroundStyle(FraxTheme.darkInkPrimary)
-                                .lineLimit(1)
-                            Spacer()
-                            Text("\(tx.type == .income ? "+" : "-")\(formatCompactIDR(tx.amount, masked: masked))")
-                                .font(FraxFont.bold(11))
-                                .monospacedDigit()
-                                .foregroundStyle(tx.type == .income ? FraxTheme.emeraldBright : FraxTheme.coralBright)
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 7)
-            .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             .padding(.horizontal, 14)
+            .padding(.top, 8)
 
-            HStack {
+            // 4. LASER-ENGRAVED / DEBOSSED 3D ANALYTICS PLATE (Carved INTO the Card Back!)
+            HStack(spacing: 10) {
+                // Engraved Left Financial Summary Column
+                VStack(alignment: .leading, spacing: 4) {
+                    debossedMetricRow(label: "MASUK", value: formatCompactIDR(metrics.totalIncome, masked: masked), color: FraxTheme.emeraldBright)
+                    debossedMetricRow(label: "KELUAR", value: formatCompactIDR(metrics.totalExpense, masked: masked), color: FraxTheme.coralBright)
+                    Rectangle().fill(Color.white.opacity(0.10)).frame(height: 0.6)
+                    debossedMetricRow(
+                        label: "NETTO",
+                        value: "\(metrics.netFlow >= 0 ? "+" : "")\(formatCompactIDR(metrics.netFlow, masked: masked))",
+                        color: metrics.netFlow >= 0 ? FraxTheme.goldLight : FraxTheme.coralBright
+                    )
+                }
+                .frame(width: 96, alignment: .leading)
+
+                Rectangle().fill(Color.white.opacity(0.10)).frame(width: 0.7)
+
+                // Engraved 7-Day Dual-Bar Pemasukan vs Pengeluaran Micro-Chart
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack {
+                        Text("ARUS KAS 7 HARI")
+                            .font(FraxFont.extraBold(7.5))
+                            .tracking(0.8)
+                            .foregroundStyle(FraxTheme.goldLight.opacity(0.92))
+                        Spacer()
+                        HStack(spacing: 6) {
+                            Circle().fill(FraxTheme.emeraldBright).frame(width: 5, height: 5)
+                            Circle().fill(FraxTheme.coralBright).frame(width: 5, height: 5)
+                        }
+                    }
+
+                    HStack(alignment: .bottom, spacing: 4) {
+                        ForEach(metrics.dailyBuckets) { b in
+                            let incH = b.income > 0 ? max(6, CGFloat(b.income / maxVal) * 42) : 2.5
+                            let expH = b.expense > 0 ? max(6, CGFloat(b.expense / maxVal) * 42) : 2.5
+                            VStack(spacing: 2.5) {
+                                HStack(alignment: .bottom, spacing: 2) {
+                                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                        .fill(b.income > 0 ? FraxTheme.emeraldBright : Color.white.opacity(0.14))
+                                        .frame(width: 6.5, height: incH)
+                                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                        .fill(b.expense > 0 ? FraxTheme.coralBright : Color.white.opacity(0.14))
+                                        .frame(width: 6.5, height: expH)
+                                }
+                                .frame(height: 44, alignment: .bottom)
+
+                                Text(String(b.label.prefix(2)))
+                                    .font(FraxFont.medium(7.5))
+                                    .foregroundStyle(Color.white.opacity(0.65))
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(height: 88)
+            .background {
+                // Realistic 3D Debossed / Laser-Engraved Inner-Shadow Well (Zero lag!)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.black.opacity(0.46))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(
+                                LinearGradient(
+                                    colors: [Color.black.opacity(0.85), Color.black.opacity(0.25), Color.white.opacity(0.26)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 1.4
+                            )
+                    )
+                    .overlay(
+                        // Top-left inner drop shadow groove making the chart sit carved INSIDE the card!
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(Color.black.opacity(0.6), lineWidth: 2.5)
+                            .blur(radius: 1.8)
+                            .offset(x: 1, y: 1.5)
+                            .mask(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    )
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 8)
+
+            Spacer(minLength: 4)
+
+            // 5. Authentic Real ATM Back Network Seals & Hologram Stamp
+            HStack(spacing: 6) {
+                atmBackBadge("ATM BERSAMA")
+                atmBackBadge("PRIMA")
+                atmBackBadge(account.networkBadge.uppercased())
                 Spacer()
                 HStack(spacing: 4) {
                     Image(systemName: "arrow.triangle.2.circlepath")
-                        .font(.system(size: 9, weight: .bold))
-                    Text("Ketuk kartu untuk balik ke sisi depan")
-                        .font(FraxFont.medium(10))
+                        .font(.system(size: 8.5, weight: .bold))
+                    Text("Tap Depan")
+                        .font(FraxFont.bold(8.5))
                 }
-                .foregroundStyle(FraxTheme.darkInkSecondary)
-                Spacer()
+                .foregroundStyle(FraxTheme.goldLight)
             }
-            .padding(.bottom, 12)
+            .padding(.horizontal, 14)
+            .padding(.bottom, 10)
         }
         .frame(maxWidth: .infinity)
+        .frame(height: cardHeight)
         .background {
+            // Matching Bank Card Reverse Laminate (SAME card material as the front, deeper satin tone!)
             ZStack {
-                LinearGradient(
-                    colors: [Color(hex: "10131A"), Color(hex: "1B202C"), Color(hex: "0E1016")],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                // Physical magnetic stripe band hint at top
-                VStack {
-                    Rectangle()
-                        .fill(Color.black.opacity(0.55))
-                        .frame(height: 36)
-                        .padding(.top, 4)
-                    Spacer()
+                if let data = account.customImageData, let uiImage = UIImage(data: data) {
+                    Image(uiImage: uiImage).resizable().scaledToFill()
+                } else {
+                    FraxCardArtworkView(assetId: resolvedAsset)
                 }
+                LinearGradient(
+                    colors: [Color(hex: "0C0E14").opacity(0.76), Color(hex: "11141C").opacity(0.68), Color(hex: "090B10").opacity(0.82)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
+            RoundedRectangle(cornerRadius: 21, style: .continuous)
                 .stroke(
                     LinearGradient(
-                        colors: [FraxTheme.goldLight.opacity(0.65), Color.white.opacity(0.18)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
+                        colors: [Color.white.opacity(0.68), FraxTheme.goldLight.opacity(0.45), Color.white.opacity(0.14)],
+                        startPoint: .top,
+                        endPoint: .bottom
                     ),
                     lineWidth: 1.25
                 )
         )
-        .shadow(color: Color.black.opacity(0.45), radius: 22, x: 0, y: 12)
+        .modifier(FraxCard3DThicknessModifier(thickness: 3.5, coreColor: FraxTheme.goldLight, sheenOffset: sheenOffset))
     }
 
-    private func metricCol(title: String, value: String, color: Color) -> some View {
-        VStack(spacing: 2) {
-            Text(title)
-                .font(FraxFont.medium(9.5))
-                .foregroundStyle(FraxTheme.darkInkSecondary)
+    private func debossedMetricRow(label: String, value: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 0.5) {
+            Text(label)
+                .font(FraxFont.bold(7))
+                .tracking(0.6)
+                .foregroundStyle(Color.white.opacity(0.55))
             Text(value)
-                .font(FraxFont.bold(12.5))
+                .font(FraxFont.bold(11.5))
                 .monospacedDigit()
                 .foregroundStyle(color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.72)
+                .shadow(color: .black.opacity(0.75), radius: 1, y: 1)
         }
-        .frame(maxWidth: .infinity)
+    }
+
+    private func atmBackBadge(_ text: String) -> some View {
+        Text(text)
+            .font(FraxFont.extraBold(7))
+            .tracking(0.5)
+            .foregroundStyle(Color.white.opacity(0.82))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2.5)
+            .background(Color.black.opacity(0.40), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Color.white.opacity(0.22), lineWidth: 0.5))
     }
 }
 
-// MARK: - 2. Floating 3D Card Popup Overlay (Tap Outside = Return to Stack, Tap Card = 180° Flip!)
+// MARK: - 2. Zero-Ghost-Touch, 2-Phase Lift-Up -> Advance Forward 3D Floating Card Popup!
+/// - Phase 1 (Lift Up out of wallet pocket) -> Phase 2 (Advance Forward to Center Screen with 3D Thickness!)
+/// - Drag finger slightly on the floating card for real interactive 3D tilt + gliding specular light!
+/// - Tap card 1x -> silky 180° Y-axis 3D flip (EXACT same 212pt size front & back!)
+/// - Tap outside card -> cleanly reverses back into wallet with ZERO ghost touches!
 struct FloatingCard3DOverlay: View {
     @EnvironmentObject var store: FraxStore
     let account: WalletAccount
@@ -197,40 +265,45 @@ struct FloatingCard3DOverlay: View {
     var onEdit: () -> Void
     var onCustomize: () -> Void
 
-    @State private var appeared = false
+    @State private var phase: Int = 0 // 0=hidden, 1=lifted up, 2=advanced center
+    @State private var dragTiltX: Double = 0
+    @State private var dragTiltY: Double = 0
+    @State private var sheenOffset: CGFloat = 0
+    @State private var isDismissing: Bool = false
+
+    private var flipAngle: Double { isFlipped ? 180 : 0 }
 
     var body: some View {
         let metrics = store.accountMetrics(for: account.id)
 
         ZStack {
-            // Tapping ANYWHERE outside the card immediately glides the card back to its original stack slot!
-            Color.black.opacity(appeared ? 0.62 : 0)
-                .background(.ultraThinMaterial.opacity(appeared ? 0.72 : 0))
+            // Isolated Full-Screen Backdrop Dismiss Tap Target (strictly behind card — ZERO ghost touches!)
+            Color.black.opacity(phase >= 1 ? 0.64 : 0)
                 .ignoresSafeArea()
+                .contentShape(Rectangle())
                 .onTapGesture {
                     dismissAnimated()
                 }
 
             VStack(spacing: 18) {
-                // Status Pill above Floating Card
+                // Status Pill
                 HStack(spacing: 6) {
                     Image(systemName: isFlipped ? "chart.bar.xaxis" : "creditcard.fill")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(FraxTheme.goldLight)
-                    Text(isFlipped ? "Sisi Belakang • Grafik Pemasukan & Pengeluaran" : "Sisi Depan • Ketuk Kartu untuk Balik")
-                        .font(FraxFont.semiBold(11.5))
+                    Text(isFlipped ? "Belakang Kartu ATM • Grafik Terukir 3D" : "Kartu 3D Aktif • Ketuk Balik / Geser Miringkan")
+                        .font(FraxFont.semiBold(11))
                         .foregroundStyle(FraxTheme.darkInkPrimary)
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 7)
-                .background(FraxTheme.darkCard.opacity(0.92), in: Capsule())
-                .overlay(Capsule().stroke(FraxTheme.goldLight.opacity(0.32), lineWidth: 0.8))
-                .opacity(appeared ? 1 : 0)
-                .offset(y: appeared ? 0 : -12)
+                .background(FraxTheme.darkCard.opacity(0.95), in: Capsule())
+                .overlay(Capsule().stroke(FraxTheme.goldLight.opacity(0.36), lineWidth: 0.85))
+                .opacity(phase == 2 ? 1 : 0)
+                .offset(y: phase == 2 ? 0 : -14)
 
-                // Interactive 3D Flippable Card (180° Y-Axis Perspective Rotation!)
+                // TRUE 3D PHYSICAL CARD (EXACT SAME 212pt HEIGHT FRONT & BACK + REAL METALLIC EDGE + INTERACTIVE TILT!)
                 ZStack {
-                    // Front Face
                     CardTemplateView(
                         institution: account.institution,
                         label: account.name,
@@ -243,37 +316,70 @@ struct FloatingCard3DOverlay: View {
                         hasEmvChip: account.hasEmvChip,
                         customImageData: account.customImageData,
                         masked: store.hideBalances,
-                        showFlipCue: true
+                        showFlipCue: true,
+                        cardHeight: FRAX_CARD_HEIGHT,
+                        sheenOffset: sheenOffset
                     )
                     .opacity(isFlipped ? 0 : 1)
                     .allowsHitTesting(!isFlipped)
 
-                    // Back Face (pre-rotated 180° so text & chart are never mirrored!)
                     CardBackAnalyticsView(
                         account: account,
                         metrics: metrics,
-                        masked: store.hideBalances
+                        masked: store.hideBalances,
+                        cardHeight: FRAX_CARD_HEIGHT,
+                        sheenOffset: -sheenOffset
                     )
                     .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
                     .opacity(isFlipped ? 1 : 0)
                     .allowsHitTesting(isFlipped)
                 }
-                .rotation3DEffect(
-                    .degrees(isFlipped ? 180 : 0),
-                    axis: (x: 0, y: 1, z: 0),
-                    perspective: 0.42
-                )
-                .scaleEffect(appeared ? 1.0 : 0.84)
-                .offset(y: appeared ? 0 : 32)
+                .frame(height: FRAX_CARD_HEIGHT + 6)
+                .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                // Real 3D Y-axis flip + gentle physical finger tilt
+                .rotation3DEffect(.degrees(flipAngle + dragTiltY), axis: (x: 0, y: 1, z: 0), perspective: 0.42)
+                .rotation3DEffect(.degrees(dragTiltX), axis: (x: 1, y: 0, z: 0), perspective: 0.42)
+                // 2-Phase Apple-Wallet Lift-Up -> Advance Forward Motion
+                .scaleEffect(phase == 0 ? 0.88 : (phase == 1 ? 0.94 : 1.02))
+                .offset(y: phase == 0 ? 110 : (phase == 1 ? -28 : 0))
                 .padding(.horizontal, 18)
-                .onTapGesture {
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    withAnimation(.spring(response: 0.56, dampingFraction: 0.78)) {
-                        isFlipped.toggle()
+                .highPriorityGesture(
+                    TapGesture().onEnded {
+                        guard !isDismissing else { return }
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        withAnimation(.spring(response: 0.54, dampingFraction: 0.78)) {
+                            isFlipped.toggle()
+                        }
                     }
-                }
+                )
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 8)
+                        .onChanged { v in
+                            let tx = max(-14, min(14, -Double(v.translation.height) / 14.0))
+                            let ty = max(-18, min(18, Double(v.translation.width) / 12.0))
+                            withAnimation(.interactiveSpring(response: 0.16, dampingFraction: 0.8)) {
+                                dragTiltX = tx
+                                dragTiltY = ty
+                                sheenOffset = CGFloat(ty * 6.5)
+                            }
+                        }
+                        .onEnded { v in
+                            // Fast horizontal swipe also flips the physical card!
+                            if abs(v.translation.width) > 90 {
+                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                withAnimation(.spring(response: 0.54, dampingFraction: 0.78)) {
+                                    isFlipped.toggle()
+                                }
+                            }
+                            withAnimation(.spring(response: 0.36, dampingFraction: 0.72)) {
+                                dragTiltX = 0
+                                dragTiltY = 0
+                                sheenOffset = 0
+                            }
+                        }
+                )
 
-                // Sleek Obsidian Liquid Glass Action Bar right below the Floating Card (Zero text truncation!)
+                // Clean Non-Truncating Action Bar (isolated taps — never triggers backdrop!)
                 HStack(spacing: 10) {
                     floatingActionPill(
                         icon: isFlipped ? "creditcard.fill" : "chart.bar.fill",
@@ -281,7 +387,7 @@ struct FloatingCard3DOverlay: View {
                         accent: true
                     ) {
                         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                        withAnimation(.spring(response: 0.56, dampingFraction: 0.78)) {
+                        withAnimation(.spring(response: 0.54, dampingFraction: 0.78)) {
                             isFlipped.toggle()
                         }
                     }
@@ -297,29 +403,43 @@ struct FloatingCard3DOverlay: View {
                     }
                 }
                 .padding(.horizontal, 18)
-                .opacity(appeared ? 1 : 0)
-                .offset(y: appeared ? 0 : 18)
+                .opacity(phase == 2 ? 1 : 0)
+                .offset(y: phase == 2 ? 0 : 22)
 
-                // Dismiss Hint
-                Text("Ketuk area luar kartu untuk kembali ke tumpukan dompet")
-                    .font(FraxFont.medium(11.5))
-                    .foregroundStyle(Color.white.opacity(0.75))
-                    .opacity(appeared ? 1 : 0)
+                Text("Ketuk area gelap di luar kartu untuk memasukkan kembali ke dompet")
+                    .font(FraxFont.medium(11))
+                    .foregroundStyle(Color.white.opacity(0.76))
+                    .opacity(phase == 2 ? 1 : 0)
             }
+            .allowsHitTesting(!isDismissing)
         }
         .onAppear {
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.80)) {
-                appeared = true
+            if ProcessInfo.processInfo.arguments.contains("-UITestWalletPopup") || ProcessInfo.processInfo.arguments.contains("-UITestWalletFlipped") {
+                phase = 2
+            } else {
+                // Phase 1: Lift UP smoothly out of leather wallet pocket
+                withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
+                    phase = 1
+                }
+                // Phase 2: Advance FORWARD into floating 3D showcase
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) {
+                        phase = 2
+                    }
+                }
             }
         }
     }
 
     private func dismissAnimated() {
+        guard !isDismissing else { return }
+        isDismissing = true
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        withAnimation(.spring(response: 0.30, dampingFraction: 0.88)) {
-            appeared = false
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.88)) {
+            isFlipped = false
+            phase = 0
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
             onDismiss()
         }
     }
@@ -338,9 +458,9 @@ struct FloatingCard3DOverlay: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
-            .background(accent ? FraxTheme.goldLight : FraxTheme.darkCard.opacity(0.95), in: Capsule())
-            .overlay(Capsule().stroke(accent ? Color.clear : FraxTheme.goldLight.opacity(0.32), lineWidth: 0.85))
-            .shadow(color: Color.black.opacity(0.28), radius: 10, y: 5)
+            .background(accent ? FraxTheme.goldLight : FraxTheme.darkCard.opacity(0.96), in: Capsule())
+            .overlay(Capsule().stroke(accent ? Color.clear : FraxTheme.goldLight.opacity(0.36), lineWidth: 0.85))
+            .shadow(color: Color.black.opacity(0.32), radius: 10, y: 5)
         }
         .buttonStyle(FraxTactileButtonStyle())
     }
@@ -386,7 +506,6 @@ struct EditAccountSheet: View {
                 VStack(spacing: 0) {
                     ScrollView(showsIndicators: false) {
                         VStack(alignment: .leading, spacing: 18) {
-                            // Live Updated Card Preview
                             CardTemplateView(
                                 institution: selectedInstitution.isEmpty ? account.institution : selectedInstitution,
                                 label: labelName.isEmpty ? account.name : labelName,
@@ -403,7 +522,6 @@ struct EditAccountSheet: View {
                             .padding(.horizontal, 18)
                             .padding(.top, 6)
 
-                            // 1. Informasi & Saldo (Live Rupiah Formula!)
                             VStack(alignment: .leading, spacing: 10) {
                                 Text("1. Edit Detail & Saldo Kartu")
                                     .font(FraxFont.bold(14))
@@ -432,7 +550,6 @@ struct EditAccountSheet: View {
                             }
                             .padding(.horizontal, 18)
 
-                            // 2. Ganti Bank / E-Wallet Resmi (dengan Pencarian Cepat!)
                             VStack(alignment: .leading, spacing: 10) {
                                 Text("2. Institusi Bank / E-Wallet (\(ALL_ACCOUNT_PRESETS.count) Resmi)")
                                     .font(FraxFont.bold(14))
@@ -461,6 +578,7 @@ struct EditAccountSheet: View {
                                                 selectedType = preset.type
                                                 networkBadge = preset.networkBadge
                                                 hasEmvChip = preset.hasEmvChip
+                                                selectedDesignId = preset.assetName
                                             } label: {
                                                 Text(preset.name)
                                                     .font(active ? FraxFont.bold(12) : FraxFont.medium(12))
@@ -477,7 +595,6 @@ struct EditAccountSheet: View {
                                 }
                             }
 
-                            // 3. Ganti Gaya Visual Kartu (125 Desain Bebas Pilih + Foto Galeri)
                             VStack(alignment: .leading, spacing: 10) {
                                 HStack {
                                     Text("3. Gaya & Corak Kartu (\(FraxCardDesignCatalog.allDesigns.count) Desain)")
@@ -522,7 +639,6 @@ struct EditAccountSheet: View {
                             }
                             .padding(.horizontal, 18)
 
-                            // 4. Zona Hapus Kartu (HANYA Tersedia di Mode Edit!)
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("Zona Pengelolaan Kartu")
                                     .font(FraxFont.semiBold(12))
@@ -551,7 +667,6 @@ struct EditAccountSheet: View {
                         .padding(.bottom, 26)
                     }
 
-                    // Save Changes Primary CTA
                     Button {
                         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                         let design = FraxCardDesignCatalog.item(for: selectedDesignId)

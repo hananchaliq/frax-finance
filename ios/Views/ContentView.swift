@@ -36,6 +36,7 @@ enum FraxModalRoute: Identifiable {
 
 struct ContentView: View {
     @EnvironmentObject var store: FraxStore
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab: Int = 0 // 0=Beranda, 1=Dompet, 2=Transaksi
     @State private var showLainnyaSheet: Bool = false
     @State private var isCardPopupOpen: Bool = false
@@ -44,6 +45,13 @@ struct ContentView: View {
     @State private var showLaunchSplash: Bool = !(ProcessInfo.processInfo.arguments.contains("-UITestShowcase") || ProcessInfo.processInfo.arguments.contains("-UITestAuth")) || ProcessInfo.processInfo.arguments.contains("-UITestSplash")
     @State private var ciForceOnboarding: Bool = ProcessInfo.processInfo.arguments.contains("-UITestOnboarding")
     @State private var ciForceSkeleton: Bool = ProcessInfo.processInfo.arguments.contains("-UITestSkeleton")
+    @State private var ciForceLockScreen: Bool = ProcessInfo.processInfo.arguments.contains("-UITestLockScreen")
+
+    private var shouldShowLockGate: Bool {
+        if ciForceLockScreen { return true }
+        let hasActiveLock = store.faceIDEnabled || (store.pinEnabled && FraxPinVault.hasPin)
+        return hasActiveLock && !store.isBiometricUnlocked
+    }
 
     var body: some View {
         ZStack {
@@ -56,32 +64,8 @@ struct ContentView: View {
                     }
                 } else if ciForceSkeleton || store.isSyncingVault {
                     FraxDashboardSkeletonView()
-                } else if store.faceIDEnabled && !store.isBiometricUnlocked {
-                    ZStack {
-                        FraxTheme.darkCard.ignoresSafeArea()
-                        VStack(spacing: 20) {
-                            Image("frax_brand_icon")
-                                .resizable()
-                                .scaledToFill()
-                                .frame(width: 72, height: 72)
-                                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            Text("Brankas Frax Terkunci")
-                                .font(FraxFont.bold(22))
-                                .foregroundStyle(FraxTheme.darkInkPrimary)
-                            Button {
-                                Task { store.isBiometricUnlocked = await BiometricAuth.authenticate() }
-                            } label: {
-                                Label("Buka dengan Face ID", systemImage: "faceid")
-                                    .font(FraxFont.bold(15))
-                                    .foregroundStyle(FraxTheme.obsidian)
-                                    .padding(.horizontal, 28)
-                                    .padding(.vertical, 14)
-                                    .background(FraxTheme.goldLight, in: Capsule())
-                            }
-                            .buttonStyle(FraxTactileButtonStyle())
-                        }
-                    }
-                    .task { store.isBiometricUnlocked = await BiometricAuth.authenticate() }
+                } else if shouldShowLockGate {
+                    FraxSecurityLockView()
                 } else {
                     ZStack(alignment: .bottom) {
                         FraxTheme.canvas.ignoresSafeArea()
@@ -205,6 +189,11 @@ struct ContentView: View {
                 .zIndex(100)
             }
         }
-        .preferredColorScheme(showLaunchSplash ? .dark : .light)
+        .preferredColorScheme((showLaunchSplash || shouldShowLockGate) ? .dark : .light)
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .background {
+                store.lockIfProtected()
+            }
+        }
     }
 }

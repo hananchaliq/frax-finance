@@ -137,6 +137,12 @@ jobs:
           xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestQuickEntry
           sleep 3
           xcrun simctl io "$UDID" screenshot screenshots/ios-quick-entry.png
+          xcrun simctl terminate "$UDID" com.frax.finance || true
+
+          # 16. Real Working 6-Digit PIN + Face ID Security Vault Lock Screen
+          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestLockScreen
+          sleep 2
+          xcrun simctl io "$UDID" screenshot screenshots/ios-lock-screen.png
 
       - uses: actions/upload-artifact@v4
         with:

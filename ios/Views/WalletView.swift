@@ -14,6 +14,9 @@ struct WalletView: View {
     @State private var showAddAccount = false
     @State private var showAddCreditCard = false
     @State private var showAddCategory = false
+    @State private var showGuide = false
+    @State private var showConnections = false
+    @State private var showQuickTransfer = false
     @State private var payingCreditCard: CreditCardAccount?
     @State private var payAmountText = ""
     @State private var newCatName = ""
@@ -44,14 +47,19 @@ struct WalletView: View {
                 }
                 .padding(.bottom, 120)
             }
+            // ZERO GHOST TOUCHES: Lock & smoothly blur underlying wallet while a 3D card is floating!
+            .allowsHitTesting(floatingAccountId == nil)
+            .blur(radius: floatingAccountId != nil ? 6 : 0)
+            .scaleEffect(floatingAccountId != nil ? 0.97 : 1.0)
+            .animation(.spring(response: 0.34, dampingFraction: 0.84), value: floatingAccountId != nil)
 
-            // Floating 3D Pop-Out Card Overlay (Tap Card = 180° Flip Analytics, Tap Outside = Glide Back!)
+            // Floating 3D Pop-Out Card Overlay (2-Phase Lift-Up -> Advance Forward + 180° Real ATM Back Flip!)
             if let floating = activeFloatingAccount {
                 FloatingCard3DOverlay(
                     account: floating,
                     isFlipped: $isFloatingCardFlipped,
                     onDismiss: {
-                        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
                             floatingAccountId = nil
                             isFloatingCardFlipped = false
                         }
@@ -88,6 +96,9 @@ struct WalletView: View {
             }
         }
         .sheet(isPresented: $showAddAccount) { AddAccountSheet() }
+        .sheet(isPresented: $showGuide) { FraxGuideSheet() }
+        .sheet(isPresented: $showConnections) { ConnectionsView() }
+        .sheet(isPresented: $showQuickTransfer) { QuickEntrySheet(mode: .manual) }
         .sheet(item: $editingAccount) { acc in
             EditAccountSheet(account: acc) {
                 floatingAccountId = nil
@@ -134,56 +145,108 @@ struct WalletView: View {
             }
             .padding(.horizontal, 18)
 
-            // 30% Deep Obsidian Hero Vault Card
-            VStack(alignment: .leading, spacing: 6) {
+            // 30% Deep Obsidian Rich Vault Hero Card (Live Balance + Monthly Cashflow Pulse!)
+            VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("Total Saldo Likuid")
-                        .font(FraxFont.medium(13))
-                        .foregroundStyle(FraxTheme.darkInkSecondary)
+                    HStack(spacing: 6) {
+                        Circle().fill(FraxTheme.emeraldBright).frame(width: 7, height: 7)
+                        Text("Total Saldo Likuid")
+                            .font(FraxFont.medium(13))
+                            .foregroundStyle(FraxTheme.darkInkSecondary)
+                    }
                     Spacer()
-                    Text("\(store.accounts.count) Kartu")
+                    Text("\(store.accounts.count) Kartu Aktif")
                         .font(FraxFont.bold(11))
                         .foregroundStyle(FraxTheme.goldLight)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
                         .background(FraxTheme.goldLight.opacity(0.14), in: Capsule())
                 }
-                Text(formatIDR(store.totalBalance, masked: store.hideBalances))
-                    .font(FraxFont.extraBold(30))
-                    .monospacedDigit()
-                    .foregroundStyle(FraxTheme.darkInkPrimary)
-                    .minimumScaleFactor(0.75)
-                    .lineLimit(1)
+
+                FraxRollingText(
+                    text: formatIDR(store.totalBalance, masked: store.hideBalances),
+                    font: FraxFont.extraBold(31),
+                    color: FraxTheme.darkInkPrimary
+                )
+                .minimumScaleFactor(0.75)
+                .lineLimit(1)
+
+                // Internal Live Cashflow Pulse Bar
+                HStack(spacing: 0) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "arrow.down.left").font(.system(size: 10, weight: .bold)).foregroundStyle(FraxTheme.emeraldBright)
+                        Text("Masuk \(formatCompactIDR(store.totalIncome, masked: store.hideBalances))")
+                            .font(FraxFont.semiBold(11.5)).monospacedDigit().foregroundStyle(FraxTheme.darkInkPrimary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Rectangle().fill(FraxTheme.darkHairline).frame(width: 0.75, height: 18)
+
+                    HStack(spacing: 5) {
+                        Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .bold)).foregroundStyle(FraxTheme.coralBright)
+                        Text("Keluar \(formatCompactIDR(store.totalExpense, masked: store.hideBalances))")
+                            .font(FraxFont.semiBold(11.5)).monospacedDigit().foregroundStyle(FraxTheme.darkInkPrimary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background(FraxTheme.darkCardElevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)
-            .fraxDarkCard(cornerRadius: 20)
+            .fraxDarkCard(cornerRadius: 22)
+            .padding(.horizontal, 18)
+
+            // 4-Button Tactile Quick-Action Strip (Non-Plain, Functional Private-Wealth Controls!)
+            HStack(spacing: 10) {
+                walletQuickAction(icon: "plus.circle.fill", title: "Tambah", accent: true) { showAddAccount = true }
+                walletQuickAction(icon: "arrow.left.arrow.right", title: "Catat", accent: false) { showQuickTransfer = true }
+                walletQuickAction(icon: "antenna.radiowaves.left.and.right", title: "Auto-Sync", accent: false) { showConnections = true }
+                walletQuickAction(icon: "book.pages.fill", title: "Panduan", accent: false) { showGuide = true }
+            }
             .padding(.horizontal, 18)
 
             if !store.accounts.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text("Dompet Kartu 3D")
-                            .font(FraxFont.semiBold(14))
+                            .font(FraxFont.bold(15))
                             .foregroundStyle(FraxTheme.inkPrimary)
                         Spacer()
-                        Text("Tap kartu → maju • Tap lagi → grafik")
+                        Text("Ketuk kartu → maju & balik 180°")
                             .font(FraxFont.medium(11))
                             .foregroundStyle(FraxTheme.goldDeep)
                     }
                     .padding(.horizontal, 20)
 
-                    // Real Physical 3D Tightly-Stacked Leather Wallet Deck!
-                    // Tight 58pt visible top slit shows Institution Logo + Name + Type/Digits + Balance for EVERY card (even the back one!)
+                    // Physical Non-Clipping 3D Stacked Wallet Deck Inside Handcrafted Obsidian Leather Pocket!
+                    // Zero backward X-tilt interpenetration — real parallel planes with 3.5pt physical thickness & crisp 58pt slits!
                     let totalCards = store.accounts.count
                     let slitStep: CGFloat = 58
-                    let deckHeight: CGFloat = 196 + CGFloat(max(0, totalCards - 1)) * slitStep
+                    let deckHeight: CGFloat = FRAX_CARD_HEIGHT + CGFloat(max(0, totalCards - 1)) * slitStep + 14
 
                     ZStack(alignment: .top) {
+                        // Subtle Handcrafted Obsidian Leather Pocket Backplate framing the deck cleanly
+                        RoundedRectangle(cornerRadius: 26, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color(hex: "1B1E26"), Color(hex: "101218")],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                                    .stroke(FraxTheme.goldLight.opacity(0.24), lineWidth: 1)
+                            )
+                            .padding(.top, 26)
+                            .padding(.horizontal, -6)
+                            .shadow(color: FraxTheme.obsidian.opacity(0.22), radius: 18, x: 0, y: 10)
+
                         ForEach(Array(store.accounts.enumerated()), id: \.element.id) { index, acc in
                             let depthFromFront = CGFloat(totalCards - 1 - index)
-                            let cardScale = max(0.91, 1.0 - depthFromFront * 0.022)
-                            let cardTilt = depthFromFront == 0 ? 0.0 : -4.2 - Double(depthFromFront) * 0.6
+                            let cardScale = max(0.93, 1.0 - depthFromFront * 0.020)
                             let isCurrentlyFloating = floatingAccountId == acc.id
 
                             CardTemplateView(
@@ -198,26 +261,31 @@ struct WalletView: View {
                                 hasEmvChip: acc.hasEmvChip,
                                 customImageData: acc.customImageData,
                                 masked: store.hideBalances,
+                                cardHeight: FRAX_CARD_HEIGHT,
                                 onCustomize: { customizingAccount = acc }
                             )
                             .scaleEffect(cardScale, anchor: .top)
-                            .rotation3DEffect(.degrees(cardTilt), axis: (x: 1, y: 0, z: 0), perspective: 0.44)
-                            .shadow(color: FraxTheme.obsidian.opacity(0.32), radius: 12, x: 0, y: -4)
                             .offset(y: CGFloat(index) * slitStep)
-                            .opacity(isCurrentlyFloating ? 0.08 : 1.0)
+                            .opacity(isCurrentlyFloating ? 0.0 : 1.0)
                             .zIndex(Double(index))
+                            .contentShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
                             .onTapGesture {
+                                guard floatingAccountId == nil else { return }
                                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                                withAnimation(.spring(response: 0.42, dampingFraction: 0.80)) {
-                                    isFloatingCardFlipped = false
+                                isFloatingCardFlipped = false
+                                withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
                                     floatingAccountId = acc.id
                                 }
                             }
                         }
                     }
                     .frame(height: deckHeight, alignment: .top)
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, 22)
                 }
+
+                // Live Allocation Breakdown Card (Bank vs E-Wallet vs e-Money vs Tunai)
+                walletAllocationCard
+                    .padding(.horizontal, 18)
             }
 
             if !store.subscriptions.isEmpty {
@@ -270,6 +338,88 @@ struct WalletView: View {
                     }
                 }
             }
+        }
+    }
+
+    private func walletQuickAction(icon: String, title: String, accent: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            action()
+        } label: {
+            VStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(accent ? FraxTheme.obsidian : FraxTheme.goldDeep)
+                    .frame(width: 40, height: 40)
+                    .background(accent ? FraxTheme.goldLight : FraxTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                Text(title)
+                    .font(FraxFont.semiBold(11))
+                    .foregroundStyle(FraxTheme.inkPrimary)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .fraxGlassCard(cornerRadius: 16)
+        }
+        .buttonStyle(FraxTactileButtonStyle())
+    }
+
+    private var walletAllocationCard: some View {
+        let total = max(1, store.totalBalance)
+        let bankSum = store.accounts.filter { $0.type == .bank }.reduce(0) { $0 + $1.balance }
+        let ewSum = store.accounts.filter { $0.type == .ewallet }.reduce(0) { $0 + $1.balance }
+        let emSum = store.accounts.filter { $0.type == .emoney }.reduce(0) { $0 + $1.balance }
+        let cashSum = store.accounts.filter { $0.type == .cash }.reduce(0) { $0 + $1.balance }
+        let bankPct = Int(round(bankSum / total * 100))
+        let ewPct = Int(round(ewSum / total * 100))
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Distribusi Dana Dompet")
+                    .font(FraxFont.bold(14))
+                    .foregroundStyle(FraxTheme.inkPrimary)
+                Spacer()
+                Text("Bank \(bankPct)% • E-Wallet \(ewPct)%")
+                    .font(FraxFont.semiBold(11))
+                    .monospacedDigit()
+                    .foregroundStyle(FraxTheme.goldDeep)
+            }
+
+            GeometryReader { geo in
+                HStack(spacing: 3) {
+                    if bankSum > 0 {
+                        Capsule().fill(FraxTheme.darkCard).frame(width: max(12, geo.size.width * CGFloat(bankSum / total) - 3))
+                    }
+                    if ewSum > 0 {
+                        Capsule().fill(FraxTheme.gold).frame(width: max(12, geo.size.width * CGFloat(ewSum / total) - 3))
+                    }
+                    if emSum > 0 {
+                        Capsule().fill(FraxTheme.emerald).frame(width: max(8, geo.size.width * CGFloat(emSum / total) - 3))
+                    }
+                    if cashSum > 0 {
+                        Capsule().fill(FraxTheme.amber).frame(width: max(8, geo.size.width * CGFloat(cashSum / total) - 3))
+                    }
+                }
+            }
+            .frame(height: 8)
+
+            HStack(spacing: 14) {
+                allocationDot(color: FraxTheme.darkCard, label: "Bank \(formatCompactIDR(bankSum, masked: store.hideBalances))")
+                allocationDot(color: FraxTheme.gold, label: "E-Wallet \(formatCompactIDR(ewSum, masked: store.hideBalances))")
+                Spacer()
+            }
+        }
+        .padding(16)
+        .fraxGlassCard(cornerRadius: 20)
+    }
+
+    private func allocationDot(color: Color, label: String) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text(label)
+                .font(FraxFont.medium(11))
+                .monospacedDigit()
+                .foregroundStyle(FraxTheme.inkSecondary)
         }
     }
 
