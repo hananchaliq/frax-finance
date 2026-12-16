@@ -379,9 +379,9 @@ struct FloatingCard3DOverlay: View {
                             ),
                             renderKey: renderKey,
                             isFlipped: $isFlipped,
-                            initialPitch: -0.10,
-                            initialYaw: 0.24,
-                            edgeColorHex: "DFBE6F",
+                            initialPitch: -0.15,
+                            initialYaw: 0.30,
+                            edgeColorHex: "E6C674",
                             enableGyro: true,
                             onTapCard: {
                                 guard !isDismissing else { return }

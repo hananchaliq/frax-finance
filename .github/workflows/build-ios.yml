@@ -65,7 +65,7 @@ jobs:
 
           # 2. Flagship Fintech Login & Register with Animated 3D Cards Hero
           xcrun simctl launch "$UDID" com.frax.finance -UITestAuth
-          sleep 2
+          sleep 3
           xcrun simctl io "$UDID" screenshot screenshots/ios-auth.png
           xcrun simctl terminate "$UDID" com.frax.finance || true
 

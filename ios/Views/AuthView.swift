@@ -10,6 +10,7 @@ struct AuthView: View {
     @State private var activeStory: Int = 0
     @State private var cardIndex: Int = 0
     @State private var isShowcaseFlipped: Bool = false
+    @State private var stageMounted: Bool = false
     @State private var showAuthSheet: Bool = false
     @State private var authSheetRegister: Bool = true
     @State private var showGuideSheet: Bool = false
@@ -156,49 +157,54 @@ struct AuthView: View {
                             .blur(radius: 11)
                             .offset(y: 108)
 
-                        FraxReal3DCardView(
-                            frontView: CardTemplateView(
-                                institution: front.institution,
-                                label: front.label,
-                                last4: front.last4,
-                                type: front.type,
-                                finish: .brand,
-                                balance: front.balance,
-                                assetName: front.assetName,
-                                networkBadge: front.badge,
-                                hasEmvChip: true,
-                                customImageData: nil,
-                                masked: false,
-                                showFlipCue: true,
-                                cardHeight: 216,
-                                includeThickness: false
-                            ),
-                            backView: CardBackAnalyticsView(
-                                account: previewAccount(for: front),
-                                metrics: previewMetrics,
-                                masked: false,
-                                cardHeight: 216,
-                                includeThickness: false
-                            ),
-                            renderKey: "welcome_\(front.assetName)_\(cardIndex)",
-                            isFlipped: $isShowcaseFlipped,
-                            initialPitch: -0.14,
-                            initialYaw: 0.28,
-                            edgeColorHex: "DFBE6F",
-                            enableGyro: true,
-                            onTapCard: {
-                                isShowcaseFlipped.toggle()
-                            },
-                            onSwipeSwitch: { delta in
-                                withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
-                                    cardIndex = (cardIndex + delta + showcaseCards.count) % showcaseCards.count
-                                    activeStory = cardIndex % stories.count
-                                    isShowcaseFlipped = false
+                        if stageMounted {
+                            FraxReal3DCardView(
+                                frontView: CardTemplateView(
+                                    institution: front.institution,
+                                    label: front.label,
+                                    last4: front.last4,
+                                    type: front.type,
+                                    finish: .brand,
+                                    balance: front.balance,
+                                    assetName: front.assetName,
+                                    networkBadge: front.badge,
+                                    hasEmvChip: true,
+                                    customImageData: nil,
+                                    masked: false,
+                                    showFlipCue: true,
+                                    cardHeight: 216,
+                                    includeThickness: false
+                                ),
+                                backView: CardBackAnalyticsView(
+                                    account: previewAccount(for: front),
+                                    metrics: previewMetrics,
+                                    masked: false,
+                                    cardHeight: 216,
+                                    includeThickness: false
+                                ),
+                                renderKey: "welcome_\(front.assetName)_\(cardIndex)",
+                                isFlipped: $isShowcaseFlipped,
+                                initialPitch: -0.15,
+                                initialYaw: 0.30,
+                                edgeColorHex: "E6C674",
+                                enableGyro: true,
+                                onTapCard: {
+                                    isShowcaseFlipped.toggle()
+                                },
+                                onSwipeSwitch: { delta in
+                                    withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+                                        cardIndex = (cardIndex + delta + showcaseCards.count) % showcaseCards.count
+                                        activeStory = cardIndex % stories.count
+                                        isShowcaseFlipped = false
+                                    }
                                 }
-                            }
-                        )
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 246)
+                            )
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 246)
+                            .transition(.opacity)
+                        } else {
+                            Color.clear.frame(height: 246)
+                        }
                     }
 
                     // 4 Tactile Clickable Official Bank Switcher Pills + Instant 180° Flip Toggle!
@@ -357,6 +363,11 @@ struct AuthView: View {
                 .fraxDarkCard(cornerRadius: 28)
                 .padding(.horizontal, 18)
                 .padding(.bottom, 16)
+            }
+        }
+        .onAppear {
+            DispatchQueue.main.async {
+                stageMounted = true
             }
         }
         .sheet(isPresented: $showAuthSheet) {

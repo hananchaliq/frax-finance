@@ -4,19 +4,19 @@ import SwiftUI
 import UIKit
 
 /// True Hardware-Accelerated Native Apple SceneKit PBR 3D Physical Bank Card!
-/// - Solid procedural rounded-rectangle 3D prism mesh (ISO-7810 ratio 3.44 × 2.16 × 0.145)
-/// - Exact 0...1 front & non-mirrored back UV mapping — ZERO distortion, ZERO resize jump!
-/// - CNC-milled Brushed 24K Gold PBR metallic side walls & beveled rim (clearly visible on tilt & 180° flip!)
-/// - ClearCoat laminated PVC/Metal PBR reflections + Studio Softbox environment map!
+/// - Solid procedural rounded-rectangle 3D prism mesh (ISO-7810 ratio 3.44 × 2.16 × 0.185)
+/// - Exact 0...1 front & non-mirrored back UV mapping — ZERO distortion, ZERO glare hotspot, ZERO resize jump!
+/// - Gleaming CNC-milled Brushed 24K Gold PBR metallic side walls & beveled rim (unmistakably thick solid 3D!)
+/// - Non-zero initial Metal frame + immediate `isPlaying = true` so cold-launch Welcome screen ALWAYS renders on frame 0!
 /// - Real CoreMotion iPhone gyroscope parallax + interactive finger 3D orbit + silky 180° physical flip + 360° swap flourish!
 struct FraxReal3DCardView<Front: View, Back: View>: UIViewRepresentable {
     let frontView: Front
     let backView: Back
     let renderKey: String
     @Binding var isFlipped: Bool
-    var initialPitch: Float = -0.14   // ~ -8° subtle showcase pitch
-    var initialYaw: Float = 0.28      // ~ +16° shows thick gleaming brushed 24K gold 3D side edge immediately!
-    var edgeColorHex: String = "DFBE6F"
+    var initialPitch: Float = -0.15   // ~ -8.5° showcases solid bottom 24K gold chamfer edge!
+    var initialYaw: Float = 0.30      // ~ +17° showcases solid side 24K gold extruded metallic thickness immediately!
+    var edgeColorHex: String = "E6C674"
     var enableGyro: Bool = true
     var onTapCard: (() -> Void)? = nil
     var onSwipeSwitch: ((Int) -> Void)? = nil // +1 next, -1 prev
@@ -26,23 +26,26 @@ struct FraxReal3DCardView<Front: View, Back: View>: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> SCNView {
-        let scnView = SCNView()
+        // Explicit non-zero initial frame + FraxSafeSCNView ensures CAMetalLayer creates its drawable immediately even on cold launch!
+        let scnView = FraxSafeSCNView(frame: CGRect(x: 0, y: 0, width: 390, height: 268))
         scnView.backgroundColor = .clear
         scnView.isOpaque = false
+        scnView.layer.isOpaque = false
         scnView.antialiasingMode = .multisampling4X
         scnView.allowsCameraControl = false
         scnView.autoenablesDefaultLighting = false
         scnView.preferredFramesPerSecond = 120
         scnView.rendersContinuously = true
+        scnView.isPlaying = true
 
         let scene = SCNScene()
         scene.background.contents = UIColor.clear
 
-        // Procedural Studio Softbox Environment Reflection Map (makes PBR brushed gold edge & clearcoat PVC gleam!)
+        // Balanced Studio Softbox Reflection Map (velvety satin highlights, ZERO harsh sun-blob glare!)
         scene.lightingEnvironment.contents = Self.makeStudioEnvMap()
-        scene.lightingEnvironment.intensity = 1.45
+        scene.lightingEnvironment.intensity = 0.85
 
-        // Precision Perspective Camera (tuned so 3.44×2.16 card renders bold ~320×202pt with ZERO mid-flip clip!)
+        // Precision Perspective Camera (tuned so 3.44×2.16 card renders bold ~322×203pt with ZERO mid-flip clip!)
         let cameraNode = SCNNode()
         let camera = SCNCamera()
         camera.fieldOfView = 30
@@ -50,30 +53,30 @@ struct FraxReal3DCardView<Front: View, Back: View>: UIViewRepresentable {
         camera.zNear = 0.1
         camera.zFar = 50
         cameraNode.camera = camera
-        cameraNode.position = SCNVector3(0, 0, 5.45)
+        cameraNode.position = SCNVector3(0, 0, 5.48)
         scene.rootNode.addChildNode(cameraNode)
 
-        // 3-Point Luxury Studio Lighting
+        // 3-Point Luxury Studio Lighting (off-axis key eliminates white glare hotspot; warm gold rim lights extruded edge!)
         let keyLight = SCNNode()
         keyLight.light = SCNLight()
         keyLight.light?.type = .directional
-        keyLight.light?.intensity = 1100
-        keyLight.light?.color = UIColor(red: 1.0, green: 0.99, blue: 0.96, alpha: 1.0)
-        keyLight.eulerAngles = SCNVector3(-0.36, 0.42, 0)
+        keyLight.light?.intensity = 680
+        keyLight.light?.color = UIColor(red: 1.0, green: 0.98, blue: 0.95, alpha: 1.0)
+        keyLight.eulerAngles = SCNVector3(-0.72, 0.85, 0)
         scene.rootNode.addChildNode(keyLight)
 
         let rimLight = SCNNode()
         rimLight.light = SCNLight()
         rimLight.light?.type = .directional
-        rimLight.light?.intensity = 960
-        rimLight.light?.color = UIColor(red: 1.0, green: 0.88, blue: 0.62, alpha: 1.0)
-        rimLight.eulerAngles = SCNVector3(0.18, -0.92, 0)
+        rimLight.light?.intensity = 1250
+        rimLight.light?.color = UIColor(red: 1.0, green: 0.90, blue: 0.64, alpha: 1.0)
+        rimLight.eulerAngles = SCNVector3(0.32, -1.15, 0)
         scene.rootNode.addChildNode(rimLight)
 
         let fillLight = SCNNode()
         fillLight.light = SCNLight()
         fillLight.light?.type = .ambient
-        fillLight.light?.intensity = 520
+        fillLight.light?.intensity = 680
         fillLight.light?.color = UIColor.white
         scene.rootNode.addChildNode(fillLight)
 
@@ -111,11 +114,18 @@ struct FraxReal3DCardView<Front: View, Back: View>: UIViewRepresentable {
             context.coordinator.startGyroscope()
         }
 
+        // Guarantee crisp first-frame Metal render right after SwiftUI finishes cold-launch layout pass!
+        DispatchQueue.main.async {
+            scnView.isPlaying = true
+            scnView.setNeedsDisplay()
+        }
+
         return scnView
     }
 
     func updateUIView(_ uiView: SCNView, context: Context) {
         context.coordinator.parent = self
+        if !uiView.isPlaying { uiView.isPlaying = true }
         if context.coordinator.lastRenderKey != renderKey {
             context.coordinator.bakeTextures(front: frontView, back: backView, key: renderKey, animateSwap: true)
         }
@@ -133,7 +143,7 @@ struct FraxReal3DCardView<Front: View, Back: View>: UIViewRepresentable {
     private static func buildSolid3DCardGeometry(edgeHex: String) -> (SCNGeometry, SCNMaterial, SCNMaterial, SCNMaterial) {
         let W: Float = 3.44
         let H: Float = 2.16
-        let D: Float = 0.145 // Unmistakable solid CNC-milled luxury metal card thickness!
+        let D: Float = 0.185 // Bold solid CNC-milled metal bullion slab thickness — unmistakably 3D!
         let R: Float = 0.21
         let halfW = W / 2
         let halfH = H / 2
@@ -236,38 +246,41 @@ struct FraxReal3DCardView<Front: View, Back: View>: UIViewRepresentable {
 
         let geo = SCNGeometry(sources: [posSource, normSource, uvSource], elements: [frontEl, backEl, sideEl])
 
-        // Laminated ClearCoat PBR Material — keeps 100% rich vibrant bank colors while adding real glossy specular reflections!
+        // Satin-Matte Luxury Card Face PBR Material — 100% rich vibrant colors, ZERO white sun-glare hotspot!
         let frontMat = SCNMaterial()
         frontMat.lightingModel = .physicallyBased
-        frontMat.metalness.contents = 0.05
-        frontMat.roughness.contents = 0.24
-        frontMat.clearCoat.contents = 0.88
-        frontMat.clearCoatRoughness.contents = 0.12
-        frontMat.emission.intensity = 0.16
+        frontMat.metalness.contents = 0.04
+        frontMat.roughness.contents = 0.58
+        frontMat.clearCoat.contents = 0.18
+        frontMat.clearCoatRoughness.contents = 0.55
+        frontMat.emission.intensity = 0.24
         frontMat.isDoubleSided = false
 
         let backMat = SCNMaterial()
         backMat.lightingModel = .physicallyBased
-        backMat.metalness.contents = 0.05
-        backMat.roughness.contents = 0.26
-        backMat.clearCoat.contents = 0.82
-        backMat.clearCoatRoughness.contents = 0.15
-        backMat.emission.intensity = 0.16
+        backMat.metalness.contents = 0.04
+        backMat.roughness.contents = 0.60
+        backMat.clearCoat.contents = 0.15
+        backMat.clearCoatRoughness.contents = 0.55
+        backMat.emission.intensity = 0.24
         backMat.isDoubleSided = false
 
-        // Brushed 24K Gold / Champagne Titanium Extruded Side Rim!
+        // Gleaming Brushed 24K Champagne Gold Extruded Solid Side Rim!
+        let brushedGoldImg = Self.makeBrushedGoldEdgeTexture(edgeHex: edgeHex)
         let edgeMat = SCNMaterial()
         edgeMat.lightingModel = .physicallyBased
-        edgeMat.diffuse.contents = Self.makeBrushedGoldEdgeTexture(edgeHex: edgeHex)
-        edgeMat.metalness.contents = 0.92
-        edgeMat.roughness.contents = 0.18
+        edgeMat.diffuse.contents = brushedGoldImg
+        edgeMat.emission.contents = brushedGoldImg
+        edgeMat.emission.intensity = 0.52
+        edgeMat.metalness.contents = 0.88
+        edgeMat.roughness.contents = 0.20
         edgeMat.isDoubleSided = false
 
         geo.materials = [frontMat, backMat, edgeMat]
         return (geo, frontMat, backMat, edgeMat)
     }
 
-    /// Generates a micro-brushed 24K Champagne Gold metallic rim texture with top & bottom CNC chamfer highlight bevels!
+    /// Generates a bright micro-brushed 24K Champagne Gold metallic rim texture with top & bottom CNC chamfer highlight bevels!
     private static func makeBrushedGoldEdgeTexture(edgeHex: String) -> UIImage {
         let size = CGSize(width: 512, height: 64)
         let baseColor = UIColor(Color(hex: edgeHex))
@@ -275,18 +288,17 @@ struct FraxReal3DCardView<Front: View, Back: View>: UIViewRepresentable {
         return renderer.image { ctx in
             let cg = ctx.cgContext
             let colors = [
-                UIColor(red: 1.0, green: 0.96, blue: 0.84, alpha: 1.0).cgColor, // Top specular chamfer bevel
+                UIColor(red: 1.0, green: 0.97, blue: 0.86, alpha: 1.0).cgColor, // Top specular chamfer bevel
                 baseColor.cgColor,
-                UIColor(red: 0.62, green: 0.47, blue: 0.18, alpha: 1.0).cgColor, // Brushed core groove
-                UIColor(red: 0.95, green: 0.84, blue: 0.56, alpha: 1.0).cgColor, // Center gold gleam
+                UIColor(red: 0.72, green: 0.55, blue: 0.22, alpha: 1.0).cgColor, // Brushed core groove
+                UIColor(red: 0.98, green: 0.88, blue: 0.60, alpha: 1.0).cgColor, // Center gold gleam
                 baseColor.cgColor,
-                UIColor(red: 1.0, green: 0.95, blue: 0.82, alpha: 1.0).cgColor  // Bottom specular chamfer bevel
+                UIColor(red: 1.0, green: 0.96, blue: 0.84, alpha: 1.0).cgColor  // Bottom specular chamfer bevel
             ]
             if let grad = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: [0, 0.14, 0.42, 0.58, 0.86, 1.0]) {
                 cg.drawLinearGradient(grad, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
             }
-            // Subtle horizontal brushed CNC milling lines
-            cg.setStrokeColor(UIColor.white.withAlphaComponent(0.18).cgColor)
+            cg.setStrokeColor(UIColor.white.withAlphaComponent(0.22).cgColor)
             cg.setLineWidth(1.0)
             for y in stride(from: CGFloat(8), to: size.height - 6, by: 5) {
                 cg.move(to: CGPoint(x: 0, y: y))
@@ -296,20 +308,20 @@ struct FraxReal3DCardView<Front: View, Back: View>: UIViewRepresentable {
         }
     }
 
-    /// Generates a bright studio softbox equirectangular reflection map for realistic PBR metal & clearcoat highlights
+    /// Smooth diffused studio environment gradient (eliminates sharp white spotlight artifacts!)
     private static func makeStudioEnvMap() -> UIImage {
         let size = CGSize(width: 256, height: 128)
         let renderer = UIGraphicsImageRenderer(size: size)
         return renderer.image { ctx in
             let cg = ctx.cgContext
             let colors = [
-                UIColor(red: 0.16, green: 0.17, blue: 0.22, alpha: 1).cgColor,
-                UIColor(red: 0.98, green: 0.93, blue: 0.80, alpha: 1).cgColor,
-                UIColor(red: 0.24, green: 0.26, blue: 0.32, alpha: 1).cgColor,
-                UIColor(red: 1.0, green: 0.98, blue: 0.93, alpha: 1).cgColor,
-                UIColor(red: 0.12, green: 0.13, blue: 0.18, alpha: 1).cgColor
+                UIColor(red: 0.24, green: 0.25, blue: 0.30, alpha: 1).cgColor,
+                UIColor(red: 0.68, green: 0.64, blue: 0.54, alpha: 1).cgColor,
+                UIColor(red: 0.32, green: 0.34, blue: 0.40, alpha: 1).cgColor,
+                UIColor(red: 0.76, green: 0.72, blue: 0.62, alpha: 1).cgColor,
+                UIColor(red: 0.20, green: 0.22, blue: 0.28, alpha: 1).cgColor
             ]
-            if let grad = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: [0, 0.22, 0.5, 0.76, 1.0]) {
+            if let grad = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: [0, 0.25, 0.5, 0.78, 1.0]) {
                 cg.drawLinearGradient(grad, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
             }
         }
@@ -463,6 +475,25 @@ struct FraxReal3DCardView<Front: View, Back: View>: UIViewRepresentable {
 
         func stopGyroscope() {
             motionManager.stopDeviceMotionUpdates()
+        }
+    }
+}
+
+/// Ensures Metal-backed SceneKit reliably initializes & begins rendering even when created during cold-launch window attachment.
+private final class FraxSafeSCNView: SCNView {
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil {
+            isPlaying = true
+            setNeedsDisplay()
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if bounds.width > 0 && bounds.height > 0 {
+            if !isPlaying { isPlaying = true }
+            setNeedsDisplay()
         }
     }
 }

@@ -380,7 +380,6 @@ struct AddAccountSheet: View {
             .onAppear {
                 if ProcessInfo.processInfo.arguments.contains("-UITestAddCard") {
                     balanceText = "Rp 5.250.000"
-                    selectedDesignId = "proc_kawung_gold"
                 }
             }
         }
