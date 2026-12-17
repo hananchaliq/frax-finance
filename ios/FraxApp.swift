@@ -7,8 +7,8 @@ struct FraxApp: App {
     @StateObject private var store = FraxStore.shared
 
     init() {
-        // Bulletproof runtime font registration for Outfit (guaranteed zero default fallback)
-        let fontNames = ["Outfit-Regular", "Outfit-Medium", "Outfit-SemiBold", "Outfit-Bold", "Outfit-ExtraBold"]
+        // Bulletproof runtime font registration for Geist (Swiss neo-grotesk with crisp tabular numerals)
+        let fontNames = ["Geist-Regular", "Geist-Medium", "Geist-SemiBold", "Geist-Bold", "Geist-ExtraBold"]
         for name in fontNames {
             if let url = Bundle.main.url(forResource: name, withExtension: "ttf") {
                 CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
@@ -32,11 +32,16 @@ struct FraxApp: App {
         guard url.scheme?.lowercased() == "frax",
               let comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
 
-        if url.host?.lowercased() == "ingest" {
+        let host = (url.host ?? "").lowercased()
+        if host == "ingest" || host == "record" || host == "notif" || host.isEmpty {
             let items = comps.queryItems ?? []
-            if let raw = items.first(where: { $0.name == "text" })?.value,
+            let paramKeys = ["text", "body", "notif", "message", "msg", "q"]
+            let rawText = items.first(where: { paramKeys.contains($0.name.lowercased()) })?.value
+                ?? url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/")).removingPercentEncoding
+            if let raw = rawText?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !raw.isEmpty,
                let parsed = EmailMutasiParser.parse(raw) {
-                let srcParam = items.first(where: { $0.name == "source" })?.value?.lowercased()
+                let srcParam = items.first(where: { $0.name.lowercased() == "source" })?.value?.lowercased()
                 let source: TransactionSource = (srcParam == "email" || srcParam == "api") ? .apiSync : .autoDetect
                 store.ingestParsedMutasi(parsed, rawText: raw, source: source)
             }

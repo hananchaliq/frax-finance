@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Fixed ISO-7810 Physical Card Height so Front & Back are ALWAYS 100% Identical Dimensions (Zero Resize Glitch!)
-let FRAX_CARD_HEIGHT: CGFloat = 212
+/// Fixed ISO-7810 Physical Card Height so Front & Back are ALWAYS 100% Identical Dimensions (Zero Resize Jump!)
+let FRAX_CARD_HEIGHT: CGFloat = 208
 
-/// Realistic 3D EMV Gold Chip with metallic bevel & laser-etched contact pads
+/// Realistic Metallic EMV Gold Chip
 struct EMVGoldChipView: View {
     var body: some View {
         ZStack {
@@ -12,32 +12,31 @@ struct EMVGoldChipView: View {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
-            VStack(spacing: 7) {
-                Rectangle().fill(Color(hex: "5E4211").opacity(0.62)).frame(height: 0.9)
-                Rectangle().fill(Color(hex: "5E4211").opacity(0.62)).frame(height: 0.9)
+            VStack(spacing: 6) {
+                Rectangle().fill(Color(hex: "5E4211").opacity(0.58)).frame(height: 0.85)
+                Rectangle().fill(Color(hex: "5E4211").opacity(0.58)).frame(height: 0.85)
             }
-            HStack(spacing: 12) {
-                Rectangle().fill(Color(hex: "5E4211").opacity(0.62)).frame(width: 0.9)
-                Rectangle().fill(Color(hex: "5E4211").opacity(0.62)).frame(width: 0.9)
+            HStack(spacing: 11) {
+                Rectangle().fill(Color(hex: "5E4211").opacity(0.58)).frame(width: 0.85)
+                Rectangle().fill(Color(hex: "5E4211").opacity(0.58)).frame(width: 0.85)
             }
-            RoundedRectangle(cornerRadius: 3)
-                .stroke(Color(hex: "5E4211").opacity(0.58), lineWidth: 0.9)
-                .frame(width: 14, height: 14)
+            RoundedRectangle(cornerRadius: 2.5)
+                .stroke(Color(hex: "5E4211").opacity(0.54), lineWidth: 0.85)
+                .frame(width: 12, height: 12)
         }
-        .frame(width: 42, height: 30)
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .frame(width: 38, height: 27)
+        .clipShape(RoundedRectangle(cornerRadius: 5.5, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .stroke(Color.white.opacity(0.72), lineWidth: 0.85)
+            RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                .stroke(Color.white.opacity(0.68), lineWidth: 0.75)
         )
-        .shadow(color: .black.opacity(0.38), radius: 2.5, x: 0, y: 1.5)
+        .shadow(color: .black.opacity(0.32), radius: 2, x: 0, y: 1)
     }
 }
 
-/// Real Physical 3D Extruded Card Slab — adds genuine PVC/Metal laminated edge thickness (3.5pt brushed core)
-/// & dynamic specular reflection sheen so cards look physically tangible in 3D space!
+/// Subtle, Lightweight Card Elevation & Specular Catch-Light (Zero Heavy 3D Bloat)
 struct FraxCard3DThicknessModifier: ViewModifier {
-    var thickness: CGFloat = 3.5
+    var thickness: CGFloat = 1.0
     var coreColor: Color = Color(hex: "D5B567")
     var sheenOffset: CGFloat = 0
 
@@ -47,35 +46,16 @@ struct FraxCard3DThicknessModifier: ViewModifier {
         } else {
             content
                 .overlay {
-                    // Subtle dynamic studio specular highlight gliding over laminated PVC/metal surface
                     LinearGradient(
-                        colors: [Color.clear, Color.white.opacity(0.16), Color.clear],
+                        colors: [Color.clear, Color.white.opacity(0.10), Color.clear],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
                     .offset(x: sheenOffset)
-                    .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .allowsHitTesting(false)
                 }
-                // Strictly `.background` so extruded metallic thickness layers ALWAYS lock 1:1 to exact card bounds!
-                .background {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 21, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [Color(hex: "1B1E26"), coreColor.opacity(0.82), Color(hex: "101218")],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
-                                )
-                            )
-                            .offset(y: thickness)
-                            .shadow(color: Color.black.opacity(0.36), radius: 14, x: 0, y: 9)
-
-                        RoundedRectangle(cornerRadius: 21, style: .continuous)
-                            .fill(coreColor.opacity(0.45))
-                            .offset(y: thickness * 0.52)
-                    }
-                }
+                .shadow(color: Color.black.opacity(0.24), radius: 14, x: 0, y: 7)
         }
     }
 }
@@ -96,6 +76,7 @@ struct CardTemplateView: View {
     var cardHeight: CGFloat = FRAX_CARD_HEIGHT
     var sheenOffset: CGFloat = 0
     var includeThickness: Bool = true
+    var onEditCard: (() -> Void)? = nil
     var onCustomize: (() -> Void)? = nil
 
     private var resolvedAsset: String {
@@ -104,40 +85,40 @@ struct CardTemplateView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Top Row (Crisply readable in 56pt visible wallet pocket slit!)
-            HStack(alignment: .center, spacing: 10) {
+            // Compact Top Row — engineered specifically to stay 100% legible & unclipped in a tight 42pt wallet slit!
+            HStack(alignment: .center, spacing: 8) {
                 brandHeader
                 Spacer(minLength: 6)
-                VStack(alignment: .trailing, spacing: 1) {
+                VStack(alignment: .trailing, spacing: 0.5) {
                     Text(formatIDR(balance, masked: masked))
-                        .font(FraxFont.bold(16.5))
+                        .font(FraxFont.bold(13.5))
                         .monospacedDigit()
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
-                        .shadow(color: .black.opacity(0.55), radius: 2, y: 1)
+                        .shadow(color: .black.opacity(0.50), radius: 1.5, y: 0.8)
                     Text(last4 == "0000" ? type.rawValue.uppercased() : "\(type.rawValue.uppercased()) • \(last4)")
-                        .font(FraxFont.semiBold(9.5))
+                        .font(FraxFont.medium(8.5))
                         .monospacedDigit()
-                        .tracking(0.5)
-                        .foregroundStyle(.white.opacity(0.84))
-                        .shadow(color: .black.opacity(0.4), radius: 1, y: 0.5)
+                        .tracking(0.4)
+                        .foregroundStyle(.white.opacity(0.78))
+                        .lineLimit(1)
                 }
             }
 
             Spacer(minLength: 10)
 
-            // Middle Row: Realistic 3D EMV Gold Chip + Contactless + Official Network Seal
+            // Middle Row: EMV Gold Chip + Contactless + Network Seal
             HStack(alignment: .center) {
                 if hasEmvChip {
                     EMVGoldChipView()
                     Image(systemName: "wave.3.right")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.88))
-                        .padding(.leading, 6)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.84))
+                        .padding(.leading, 5)
                 } else {
-                    Text("PRIVATE VAULT")
-                        .font(FraxFont.extraBold(10))
+                    Text("FRAX")
+                        .font(FraxFont.semiBold(9.5))
                         .tracking(1.6)
                         .foregroundStyle(FraxTheme.goldLight)
                 }
@@ -147,54 +128,52 @@ struct CardTemplateView: View {
 
             Spacer(minLength: 10)
 
-            // Bottom Row: Embossed Cardholder Label + Masked PAN + Flip/Style Pill
+            // Bottom Row: Cardholder Label + Masked PAN + Discreet Tiny Edit Icon (Popup Only!)
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(label.uppercased())
-                        .font(FraxFont.semiBold(11))
-                        .tracking(0.8)
-                        .foregroundStyle(.white.opacity(0.95))
-                        .shadow(color: .black.opacity(0.45), radius: 1.5, y: 1)
-                    Text(last4 == "0000" ? type.rawValue.uppercased() : "••••  ••••  ••••  \(last4)")
-                        .font(FraxFont.bold(12.5))
-                        .monospacedDigit()
-                        .tracking(1.0)
+                        .font(FraxFont.medium(10))
+                        .tracking(0.7)
                         .foregroundStyle(.white.opacity(0.90))
-                        .shadow(color: .black.opacity(0.5), radius: 1.5, y: 1)
+                        .shadow(color: .black.opacity(0.45), radius: 1.5, y: 0.8)
+                    Text(last4 == "0000" ? type.rawValue.uppercased() : "••••  ••••  ••••  \(last4)")
+                        .font(FraxFont.semiBold(12))
+                        .monospacedDigit()
+                        .tracking(0.9)
+                        .foregroundStyle(.white.opacity(0.88))
+                        .shadow(color: .black.opacity(0.45), radius: 1.5, y: 0.8)
                 }
 
                 Spacer()
 
-                if showFlipCue {
-                    HStack(spacing: 4) {
-                        Image(systemName: "arrow.triangle.2.circlepath")
-                            .font(.system(size: 10, weight: .bold))
-                        Text("Balik 180°")
-                            .font(FraxFont.bold(10.5))
+                if let onEditCard {
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        onEditCard()
+                    } label: {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.92))
+                            .frame(width: 28, height: 28)
+                            .background(.black.opacity(0.42), in: Circle())
+                            .overlay(Circle().stroke(.white.opacity(0.28), lineWidth: 0.7))
                     }
-                    .foregroundStyle(FraxTheme.goldLight)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(.black.opacity(0.52), in: Capsule())
-                    .overlay(Capsule().stroke(FraxTheme.goldLight.opacity(0.5), lineWidth: 0.75))
+                    .buttonStyle(FraxTactileButtonStyle())
+                    .accessibilityLabel("Edit Kartu")
                 } else if let onCustomize {
                     Button(action: onCustomize) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "paintbrush.fill")
-                            Text("Style")
-                        }
-                        .font(FraxFont.bold(11))
-                        .foregroundStyle(FraxTheme.obsidian)
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 5)
-                        .background(FraxTheme.goldLight, in: Capsule())
+                        Image(systemName: "paintbrush.fill")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(FraxTheme.obsidian)
+                            .frame(width: 26, height: 26)
+                            .background(FraxTheme.goldLight, in: Circle())
                     }
                 }
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 14)
-        .padding(.bottom, 16)
+        .padding(.horizontal, 16)
+        .padding(.top, 9)
+        .padding(.bottom, 14)
         .frame(maxWidth: .infinity)
         .frame(height: cardHeight)
         .background {
@@ -204,7 +183,7 @@ struct CardTemplateView: View {
                         .resizable()
                         .scaledToFill()
                     LinearGradient(
-                        colors: [Color.black.opacity(0.36), Color.black.opacity(0.06), Color.black.opacity(0.46)],
+                        colors: [Color.black.opacity(0.36), Color.black.opacity(0.06), Color.black.opacity(0.44)],
                         startPoint: .top,
                         endPoint: .bottom
                     )
@@ -212,134 +191,132 @@ struct CardTemplateView: View {
                     FraxCardArtworkView(assetId: resolvedAsset)
                 }
 
-                // Soft bottom vignette for embossed white number legibility
                 LinearGradient(
-                    colors: [Color.black.opacity(0.22), Color.clear, Color.black.opacity(0.34)],
+                    colors: [Color.black.opacity(0.24), Color.clear, Color.black.opacity(0.32)],
                     startPoint: .top,
                     endPoint: .bottom
                 )
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: includeThickness ? 21 : 0, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
-            // Physical laminated top catch-light bevel + hairline micro-border
-            RoundedRectangle(cornerRadius: includeThickness ? 21 : 0, style: .continuous)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .stroke(
                     LinearGradient(
-                        colors: [Color.white.opacity(0.80), FraxTheme.goldLight.opacity(0.45), Color.white.opacity(0.16)],
+                        colors: [Color.white.opacity(0.58), Color.white.opacity(0.18), Color.white.opacity(0.08)],
                         startPoint: .top,
                         endPoint: .bottom
                     ),
-                    lineWidth: includeThickness ? 1.25 : 0
+                    lineWidth: 0.9
                 )
         )
-        .modifier(FraxCard3DThicknessModifier(thickness: includeThickness ? 3.5 : 0, coreColor: FraxTheme.goldLight, sheenOffset: sheenOffset))
+        .modifier(FraxCard3DThicknessModifier(thickness: includeThickness ? 1.0 : 0, coreColor: FraxTheme.goldLight, sheenOffset: sheenOffset))
     }
 
     @ViewBuilder
     private var officialNetworkSeal: some View {
         let net = networkBadge.uppercased()
         if net == "MASTERCARD" {
-            HStack(spacing: -6) {
-                Circle().fill(Color(hex: "EB001B").opacity(0.92)).frame(width: 18, height: 18)
-                Circle().fill(Color(hex: "F79E1B").opacity(0.88)).frame(width: 18, height: 18)
+            HStack(spacing: -5) {
+                Circle().fill(Color(hex: "EB001B").opacity(0.92)).frame(width: 16, height: 16)
+                Circle().fill(Color(hex: "F79E1B").opacity(0.88)).frame(width: 16, height: 16)
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 2.5)
             .background(.black.opacity(0.28), in: Capsule())
         } else {
             Text(networkBadge)
-                .font(FraxFont.extraBold(10))
-                .tracking(1.1)
+                .font(FraxFont.bold(9.5))
+                .tracking(0.9)
                 .foregroundStyle(.white)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 4)
-                .background(.black.opacity(0.38), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(.white.opacity(0.28), lineWidth: 0.6))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3.5)
+                .background(.black.opacity(0.36), in: RoundedRectangle(cornerRadius: 5.5, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 5.5, style: .continuous).stroke(.white.opacity(0.24), lineWidth: 0.55))
         }
     }
 
     private var brandHeader: some View {
         let lower = institution.lowercased()
-        return HStack(spacing: 8) {
+        return HStack(spacing: 7) {
             if lower.contains("bca") && !lower.contains("blu") {
                 Image(systemName: "leaf.circle.fill")
-                    .font(.title3)
+                    .font(.system(size: 18))
                     .foregroundStyle(.white)
             } else if lower.contains("mandiri") {
                 Image(systemName: "water.waves")
-                    .font(.caption.weight(.black))
+                    .font(.system(size: 10, weight: .black))
                     .foregroundStyle(Color(hex: "FFB81C"))
-                    .frame(width: 28, height: 28)
+                    .frame(width: 22, height: 22)
                     .background(Color(hex: "003D79"), in: Circle())
-                    .overlay(Circle().stroke(Color(hex: "FFB81C").opacity(0.6), lineWidth: 0.8))
+                    .overlay(Circle().stroke(Color(hex: "FFB81C").opacity(0.6), lineWidth: 0.7))
             } else if lower.contains("gopay") {
                 Image(systemName: "wallet.bifold.fill")
-                    .font(.caption.weight(.bold))
+                    .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: 28, height: 28)
+                    .frame(width: 22, height: 22)
                     .background(Color(hex: "00AA13"), in: Circle())
             } else if lower.contains("shopee") {
                 Text("S")
-                    .font(FraxFont.extraBold(14))
+                    .font(FraxFont.bold(11.5))
                     .foregroundStyle(Color(hex: "EE4D2D"))
-                    .frame(width: 28, height: 28)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .frame(width: 22, height: 22)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             } else if lower.contains("bri") {
                 Text("BRI")
-                    .font(FraxFont.extraBold(9))
+                    .font(FraxFont.bold(7.5))
                     .foregroundStyle(Color(hex: "00529C"))
-                    .frame(width: 28, height: 28)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .frame(width: 22, height: 22)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             } else if lower.contains("bni") {
                 Text("BNI")
-                    .font(FraxFont.extraBold(9))
+                    .font(FraxFont.bold(7.5))
                     .foregroundStyle(Color(hex: "F15A22"))
-                    .frame(width: 28, height: 28)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .frame(width: 22, height: 22)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             } else if lower.contains("bsi") {
                 Text("BSI")
-                    .font(FraxFont.extraBold(9))
+                    .font(FraxFont.bold(7.5))
                     .foregroundStyle(.white)
-                    .frame(width: 28, height: 28)
-                    .background(Color(hex: "00A39D"), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color(hex: "F8AD3C"), lineWidth: 0.9))
+                    .frame(width: 22, height: 22)
+                    .background(Color(hex: "00A39D"), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Color(hex: "F8AD3C"), lineWidth: 0.7))
             } else if lower.contains("ntt") {
                 Text("NTT")
-                    .font(FraxFont.extraBold(9))
+                    .font(FraxFont.bold(7.5))
                     .foregroundStyle(Color(hex: "00264D"))
-                    .frame(width: 28, height: 28)
+                    .frame(width: 22, height: 22)
                     .background(Color(hex: "FFD100"), in: Circle())
             } else if lower.contains("ovo") {
                 Text("OVO")
-                    .font(FraxFont.extraBold(9))
+                    .font(FraxFont.bold(7.5))
                     .foregroundStyle(.white)
-                    .frame(width: 28, height: 28)
+                    .frame(width: 22, height: 22)
                     .background(Color(hex: "4C3494"), in: Circle())
             } else if lower.contains("dana") {
                 Image(systemName: "creditcard.and.123")
-                    .font(.caption.weight(.bold))
+                    .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: 28, height: 28)
+                    .frame(width: 22, height: 22)
                     .background(Color(hex: "118EEA"), in: Circle())
             } else {
                 Text(institution.prefix(3).uppercased())
-                    .font(FraxFont.extraBold(9))
+                    .font(FraxFont.bold(7.5))
                     .foregroundStyle(FraxTheme.obsidian)
-                    .frame(width: 28, height: 28)
+                    .frame(width: 22, height: 22)
                     .background(FraxTheme.goldLight, in: Circle())
             }
 
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 0.5) {
                 Text(institution)
-                    .font(FraxFont.bold(15))
+                    .font(FraxFont.semiBold(12.5))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
-                    .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
+                    .shadow(color: .black.opacity(0.45), radius: 1.5, y: 0.8)
                 Text(label)
-                    .font(FraxFont.medium(10))
-                    .foregroundStyle(.white.opacity(0.80))
+                    .font(FraxFont.regular(9))
+                    .foregroundStyle(.white.opacity(0.76))
                     .lineLimit(1)
             }
         }

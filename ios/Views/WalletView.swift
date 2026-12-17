@@ -42,11 +42,10 @@ struct WalletView: View {
                 }
                 .padding(.bottom, 120)
             }
-            // ZERO GHOST TOUCHES: Lock & smoothly blur underlying wallet while a 3D card is floating!
+            // ZERO GHOST TOUCHES: Lock underlying wallet cleanly while a card is popped out (subtle soft blur, no dark wall)
             .allowsHitTesting(floatingAccountId == nil)
-            .blur(radius: floatingAccountId != nil ? 6 : 0)
-            .scaleEffect(floatingAccountId != nil ? 0.97 : 1.0)
-            .animation(.spring(response: 0.34, dampingFraction: 0.84), value: floatingAccountId != nil)
+            .blur(radius: floatingAccountId != nil ? 3.5 : 0)
+            .animation(.spring(response: 0.30, dampingFraction: 0.86), value: floatingAccountId != nil)
 
             // Floating True SceneKit PBR 3D Pop-Out Card Overlay (+ Live Card Switcher ‹ 1/4 › + 180° ATM Back Flip!)
             if floatingAccountId != nil, !store.accounts.isEmpty {
@@ -206,58 +205,25 @@ struct WalletView: View {
             if !store.accounts.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("Dompet Kartu 3D")
-                            .font(FraxFont.bold(15))
+                        Text("Kartu")
+                            .font(FraxFont.semiBold(15))
                             .foregroundStyle(FraxTheme.inkPrimary)
                         Spacer()
-                        Text("Ketuk kartu → maju & balik 180°")
-                            .font(FraxFont.medium(11))
-                            .foregroundStyle(FraxTheme.goldDeep)
+                        Text("\(store.accounts.count)")
+                            .font(FraxFont.medium(12))
+                            .monospacedDigit()
+                            .foregroundStyle(FraxTheme.inkSecondary)
                     }
                     .padding(.horizontal, 20)
 
-                    // Quick One-Tap Card Switcher Strip (guaranteed instant selection for ANY card!)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(store.accounts) { acc in
-                                Button {
-                                    guard floatingAccountId == nil else { return }
-                                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                                    isFloatingCardFlipped = false
-                                    withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
-                                        floatingAccountId = acc.id
-                                    }
-                                } label: {
-                                    HStack(spacing: 6) {
-                                        Circle()
-                                            .fill(FraxTheme.goldLight)
-                                            .frame(width: 6, height: 6)
-                                        Text(acc.institution)
-                                            .font(FraxFont.bold(11.5))
-                                            .foregroundStyle(FraxTheme.inkPrimary)
-                                            .lineLimit(1)
-                                    }
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 7)
-                                    .background(FraxTheme.surface, in: Capsule())
-                                    .overlay(Capsule().stroke(FraxTheme.hairlineStrong, lineWidth: 0.8))
-                                }
-                                .buttonStyle(FraxTactileButtonStyle())
-                            }
-                        }
-                        .padding(.horizontal, 18)
-                    }
-
-                    // Physical Non-Clipping 3D Stacked Wallet Deck Inside Handcrafted Obsidian Leather Pocket!
-                    // Uses real layout `.padding(.top, ...)` + `Button` BEFORE padding so EVERY slit (including back card 0)
-                    // has 100% exact hit-testing — front cards NEVER steal taps from back cards!
+                    // Tight Apple-Wallet Stack (42pt tight slits with compact crisp logo + bank name + balance, ZERO clipping!)
+                    // Uses real layout `.padding(.top, ...)` + `Button` BEFORE padding so tapping ANY card slit works 100%!
                     let totalCards = store.accounts.count
-                    let slitStep: CGFloat = 60
-                    let deckHeight: CGFloat = FRAX_CARD_HEIGHT + CGFloat(max(0, totalCards - 1)) * slitStep + 18
+                    let slitStep: CGFloat = 42
+                    let deckHeight: CGFloat = FRAX_CARD_HEIGHT + CGFloat(max(0, totalCards - 1)) * slitStep + 14
 
                     ZStack(alignment: .top) {
-                        // Subtle Handcrafted Obsidian Leather Pocket Backplate framing the deck cleanly
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
                             .fill(
                                 LinearGradient(
                                     colors: [Color(hex: "1B1E26"), Color(hex: "101218")],
@@ -266,23 +232,23 @@ struct WalletView: View {
                                 )
                             )
                             .overlay(
-                                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                                    .stroke(FraxTheme.goldLight.opacity(0.28), lineWidth: 1)
+                                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                    .stroke(FraxTheme.goldLight.opacity(0.22), lineWidth: 0.85)
                             )
-                            .padding(.top, 26)
-                            .padding(.horizontal, -6)
-                            .shadow(color: FraxTheme.obsidian.opacity(0.24), radius: 18, x: 0, y: 10)
+                            .padding(.top, 20)
+                            .padding(.horizontal, -5)
+                            .shadow(color: FraxTheme.obsidian.opacity(0.18), radius: 14, x: 0, y: 8)
 
                         ForEach(Array(store.accounts.enumerated()), id: \.element.id) { index, acc in
                             let depthFromFront = CGFloat(totalCards - 1 - index)
-                            let cardScale = max(0.93, 1.0 - depthFromFront * 0.020)
+                            let cardScale = max(0.94, 1.0 - depthFromFront * 0.016)
                             let isCurrentlyFloating = floatingAccountId == acc.id
 
                             Button {
                                 guard floatingAccountId == nil else { return }
-                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
                                 isFloatingCardFlipped = false
-                                withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+                                withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
                                     floatingAccountId = acc.id
                                 }
                             } label: {
@@ -301,7 +267,7 @@ struct WalletView: View {
                                     cardHeight: FRAX_CARD_HEIGHT
                                 )
                                 .scaleEffect(cardScale, anchor: .top)
-                                .contentShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
+                                .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                             }
                             .buttonStyle(.plain)
                             .padding(.top, CGFloat(index) * slitStep)

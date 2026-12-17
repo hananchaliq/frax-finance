@@ -12,6 +12,7 @@ struct CardBackAnalyticsView: View {
     var cardHeight: CGFloat = FRAX_CARD_HEIGHT
     var sheenOffset: CGFloat = 0
     var includeThickness: Bool = true
+    var onEditCard: (() -> Void)? = nil
 
     private var resolvedAsset: String {
         account.finish.overrideAssetName ?? account.assetName
@@ -176,19 +177,27 @@ struct CardBackAnalyticsView: View {
 
             Spacer(minLength: 4)
 
-            // 5. Authentic Real ATM Back Network Seals & Hologram Stamp
+            // 5. Authentic Real ATM Back Network Seals & Optional Tiny Edit Icon
             HStack(spacing: 6) {
                 atmBackBadge("ATM BERSAMA")
                 atmBackBadge("PRIMA")
                 atmBackBadge(account.networkBadge.uppercased())
                 Spacer()
-                HStack(spacing: 4) {
-                    Image(systemName: "arrow.triangle.2.circlepath")
-                        .font(.system(size: 8.5, weight: .bold))
-                    Text("Tap Depan")
-                        .font(FraxFont.bold(8.5))
+                if let onEditCard {
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        onEditCard()
+                    } label: {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.90))
+                            .frame(width: 26, height: 26)
+                            .background(.black.opacity(0.45), in: Circle())
+                            .overlay(Circle().stroke(.white.opacity(0.28), lineWidth: 0.7))
+                    }
+                    .buttonStyle(FraxTactileButtonStyle())
+                    .accessibilityLabel("Edit Kartu")
                 }
-                .foregroundStyle(FraxTheme.goldLight)
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 10)
@@ -210,19 +219,19 @@ struct CardBackAnalyticsView: View {
                 )
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: includeThickness ? 21 : 0, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: includeThickness ? 21 : 0, style: .continuous)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .stroke(
                     LinearGradient(
-                        colors: [Color.white.opacity(0.68), FraxTheme.goldLight.opacity(0.45), Color.white.opacity(0.14)],
+                        colors: [Color.white.opacity(0.50), Color.white.opacity(0.16), Color.white.opacity(0.08)],
                         startPoint: .top,
                         endPoint: .bottom
                     ),
-                    lineWidth: includeThickness ? 1.25 : 0
+                    lineWidth: 0.9
                 )
         )
-        .modifier(FraxCard3DThicknessModifier(thickness: includeThickness ? 3.5 : 0, coreColor: FraxTheme.goldLight, sheenOffset: sheenOffset))
+        .modifier(FraxCard3DThicknessModifier(thickness: includeThickness ? 1.0 : 0, coreColor: FraxTheme.goldLight, sheenOffset: sheenOffset))
     }
 
     private func debossedMetricRow(label: String, value: String, color: Color) -> some View {
@@ -253,10 +262,11 @@ struct CardBackAnalyticsView: View {
     }
 }
 
-// MARK: - 2. Zero-Ghost-Touch Hardware-Accelerated SceneKit PBR 3D Floating Card Showcase!
-/// - Real extruded solid 3D physical card mesh with CNC-milled brushed 24K gold thickness walls!
-/// - Drag finger anywhere on card for smooth 3D orbit, swipe left/right or tap ‹ › to switch cards, tap 1x to flip 180°!
-/// - Tap outside dark backdrop -> cleanly returns card to wallet with ZERO ghost touches!
+// MARK: - 2. Pure Minimal Floating Card Pop-Up (Hanya Kartu Polosan yang Bisa Dibolak-Balik!)
+/// - ZERO heavy backdrop card / ZERO instruction text / ZERO top or bottom button chrome!
+/// - Tap card = smooth lightweight 180° flip (Front <-> Authentic ATM Back with 7-day graph)
+/// - Tiny discreet pencil icon button directly on the card corner opens Edit Mode!
+/// - Tap anywhere outside the card = cleanly returns card into wallet stack with zero ghost touches.
 struct FloatingCard3DOverlay: View {
     @EnvironmentObject var store: FraxStore
     let accounts: [WalletAccount]
@@ -266,188 +276,104 @@ struct FloatingCard3DOverlay: View {
     var onEdit: (WalletAccount) -> Void
     var onCustomize: (WalletAccount) -> Void
 
-    @State private var phase: Int = 0 // 0=hidden, 1=lifted up, 2=advanced center
+    @State private var phase: Int = 0 // 0=hidden, 1=lifted, 2=settled
+    @State private var dragX: CGFloat = 0
     @State private var isDismissing: Bool = false
 
-    private var currentIndex: Int {
-        guard let id = selectedAccountId,
-              let idx = accounts.firstIndex(where: { $0.id == id }) else { return 0 }
-        return idx
-    }
-
     private var activeAccount: WalletAccount? {
-        guard !accounts.isEmpty else { return nil }
-        return accounts[currentIndex]
+        guard let id = selectedAccountId else { return accounts.first }
+        return accounts.first(where: { $0.id == id }) ?? accounts.first
     }
 
     var body: some View {
         if let account = activeAccount {
             let metrics = store.accountMetrics(for: account.id)
-            let renderKey = "\(account.id.uuidString)_\(account.assetName)_\(account.finish.rawValue)_\(Int(account.balance))_\(account.name)_\(account.institution)_\(account.customImageData?.count ?? 0)_\(store.hideBalances)"
+            let flipAngle: Double = isFlipped ? 180 : 0
+            let subtleTiltY: Double = max(-10, min(10, Double(dragX) / 14.0))
 
             ZStack {
-                // Isolated Full-Screen Backdrop Dismiss Tap Target (strictly behind card — ZERO ghost touches!)
-                Color.black.opacity(phase >= 1 ? 0.68 : 0)
+                // Ultra-light transparent tap-outside-to-dismiss catcher (no heavy blackout box!)
+                Color.black.opacity(phase >= 1 ? 0.24 : 0)
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
                     .onTapGesture {
                         dismissAnimated()
                     }
 
-                VStack(spacing: 14) {
-                    // Card Switcher Header Bar (‹ 1 / 4 • BCA Prioritas ›) — Instant Card Switching in 3D Mode!
-                    HStack(spacing: 10) {
-                        if accounts.count > 1 {
-                            Button {
-                                switchCard(by: -1)
-                            } label: {
-                                Image(systemName: "chevron.left")
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundStyle(FraxTheme.goldLight)
-                                    .frame(width: 34, height: 34)
-                                    .background(FraxTheme.darkCard.opacity(0.95), in: Circle())
-                                    .overlay(Circle().stroke(FraxTheme.goldLight.opacity(0.4), lineWidth: 0.85))
-                            }
-                            .buttonStyle(FraxTactileButtonStyle())
-                        }
+                // PURE CARD ONLY — ZERO EXTRA BARS, PILLS, OR TEXT!
+                ZStack {
+                    CardTemplateView(
+                        institution: account.institution,
+                        label: account.name,
+                        last4: account.last4,
+                        type: account.type,
+                        finish: account.finish,
+                        balance: account.balance,
+                        assetName: account.assetName,
+                        networkBadge: account.networkBadge,
+                        hasEmvChip: account.hasEmvChip,
+                        customImageData: account.customImageData,
+                        masked: store.hideBalances,
+                        cardHeight: FRAX_CARD_HEIGHT,
+                        sheenOffset: dragX * 0.5,
+                        onEditCard: { onEdit(account) }
+                    )
+                    .opacity(isFlipped ? 0 : 1)
+                    .allowsHitTesting(!isFlipped)
 
-                        HStack(spacing: 6) {
-                            Image(systemName: isFlipped ? "chart.bar.xaxis" : "cube.transparent.fill")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(FraxTheme.goldLight)
-                            Text("\(currentIndex + 1)/\(accounts.count) • \(account.institution)")
-                                .font(FraxFont.bold(11.5))
-                                .monospacedDigit()
-                                .foregroundStyle(FraxTheme.darkInkPrimary)
-                                .lineLimit(1)
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(FraxTheme.darkCard.opacity(0.95), in: Capsule())
-                        .overlay(Capsule().stroke(FraxTheme.goldLight.opacity(0.40), lineWidth: 0.85))
-
-                        if accounts.count > 1 {
-                            Button {
-                                switchCard(by: 1)
-                            } label: {
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundStyle(FraxTheme.goldLight)
-                                    .frame(width: 34, height: 34)
-                                    .background(FraxTheme.darkCard.opacity(0.95), in: Circle())
-                                    .overlay(Circle().stroke(FraxTheme.goldLight.opacity(0.4), lineWidth: 0.85))
-                            }
-                            .buttonStyle(FraxTactileButtonStyle())
-                        }
-                    }
-                    .padding(.horizontal, 18)
-                    .opacity(phase == 2 ? 1 : 0)
-                    .offset(y: phase == 2 ? 0 : -14)
-
-                    // TRUE HARDWARE-ACCELERATED SCENEKIT PBR 3D SOLID CARD!
-                    ZStack(alignment: .bottom) {
-                        // Grounded ambient 3D floating contact shadow
-                        Ellipse()
-                            .fill(Color.black.opacity(0.55))
-                            .frame(width: 260, height: 22)
-                            .blur(radius: 14)
-                            .offset(y: 4)
-
-                        FraxReal3DCardView(
-                            frontView: CardTemplateView(
-                                institution: account.institution,
-                                label: account.name,
-                                last4: account.last4,
-                                type: account.type,
-                                finish: account.finish,
-                                balance: account.balance,
-                                assetName: account.assetName,
-                                networkBadge: account.networkBadge,
-                                hasEmvChip: account.hasEmvChip,
-                                customImageData: account.customImageData,
-                                masked: store.hideBalances,
-                                showFlipCue: true,
-                                cardHeight: 216,
-                                includeThickness: false
-                            ),
-                            backView: CardBackAnalyticsView(
-                                account: account,
-                                metrics: metrics,
-                                masked: store.hideBalances,
-                                cardHeight: 216,
-                                includeThickness: false
-                            ),
-                            renderKey: renderKey,
-                            isFlipped: $isFlipped,
-                            initialPitch: -0.15,
-                            initialYaw: 0.30,
-                            edgeColorHex: "E6C674",
-                            enableGyro: true,
-                            onTapCard: {
-                                guard !isDismissing else { return }
-                                isFlipped.toggle()
-                            },
-                            onSwipeSwitch: accounts.count > 1 ? { delta in
-                                switchCard(by: delta)
-                            } : nil
-                        )
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 274)
-                    }
-                    .scaleEffect(phase == 0 ? 0.86 : (phase == 1 ? 0.94 : 1.0))
-                    .offset(y: phase == 0 ? 110 : (phase == 1 ? -22 : 0))
-
-                    // Interactive 3D Gesture Guide Micro-Caption
-                    Text(isFlipped
-                         ? "Belakang ATM 3D • Putar dengan jari atau ketuk kembali ke depan"
-                         : "Putar kartu 3D dengan jari • Geser kiri/kanan ganti kartu • Ketuk balik 180°")
-                        .font(FraxFont.medium(11))
-                        .foregroundStyle(FraxTheme.goldLight.opacity(0.90))
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 24)
-                        .opacity(phase == 2 ? 1 : 0)
-
-                    // Clean Non-Truncating Action Bar (strictly acts on the CURRENTLY active switched card!)
-                    HStack(spacing: 10) {
-                        floatingActionPill(
-                            icon: isFlipped ? "creditcard.fill" : "chart.bar.fill",
-                            title: isFlipped ? "Depan" : "Grafik",
-                            accent: true
-                        ) {
-                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                            isFlipped.toggle()
-                        }
-
-                        floatingActionPill(icon: "pencil.line", title: "Edit", accent: false) {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            onEdit(account)
-                        }
-
-                        floatingActionPill(icon: "paintbrush.fill", title: "Gaya", accent: false) {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            onCustomize(account)
-                        }
-                    }
-                    .padding(.horizontal, 18)
-                    .opacity(phase == 2 ? 1 : 0)
-                    .offset(y: phase == 2 ? 0 : 22)
-
-                    Text("Ketuk area gelap di luar kartu untuk memasukkan kembali ke dompet")
-                        .font(FraxFont.medium(11))
-                        .foregroundStyle(Color.white.opacity(0.74))
-                        .opacity(phase == 2 ? 1 : 0)
+                    CardBackAnalyticsView(
+                        account: account,
+                        metrics: metrics,
+                        masked: store.hideBalances,
+                        cardHeight: FRAX_CARD_HEIGHT,
+                        sheenOffset: -dragX * 0.5,
+                        onEditCard: { onEdit(account) }
+                    )
+                    .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
+                    .opacity(isFlipped ? 1 : 0)
+                    .allowsHitTesting(isFlipped)
                 }
+                .frame(height: FRAX_CARD_HEIGHT)
+                .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .rotation3DEffect(.degrees(flipAngle + subtleTiltY), axis: (x: 0, y: 1, z: 0), perspective: 0.48)
+                .scaleEffect(phase == 0 ? 0.88 : (phase == 1 ? 0.96 : 1.03))
+                .offset(y: phase == 0 ? 96 : (phase == 1 ? -14 : 0))
+                .padding(.horizontal, 20)
+                .onTapGesture {
+                    guard !isDismissing else { return }
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    withAnimation(.spring(response: 0.48, dampingFraction: 0.82)) {
+                        isFlipped.toggle()
+                    }
+                }
+                .gesture(
+                    DragGesture(minimumDistance: 12)
+                        .onChanged { v in
+                            dragX = max(-90, min(90, v.translation.width))
+                        }
+                        .onEnded { v in
+                            if abs(v.translation.width) > 60 {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                withAnimation(.spring(response: 0.48, dampingFraction: 0.82)) {
+                                    isFlipped.toggle()
+                                }
+                            }
+                            withAnimation(.spring(response: 0.30, dampingFraction: 0.78)) {
+                                dragX = 0
+                            }
+                        }
+                )
                 .allowsHitTesting(!isDismissing)
             }
             .onAppear {
                 if ProcessInfo.processInfo.arguments.contains("-UITestWalletPopup") || ProcessInfo.processInfo.arguments.contains("-UITestWalletFlipped") {
                     phase = 2
                 } else {
-                    withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
+                    withAnimation(.spring(response: 0.22, dampingFraction: 0.84)) {
                         phase = 1
                     }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
-                        withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.10) {
+                        withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
                             phase = 2
                         }
                     }
@@ -456,48 +382,17 @@ struct FloatingCard3DOverlay: View {
         }
     }
 
-    private func switchCard(by delta: Int) {
-        guard accounts.count > 1, !isDismissing else { return }
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        let nextIdx = (currentIndex + delta + accounts.count) % accounts.count
-        isFlipped = false
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
-            selectedAccountId = accounts[nextIdx].id
-        }
-    }
-
     private func dismissAnimated() {
         guard !isDismissing else { return }
         isDismissing = true
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        withAnimation(.spring(response: 0.26, dampingFraction: 0.88)) {
+        withAnimation(.spring(response: 0.24, dampingFraction: 0.88)) {
             isFlipped = false
             phase = 0
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) {
             onDismiss()
         }
-    }
-
-    private func floatingActionPill(icon: String, title: String, accent: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.system(size: 13, weight: .bold))
-                Text(title)
-                    .font(FraxFont.bold(13))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-            }
-            .foregroundStyle(accent ? FraxTheme.obsidian : FraxTheme.darkInkPrimary)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity)
-            .background(accent ? FraxTheme.goldLight : FraxTheme.darkCard.opacity(0.96), in: Capsule())
-            .overlay(Capsule().stroke(accent ? Color.clear : FraxTheme.goldLight.opacity(0.36), lineWidth: 0.85))
-            .shadow(color: Color.black.opacity(0.32), radius: 10, y: 5)
-        }
-        .buttonStyle(FraxTactileButtonStyle())
     }
 }
 

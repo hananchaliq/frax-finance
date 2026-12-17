@@ -180,6 +180,30 @@ struct ContentView: View {
                 }
             }
 
+            if let toast = store.lastCapturedToast {
+                VStack {
+                    HStack(spacing: 8) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(FraxTheme.emeraldBright)
+                        Text(toast)
+                            .font(FraxFont.medium(12.5))
+                            .foregroundStyle(FraxTheme.darkInkPrimary)
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(FraxTheme.darkCard.opacity(0.96), in: Capsule())
+                    .overlay(Capsule().stroke(FraxTheme.goldLight.opacity(0.35), lineWidth: 0.75))
+                    .shadow(color: .black.opacity(0.22), radius: 12, y: 6)
+                    .padding(.top, 8)
+                    Spacer()
+                }
+                .padding(.horizontal, 18)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .zIndex(95)
+            }
+
             if showLaunchSplash {
                 FraxLaunchSplashView {
                     withAnimation(.easeOut(duration: 0.22)) {
@@ -189,7 +213,7 @@ struct ContentView: View {
                 .zIndex(100)
             }
         }
-        .preferredColorScheme((showLaunchSplash || shouldShowLockGate) ? .dark : .light)
+        .preferredColorScheme(shouldShowLockGate ? .dark : .light)
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background {
                 store.lockIfProtected()

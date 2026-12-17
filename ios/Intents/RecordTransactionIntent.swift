@@ -3,7 +3,7 @@ import Foundation
 
 struct RecordFraxTransactionIntent: AppIntent {
     static var title: LocalizedStringResource = "Catat Transaksi di Frax"
-    static var description = IntentDescription("Mencatat mutasi masuk atau keluar dari notifikasi/email bank & e-wallet secara real-time.")
+    static var description = IntentDescription("Mencatat mutasi masuk atau keluar dari notifikasi atau email bank & e-wallet.")
     static var openAppWhenRun: Bool = false
 
     @Parameter(title: "Teks Notifikasi / Mutasi")
@@ -12,10 +12,15 @@ struct RecordFraxTransactionIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let parsed = EmailMutasiParser.parse(notificationText) else {
-            return .result(dialog: "Format transaksi tidak dikenali.")
+            return .result(dialog: "Nominal transaksi tidak ditemukan dalam teks notifikasi.")
         }
-        FraxStore.shared.ingestParsedMutasi(parsed, rawText: notificationText, source: .autoDetect)
-        return .result(dialog: "Frax mencatat \(parsed.merchant) \(formatIDR(parsed.amount)) di \(parsed.institution).")
+        FraxStore.shared.ensureVaultLoadedForBackgroundIntent()
+        let saved = FraxStore.shared.ingestParsedMutasi(parsed, rawText: notificationText, source: .autoDetect)
+        if saved {
+            let dir = parsed.type == .income ? "Pemasukan" : "Pengeluaran"
+            return .result(dialog: "\(dir) \(formatIDR(parsed.amount)) (\(parsed.merchant)) tercatat di \(parsed.institution).")
+        }
+        return .result(dialog: "Mutasi tidak dicatat (duplikat baru saja tercatat atau auto-detect nonaktif).")
     }
 }
 

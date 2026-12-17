@@ -73,7 +73,7 @@ struct AddAccountSheet: View {
                                 Image(systemName: "magnifyingglass")
                                     .font(.system(size: 14, weight: .semibold))
                                     .foregroundStyle(FraxTheme.goldDeep)
-                                TextField("", text: $searchQuery, prompt: Text("Cari \(ALL_ACCOUNT_PRESETS.count)+ bank (BCA, Bank NTT, Jago, ShopeePay)...").foregroundStyle(FraxTheme.mutedInk))
+                                TextField("", text: $searchQuery, prompt: Text("Cari bank atau dompet...").foregroundStyle(FraxTheme.mutedInk))
                                     .font(FraxFont.medium(13.5))
                                     .foregroundStyle(FraxTheme.inkPrimary)
                                 if !searchQuery.isEmpty {
@@ -94,8 +94,8 @@ struct AddAccountSheet: View {
                             // 2. Account Type & Institution Selector (Strictly Account Identity — NOT locking card visuals!)
                             VStack(alignment: .leading, spacing: 10) {
                                 HStack {
-                                    Text("1. Jenis & Bank Resmi (\(presetsForAccountType.count))")
-                                        .font(FraxFont.bold(14))
+                                    Text("Bank & Dompet")
+                                        .font(FraxFont.semiBold(14))
                                         .foregroundStyle(FraxTheme.inkPrimary)
                                     Spacer()
                                     Button {
@@ -172,14 +172,9 @@ struct AddAccountSheet: View {
                             // 3. DECOUPLED Pure Visual Styling Slot: 98 Curated Card Artworks (Any Type Can Wear Any Design!)
                             VStack(alignment: .leading, spacing: 10) {
                                 HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text("2. Slot Gaya & Corak Kartu (Bebas Pilih)")
-                                            .font(FraxFont.bold(14))
-                                            .foregroundStyle(FraxTheme.inkPrimary)
-                                        Text("\(FraxCardDesignCatalog.allDesigns.count) desain artistik, batik, metal, marmer & bank")
-                                            .font(FraxFont.regular(11))
-                                            .foregroundStyle(FraxTheme.inkSecondary)
-                                    }
+                                    Text("Corak Kartu")
+                                        .font(FraxFont.semiBold(14))
+                                        .foregroundStyle(FraxTheme.inkPrimary)
                                     Spacer()
                                     Button {
                                         showAll98Catalog = true

@@ -1,146 +1,175 @@
 import Pow
 import SwiftUI
 
-// MARK: - 1. Cinematic 3D Floating Cards Launch Splash Animation (Plays on Every App Open!)
+// MARK: - 1. Iconic Gliding Lying-Down Card Wall Launch Splash (Top-to-Mid Moving Cards + Pure Icon & "Frax" Slightly Below Center!)
+struct FraxLyingCardWallView: View {
+    var height: CGFloat = 380
+    @State private var drift: Bool = false
+
+    private let row1: [(String, String, String)] = [
+        ("card_bca_prioritas", "BCA Prioritas", "VISA"),
+        ("card_mandiri_gold", "Mandiri Gold", "VISA"),
+        ("card_bri_britama", "BRI BritAma", "GPN"),
+        ("card_bank_ntt", "Bank NTT", "GPN"),
+        ("card_bni_taplus", "BNI Taplus", "MC"),
+        ("card_bsi_hasanah", "BSI Hasanah", "GPN")
+    ]
+
+    private let row2: [(String, String, String)] = [
+        ("card_shopeepay", "ShopeePay", "QRIS"),
+        ("card_bank_jago", "Bank Jago", "VISA"),
+        ("card_gopay_plus", "GoPay", "QRIS"),
+        ("card_seabank", "SeaBank", "QRIS"),
+        ("card_ovo_premier", "OVO", "QRIS"),
+        ("card_dana_premium", "DANA", "QRIS")
+    ]
+
+    private let row3: [(String, String, String)] = [
+        ("card_bca_tahapan", "BCA Tahapan", "GPN"),
+        ("card_blu_bca", "blu BCA", "MC"),
+        ("card_frax_bullion", "Frax Vault", "24K"),
+        ("card_cimb_octo", "CIMB Niaga", "MC"),
+        ("card_jenius_mcard", "Jenius", "VISA"),
+        ("card_permatame", "Permata", "VISA")
+    ]
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            VStack(spacing: 10) {
+                cardLane(cards: row1, baseOffset: -42, shift: drift ? 54 : -26)
+                cardLane(cards: row2, baseOffset: -18, shift: drift ? -58 : 28)
+                cardLane(cards: row3, baseOffset: -36, shift: drift ? 48 : -32)
+            }
+            // Lying-down perspective tilt (subtle architectural tabletop angle, clean & lightweight!)
+            .rotation3DEffect(.degrees(28), axis: (x: 1, y: 0, z: 0), perspective: 0.45)
+            .rotationEffect(.degrees(-4.5))
+            .scaleEffect(1.06)
+            .padding(.top, 14)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: height)
+        .clipped()
+        // Silky feather mask melting smoothly into Warm Pearl canvas at top & bottom edges
+        .mask(
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0.0),
+                    .init(color: .black, location: 0.14),
+                    .init(color: .black, location: 0.72),
+                    .init(color: .clear, location: 1.0)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
+        .onAppear {
+            withAnimation(.easeInOut(duration: 11.0).repeatForever(autoreverses: true)) {
+                drift = true
+            }
+        }
+    }
+
+    private func cardLane(cards: [(String, String, String)], baseOffset: CGFloat, shift: CGFloat) -> some View {
+        HStack(spacing: 11) {
+            ForEach(Array(cards.enumerated()), id: \.offset) { _, card in
+                lyingMiniCard(assetId: card.0, title: card.1, badge: card.2)
+            }
+        }
+        .offset(x: baseOffset + shift)
+    }
+
+    private func lyingMiniCard(assetId: String, title: String, badge: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(title)
+                    .font(FraxFont.semiBold(9.5))
+                    .foregroundStyle(.white.opacity(0.95))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Text(badge)
+                    .font(FraxFont.bold(7))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .padding(.horizontal, 4.5)
+                    .padding(.vertical, 1.5)
+                    .background(.black.opacity(0.32), in: RoundedRectangle(cornerRadius: 3.5, style: .continuous))
+            }
+            Spacer()
+            HStack {
+                RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                    .fill(LinearGradient(colors: [Color(hex: "FBF0B2"), Color(hex: "B88B2E")], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 18, height: 13)
+                Spacer()
+                Text("••••")
+                    .font(FraxFont.medium(8))
+                    .foregroundStyle(.white.opacity(0.75))
+            }
+        }
+        .padding(9)
+        .frame(width: 134, height: 84)
+        .background {
+            ZStack {
+                FraxCardArtworkView(assetId: assetId)
+                LinearGradient(colors: [Color.black.opacity(0.20), Color.clear, Color.black.opacity(0.32)], startPoint: .top, endPoint: .bottom)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(Color.white.opacity(0.42), lineWidth: 0.7))
+        .shadow(color: FraxTheme.obsidian.opacity(0.16), radius: 8, x: 0, y: 5)
+    }
+}
+
 struct FraxLaunchSplashView: View {
     var onFinished: () -> Void
 
-    @State private var stageVisible = false
-    @State private var cardsFanned = false
-    @State private var floatingPhase = false
-    @State private var shineTrigger = false
-    @State private var wordmarkVisible = false
-    @State private var dismissScale: CGFloat = 1.0
+    @State private var brandVisible = false
     @State private var dismissOpacity: Double = 1.0
 
     var body: some View {
-        ZStack {
-            FraxTheme.darkCard.ignoresSafeArea()
+        GeometryReader { geo in
+            ZStack {
+                FraxTheme.canvas.ignoresSafeArea()
 
-            // Subtle luxury gold orbital radial glow behind the 3D card showcase (restrained zero-slop depth)
-            RadialGradient(
-                colors: [FraxTheme.goldLight.opacity(0.20), FraxTheme.gold.opacity(0.05), Color.clear],
-                center: .center,
-                startRadius: 16,
-                endRadius: 230
-            )
-            .ignoresSafeArea()
-            .scaleEffect(stageVisible ? 1.06 : 0.72)
+                VStack(spacing: 0) {
+                    // Top to middle: Multiple neatly aligned rows of lying-down gliding bank cards
+                    FraxLyingCardWallView(height: geo.size.height * 0.50)
+                        .padding(.top, 12)
 
-            VStack(spacing: 28) {
-                // Choreographed 3D Floating Luxury Card Fan + Minimalist Liquid Glass "F" Emblem!
-                ZStack {
-                    // Subtle concentric gold watchmaker orbital rings
-                    Circle()
-                        .stroke(FraxTheme.goldLight.opacity(0.14), lineWidth: 0.9)
-                        .frame(width: 248, height: 248)
-                        .scaleEffect(cardsFanned ? 1.0 : 0.75)
-                    Circle()
-                        .stroke(Color.white.opacity(0.07), style: StrokeStyle(lineWidth: 0.8, dash: [4, 6]))
-                        .frame(width: 292, height: 292)
-                        .rotationEffect(.degrees(floatingPhase ? 12 : -8))
+                    Spacer(minLength: 16)
 
-                    // Left Fanned Card: Nusantara Tenun Ikat Ende
-                    FraxMiniFloatingCardView(
-                        assetId: "proc_tenun_ende",
-                        bankName: "Tenun Ende",
-                        badge: "GPN",
-                        digits: "•••• 7734",
-                        balance: "Rp4,8Jt"
-                    )
-                    .rotationEffect(.degrees(cardsFanned ? -18 : 0))
-                    .rotation3DEffect(.degrees(cardsFanned ? 14 : 0), axis: (x: 0.3, y: 1, z: 0), perspective: 0.5)
-                    .offset(x: cardsFanned ? -68 : 0, y: cardsFanned ? (floatingPhase ? 16 : 24) : 0)
-                    .scaleEffect(cardsFanned ? 0.88 : 0.55)
-                    .opacity(cardsFanned ? 0.94 : 0)
+                    // Slightly below center (NOT pinned at bottom!) — PURE App Icon + "Frax" ONLY!
+                    VStack(spacing: 14) {
+                        Image("frax_brand_icon")
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 72, height: 72)
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(FraxTheme.gold.opacity(0.35), lineWidth: 0.85))
+                            .shadow(color: FraxTheme.obsidian.opacity(0.16), radius: 14, x: 0, y: 7)
 
-                    // Right Fanned Card: BCA Prioritas Carbon Obsidian
-                    FraxMiniFloatingCardView(
-                        assetId: "card_bca_prioritas",
-                        bankName: "BCA Prioritas",
-                        badge: "VISA",
-                        digits: "•••• 4821",
-                        balance: "Rp18,5Jt"
-                    )
-                    .rotationEffect(.degrees(cardsFanned ? 18 : 0))
-                    .rotation3DEffect(.degrees(cardsFanned ? -14 : 0), axis: (x: 0.3, y: 1, z: 0), perspective: 0.5)
-                    .offset(x: cardsFanned ? 68 : 0, y: cardsFanned ? (floatingPhase ? 18 : 10) : 0)
-                    .scaleEffect(cardsFanned ? 0.88 : 0.55)
-                    .opacity(cardsFanned ? 0.94 : 0)
+                        Text("Frax")
+                            .font(FraxFont.semiBold(30))
+                            .tracking(-0.6)
+                            .foregroundStyle(FraxTheme.inkPrimary)
+                    }
+                    .scaleEffect(brandVisible ? 1.0 : 0.92)
+                    .opacity(brandVisible ? 1.0 : 0)
 
-                    // Center-Top Hero Card: 24K Gold Bullion
-                    FraxMiniFloatingCardView(
-                        assetId: "card_frax_bullion",
-                        bankName: "Frax 24K Vault",
-                        badge: "PRIVATE",
-                        digits: "•••• 9012",
-                        balance: "Rp56,7Jt"
-                    )
-                    .rotation3DEffect(.degrees(cardsFanned ? 8 : 22), axis: (x: 1, y: 0, z: 0), perspective: 0.45)
-                    .offset(y: cardsFanned ? (floatingPhase ? -34 : -26) : 14)
-                    .scaleEffect(cardsFanned ? 0.96 : 0.68)
-                    .opacity(cardsFanned ? 1.0 : 0)
-
-                    // Sculpted Minimalist Liquid Glass Brand Emblem Anchoring Foreground
-                    Image("frax_brand_icon")
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 82, height: 82)
-                        .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous).stroke(FraxTheme.goldLight.opacity(0.45), lineWidth: 1.0))
-                        .shadow(color: Color.black.opacity(0.65), radius: 20, x: 0, y: 10)
-                        .offset(y: 62)
-                        .scaleEffect(stageVisible ? 1.0 : 0.72)
-                        .opacity(stageVisible ? 1.0 : 0)
-                        .changeEffect(.shine, value: shineTrigger)
+                    // Generous calm bottom space so brand sits cleanly in middle-lower zone (NOT bottom edge!)
+                    Spacer(minLength: geo.size.height * 0.22)
                 }
-                .frame(height: 256)
-
-                VStack(spacing: 7) {
-                    Text("Frax")
-                        .font(FraxFont.extraBold(34))
-                        .tracking(wordmarkVisible ? 0.8 : 5.5)
-                        .foregroundStyle(FraxTheme.darkInkPrimary)
-                    Text("PRIVATE WEALTH VAULT")
-                        .font(FraxFont.semiBold(10.5))
-                        .tracking(2.6)
-                        .foregroundStyle(FraxTheme.goldLight)
-                    Text("\(ALL_ACCOUNT_PRESETS.count)+ Bank Resmi • Enkripsi AES-256")
-                        .font(FraxFont.medium(11))
-                        .foregroundStyle(FraxTheme.darkInkSecondary)
-                        .padding(.top, 4)
-                }
-                .opacity(wordmarkVisible ? 1.0 : 0)
-                .offset(y: wordmarkVisible ? 0 : 12)
             }
-            .scaleEffect(dismissScale)
             .opacity(dismissOpacity)
         }
         .onAppear {
-            withAnimation(.spring(response: 0.56, dampingFraction: 0.76)) {
-                stageVisible = true
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
-                withAnimation(.spring(response: 0.68, dampingFraction: 0.78)) {
-                    cardsFanned = true
-                }
-                withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
-                    floatingPhase = true
-                }
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.30) {
-                shineTrigger = true
-                withAnimation(.spring(response: 0.52, dampingFraction: 0.84)) {
-                    wordmarkVisible = true
-                }
+            withAnimation(.spring(response: 0.56, dampingFraction: 0.84)) {
+                brandVisible = true
             }
             if !ProcessInfo.processInfo.arguments.contains("-UITestSplash") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.35) {
-                    withAnimation(.easeInOut(duration: 0.30)) {
-                        dismissScale = 1.05
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.45) {
+                    withAnimation(.easeInOut(duration: 0.28)) {
                         dismissOpacity = 0
                     }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.30) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
                         onFinished()
                     }
                 }
@@ -393,13 +422,13 @@ struct FraxOnboardingQuizView: View {
 
     private let discoveryOptions: [(title: String, subtitle: String, icon: String)] = [
         ("Threads / X", "Melihat preview atau rekomendasi di lini masa", "bubble.left.and.text.bubble.right.fill"),
-        ("TikTok / Instagram Reels", "Menemukan demo animasi kartu 3D & Liquid Glass", "play.rectangle.fill"),
+        ("TikTok / Instagram Reels", "Menemukan tampilan Frax di video singkat", "play.rectangle.fill"),
         ("Rekomendasi Teman", "Diajak teman, keluarga, atau komunitas", "person.2.fill"),
         ("App Store / Pencarian", "Mencari aplikasi pengelola keuangan & kartu", "magnifyingglass")
     ]
 
     private let goals: [(title: String, subtitle: String, icon: String)] = [
-        ("Satukan Semua Bank & E-Wallet", "Kartu 3D real-time & saldo lintas rekening", "creditcard.fill"),
+        ("Satukan Semua Bank & E-Wallet", "Pantau kartu & saldo lintas rekening", "creditcard.fill"),
         ("Kontrol Pengeluaran Harian", "Anggaran 44-tick, Safe-to-Spend & catat cepat", "chart.pie.fill"),
         ("Tumbuhkan Portofolio & Aset", "Pantau saham, emas, crypto & net worth live", "chart.line.uptrend.xyaxis"),
         ("Kelola Tagihan & Bebas Cicilan", "Kalender langganan otomatis & pengingat H-1", "calendar.badge.clock")
@@ -730,21 +759,21 @@ struct FraxOnboardingQuizView: View {
             VStack(spacing: 12) {
                 miniGuideCard(
                     stepNum: "01",
-                    icon: "square.stack.3d.up.fill",
-                    title: "Kartu 3D Asli & Grafik Belakang 180°",
-                    body: "Buka Dompet, ketuk kartu mana saja agar meluncur maju 3D, lalu ketuk 1× lagi untuk membaliknya & lihat grafik pemasukan/pengeluaran terukir."
+                    icon: "creditcard.fill",
+                    title: "Kartu & Riwayat Arus Kas",
+                    body: "Buka Dompet, ketuk kartu untuk melihat detailnya, lalu ketuk sekali lagi untuk membalik dan melihat grafik 7 hari."
                 )
                 miniGuideCard(
                     stepNum: "02",
-                    icon: "envelope.badge.shield.half.filled.fill",
-                    title: "Baca Otomatis Email & Notif Akun",
-                    body: "Hubungkan Automasi iOS Shortcuts (frax://ingest) di menu Koneksi atau Panduan — parser otomatis membedakan pemasukan vs pengeluaran."
+                    icon: "envelope.badge.fill",
+                    title: "Catat Notifikasi & Email",
+                    body: "Hubungkan Automasi iOS Shortcuts (frax://ingest) di menu Koneksi atau baca langsung dari teks notifikasi yang disalin."
                 )
                 miniGuideCard(
                     stepNum: "03",
                     icon: "lock.icloud.fill",
-                    title: "Edit/Hapus di Mode Edit & Logout Aman",
-                    body: "Edit saldo, 59 bank, 125 corak, atau hapus kartu dari tombol Edit. Semua data tersimpan terenkripsi saat kamu logout."
+                    title: "Edit Kartu & Simpan Akun",
+                    body: "Ketuk ikon pensil kecil di kartu untuk edit saldo, corak, atau hapus kartu. Data akun tersimpan aman saat kamu keluar."
                 )
             }
         }

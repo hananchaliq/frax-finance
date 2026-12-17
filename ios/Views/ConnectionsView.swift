@@ -74,21 +74,37 @@ struct ConnectionsView: View {
                     }
                 }
 
-                Section("Baca Otomatis Email & Notifikasi Akun (Akurat 99.9%)") {
+                Section("Notifikasi & Email Mutasi") {
                     if let user = store.currentUser {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("Email Akun Terhubung: \(user.email)")
+                            Text("Email: \(user.email)")
                                 .font(.subheadline.weight(.semibold))
-                            Text("Semua notifikasi & email mutasi bank (BCA, Mandiri, BRI, BNI, BSI, GoPay, ShopeePay) otomatis dibedakan Pemasukan vs Pengeluaran tanpa duplikasi.")
+                            Text("Terhubung ke Automasi iOS Shortcuts (frax://ingest) atau baca langsung dari teks notifikasi yang disalin.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
 
                     HStack {
-                        Text("Auto-Detect iOS Shortcuts & Email")
+                        Text("Baca Otomatis Notifikasi & Email")
                         Spacer()
                         FraxLiquidToggle(isOn: $store.autoDetectEnabled)
+                    }
+
+                    Button("Baca Notifikasi dari Clipboard Sekarang") {
+                        if let clip = UIPasteboard.general.string, !clip.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            if let parsed = EmailMutasiParser.parse(clip) {
+                                let added = store.ingestParsedMutasi(parsed, rawText: clip, source: .autoDetect)
+                                let dir = parsed.type == .income ? "Pemasukan" : "Pengeluaran"
+                                syncStatusMessage = added
+                                    ? "\(dir) \(formatIDR(parsed.amount)) (\(parsed.merchant) • \(parsed.institution)) tercatat."
+                                    : "Mutasi yang sama baru saja tercatat."
+                            } else {
+                                syncStatusMessage = "Teks di clipboard tidak mengandung format mutasi/nominal."
+                            }
+                        } else {
+                            syncStatusMessage = "Clipboard kosong. Salin teks notifikasi atau email bank terlebih dahulu."
+                        }
                     }
 
                     Button("Salin URL Automasi (frax://ingest)") {
@@ -96,18 +112,18 @@ struct ConnectionsView: View {
                         syncStatusMessage = "URL Automasi disalin! Tempel di iOS Shortcuts → Automasi Email/Notif."
                     }
 
-                    Button("Buka Panduan Lengkap Setup Email & Notif") {
+                    Button("Buka Panduan Setup Automasi") {
                         showGuide = true
                     }
 
-                    TextField("Tempel contoh teks email/notif bank...", text: $testMutasiText)
-                    Button("Uji & Catat Mutasi Sekarang") {
+                    TextField("Tempel teks email/notifikasi bank...", text: $testMutasiText)
+                    Button("Uji & Catat Mutasi") {
                         if let parsed = EmailMutasiParser.parse(testMutasiText) {
                             let added = store.ingestParsedMutasi(parsed, rawText: testMutasiText, source: .autoDetect)
-                            let dir = parsed.type == .income ? "PEMASUKAN" : "PENGELUARAN"
+                            let dir = parsed.type == .income ? "Pemasukan" : "Pengeluaran"
                             syncStatusMessage = added
-                                ? "\(dir) \(formatIDR(parsed.amount)) (\(parsed.institution) • \(parsed.matchedSignal)) tercatat akurat!"
-                                : "Mutasi identik sudah tercatat hari ini (anti-duplikat aktif)."
+                                ? "\(dir) \(formatIDR(parsed.amount)) (\(parsed.institution) • \(parsed.matchedSignal)) tercatat."
+                                : "Mutasi identik baru saja tercatat."
                         } else {
                             syncStatusMessage = "Format nominal tidak ditemukan. Contoh: Rp 50.000"
                         }

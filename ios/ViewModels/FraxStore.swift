@@ -35,6 +35,7 @@ final class FraxStore: ObservableObject {
 
     @Published var currentUser: FraxUserSession?
     @Published var isBiometricUnlocked: Bool = false
+    @Published var lastCapturedToast: String? = nil
 
     @Published var accounts: [WalletAccount] = []
     @Published var creditCards: [CreditCardAccount] = []
@@ -648,10 +649,35 @@ final class FraxStore: ObservableObject {
         saveVault()
     }
 
+    /// Ensures vault & accounts are loaded even when iOS wakes Frax headless in the background via Shortcuts AppIntent!
+    func ensureVaultLoadedForBackgroundIntent() {
+        if currentUser == nil, let session = AuthSyncService.shared.currentSession() {
+            currentUser = session
+            loadVault()
+        } else if accounts.isEmpty && currentUser != nil {
+            loadVault()
+        }
+    }
+
+    private func normalizedBrandKey(_ text: String) -> String {
+        let lower = text.lowercased().replacingOccurrences(of: " ", with: "")
+        let families = [
+            "blu", "bca", "mandiri", "livin", "bri", "bni", "bsi", "ntt",
+            "jago", "seabank", "cimb", "jenius", "ocbc", "permata",
+            "gopay", "ovo", "dana", "shopee", "linkaja", "astrapay", "dki", "bjb"
+        ]
+        for f in families where lower.contains(f) {
+            if f == "livin" { return "mandiri" }
+            return f
+        }
+        return lower
+    }
+
     @discardableResult
     func ingestParsedMutasi(_ parsed: ParsedMutasi, rawText: String, source: TransactionSource = .autoDetect) -> Bool {
+        ensureVaultLoadedForBackgroundIntent()
         guard autoDetectEnabled else { return false }
-        // Prevent duplicate recording from repeated email/notif alerts
+        // Prevent duplicate recording from simultaneous push+email alerts within 2-min window
         if !parsed.dedupHash.isEmpty && processedMutasiHashes.contains(parsed.dedupHash) {
             return false
         }
@@ -661,12 +687,14 @@ final class FraxStore: ObservableObject {
         if let last4 = parsed.accountLast4 {
             targetIdx = accounts.firstIndex { $0.last4 == last4 }
         }
-        // Priority 2: Institution name match
+        // Priority 2: Normalized Indonesian bank/e-wallet brand family alias match (e.g. "ShopeePay" <-> "Shopee Pay", "myBCA" <-> "BCA Prioritas")
         if targetIdx == nil {
-            let cleanParsed = parsed.institution.replacingOccurrences(of: " ", with: "").lowercased()
+            let parsedFamily = normalizedBrandKey(parsed.institution)
             targetIdx = accounts.firstIndex {
-                let cleanAcc = $0.institution.replacingOccurrences(of: " ", with: "").lowercased()
-                return cleanAcc.contains(cleanParsed) || cleanParsed.contains(cleanAcc)
+                let accFamily = normalizedBrandKey($0.institution)
+                let nameFamily = normalizedBrandKey($0.name)
+                return accFamily == parsedFamily || nameFamily == parsedFamily
+                    || accFamily.contains(parsedFamily) || parsedFamily.contains(accFamily)
             }
         }
         // Priority 3: Fallback to primary account
@@ -675,6 +703,14 @@ final class FraxStore: ObservableObject {
 
         if !parsed.dedupHash.isEmpty { processedMutasiHashes.insert(parsed.dedupHash) }
         addTransaction(accountId: accounts[idx].id, merchant: parsed.merchant, amount: parsed.amount, type: parsed.type, category: parsed.category, source: source, note: rawText)
+        let sign = parsed.type == .income ? "+" : "-"
+        let toastMsg = "\(parsed.merchant) • \(sign)\(formatIDR(parsed.amount)) (\(accounts[idx].institution))"
+        lastCapturedToast = toastMsg
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.6) { [weak self] in
+            if self?.lastCapturedToast == toastMsg {
+                self?.lastCapturedToast = nil
+            }
+        }
         return true
     }
 

@@ -77,11 +77,11 @@ func parseRupiahDigits(_ formatted: String) -> Double {
 
 /// Swiss Fintech Typography: Outfit with aligned tabular numerals
 enum FraxFont {
-    static func regular(_ size: CGFloat) -> Font { .custom("Outfit-Regular", size: size) }
-    static func medium(_ size: CGFloat) -> Font { .custom("Outfit-Medium", size: size) }
-    static func semiBold(_ size: CGFloat) -> Font { .custom("Outfit-SemiBold", size: size) }
-    static func bold(_ size: CGFloat) -> Font { .custom("Outfit-Bold", size: size) }
-    static func extraBold(_ size: CGFloat) -> Font { .custom("Outfit-ExtraBold", size: size) }
+    static func regular(_ size: CGFloat) -> Font { .custom("Geist-Regular", size: size) }
+    static func medium(_ size: CGFloat) -> Font { .custom("Geist-Medium", size: size) }
+    static func semiBold(_ size: CGFloat) -> Font { .custom("Geist-SemiBold", size: size) }
+    static func bold(_ size: CGFloat) -> Font { .custom("Geist-Bold", size: size) }
+    static func extraBold(_ size: CGFloat) -> Font { .custom("Geist-ExtraBold", size: size) }
 }
 
 enum AccountType: String, Codable, CaseIterable {
