@@ -306,11 +306,12 @@ enum FraxCardDesignCatalog {
                 isBundledAsset: false
             ))
         }
-        return list
+        var seenIds = Set<String>()
+        return list.filter { seenIds.insert($0.id).inserted }
     }()
 
     static let byId: [String: FraxCardDesignItem] = {
-        Dictionary(uniqueKeysWithValues: allDesigns.map { ($0.id, $0) })
+        Dictionary(allDesigns.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }()
 
     static func item(for id: String) -> FraxCardDesignItem? {
