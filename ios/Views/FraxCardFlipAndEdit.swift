@@ -1,10 +1,10 @@
 import PhotosUI
 import SwiftUI
 
-// MARK: - 1. Interactive Finger-Scrubbable Card Back (Inspired by Video 1 00:11 -> 00:18!)
+// MARK: - 1. Interactive Finger-Scrubbable MONTHLY (30-Day Dense!) Card Back
 /// - EXACT SAME FIXED HEIGHT (`FRAX_CARD_HEIGHT = 208pt`) as the Card Front — ZERO resize jump on 180° flip!
-/// - Drag finger horizontally across the trend line chart to scrub day-by-day balances & cashflows at 120fps!
-/// - Tiny discreet Edit pencil button on corner directly enters Edit Mode.
+/// - Renders a DENSE 30-day monthly balance curve (`30H · Bulan ini`), NOT a sparse 7-day line!
+/// - Drag finger horizontally across the chart to scrub exact day-by-day balance & cashflow at 120fps!
 struct CardBackAnalyticsView: View {
     let account: WalletAccount
     let metrics: AccountCardMetrics
@@ -20,10 +20,9 @@ struct CardBackAnalyticsView: View {
         account.finish.overrideAssetName ?? account.assetName
     }
 
-    private var dailySeries: [(label: String, balance: Double, income: Double, expense: Double)] {
+    private var monthlySeries: [(label: String, balance: Double, income: Double, expense: Double)] {
         let buckets = metrics.dailyBuckets
         guard !buckets.isEmpty else { return [("Hari ini", account.balance, 0, 0)] }
-        // Reconstruct rolling historical balance backward from current balance
         var balances = Array(repeating: account.balance, count: buckets.count)
         var running = account.balance
         for i in stride(from: buckets.count - 1, through: 1, by: -1) {
@@ -37,25 +36,29 @@ struct CardBackAnalyticsView: View {
     }
 
     var body: some View {
-        let series = dailySeries
+        let series = monthlySeries
         let activeIdx = scrubIndex ?? max(0, series.count - 1)
         let activePoint = series[min(activeIdx, series.count - 1)]
         let netDelta = metrics.totalIncome - metrics.totalExpense
-        let baseBal = max(1, account.balance - netDelta)
+        let baseBal = max(1, series.first?.balance ?? account.balance)
         let pctChange = Int(round((netDelta / baseBal) * 100))
 
         VStack(alignment: .leading, spacing: 0) {
-            // Top Row: Institution + Discreet Edit Pencil Icon
-            HStack(alignment: .center) {
-                HStack(spacing: 6) {
-                    Image(systemName: "creditcard.fill")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(FraxTheme.goldLight)
-                    Text(account.institution)
-                        .font(FraxFont.semiBold(11.5))
-                        .foregroundStyle(Color.white.opacity(0.90))
-                        .lineLimit(1)
-                }
+            // Top Row: Institution + Monthly Badge + Discreet Edit Pencil
+            HStack(alignment: .center, spacing: 6) {
+                Image(systemName: "chart.xyaxis.line")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(FraxTheme.goldLight)
+                Text(account.institution)
+                    .font(FraxFont.semiBold(11.5))
+                    .foregroundStyle(Color.white.opacity(0.92))
+                    .lineLimit(1)
+                Text("30H")
+                    .font(FraxFont.monoBold(9))
+                    .foregroundStyle(FraxTheme.obsidian)
+                    .padding(.horizontal, 5.5)
+                    .padding(.vertical, 1.5)
+                    .background(FraxTheme.goldLight, in: Capsule())
                 Spacer()
                 if let onEditCard {
                     Button {
@@ -74,38 +77,36 @@ struct CardBackAnalyticsView: View {
                 }
             }
 
-            // Middle Header: Date Label + Live Scrubbed Balance + % Change Pill
+            // Middle Header: Date Label + Live Scrubbed Balance + Monthly Delta %
             HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(scrubIndex == nil ? "Saldo hari ini" : activePoint.label)
-                        .font(FraxFont.regular(11))
-                        .foregroundStyle(Color.white.opacity(0.74))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(scrubIndex == nil ? "Tren 30 hari terakhir" : activePoint.label)
+                        .font(FraxFont.regular(10.5))
+                        .foregroundStyle(Color.white.opacity(0.70))
                     Text(formatIDR(activePoint.balance, masked: masked))
-                        .font(FraxFont.bold(21))
+                        .font(FraxFont.display(20))
                         .monospacedDigit()
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                 }
-                Spacer(minLength: 8)
+                Spacer(minLength: 6)
                 if scrubIndex != nil {
                     let hasMove = activePoint.income > 0 || activePoint.expense > 0
-                    Text(hasMove ? "+\(formatCompactIDR(activePoint.income)) · -\(formatCompactIDR(activePoint.expense))" : "Tidak ada transaksi")
-                        .font(FraxFont.medium(10.5))
-                        .monospacedDigit()
+                    Text(hasMove ? "+\(formatCompactIDR(activePoint.income)) · -\(formatCompactIDR(activePoint.expense))" : "Stabil")
+                        .font(FraxFont.mono(10))
                         .foregroundStyle(Color.white.opacity(0.84))
                         .lineLimit(1)
                 } else {
                     Text("\(netDelta >= 0 ? "▲" : "▼") \(formatCompactIDR(abs(netDelta), masked: masked)) · \(pctChange >= 0 ? "+" : "")\(pctChange)%")
-                        .font(FraxFont.semiBold(10.5))
-                        .monospacedDigit()
+                        .font(FraxFont.monoBold(10))
                         .foregroundStyle(netDelta >= 0 ? FraxTheme.goldLight : FraxTheme.coralBright)
                         .lineLimit(1)
                 }
             }
-            .padding(.top, 6)
+            .padding(.top, 5)
 
-            // Interactive 120fps Finger-Scrubbable Balance Line Chart (Exact Video 1 00:11 -> 00:18!)
+            // Dense 30-Day Monthly Interactive Scrubbable Spline Chart (120fps!)
             GeometryReader { geo in
                 let w = max(1, geo.size.width)
                 let h = max(1, geo.size.height)
@@ -116,27 +117,35 @@ struct CardBackAnalyticsView: View {
 
                 let pts: [CGPoint] = series.enumerated().map { idx, pt in
                     let x = series.count > 1 ? w * CGFloat(idx) / CGFloat(series.count - 1) : w * 0.5
-                    let normY = span <= 1.0 ? 0.5 : (pt.balance - minV) / span
-                    let y = (h - 10) - CGFloat(normY) * (h - 22)
+                    let normY = span <= 1.0 ? 0.52 : (pt.balance - minV) / span
+                    let y = (h - 8) - CGFloat(normY) * (h - 18)
                     return CGPoint(x: x, y: y)
                 }
 
                 let curPt = pts[min(activeIdx, pts.count - 1)]
 
                 ZStack {
-                    // Baseline reference balance caption
-                    VStack {
-                        HStack {
-                            Text(formatIDR(series.first?.balance ?? account.balance, masked: masked))
-                                .font(FraxFont.medium(9.5))
-                                .monospacedDigit()
-                                .foregroundStyle(Color.white.opacity(0.55))
-                            Spacer()
+                    // Subtle horizontal dashed mid & floor reference lines for dense chart readability
+                    Path { p in
+                        p.move(to: CGPoint(x: 0, y: h * 0.35)); p.addLine(to: CGPoint(x: w, y: h * 0.35))
+                        p.move(to: CGPoint(x: 0, y: h * 0.72)); p.addLine(to: CGPoint(x: w, y: h * 0.72))
+                    }
+                    .stroke(Color.white.opacity(0.11), style: StrokeStyle(lineWidth: 0.7, dash: [3, 4]))
+
+                    // Dense daily activity micro-bars along bottom edge
+                    ForEach(Array(series.enumerated()), id: \.offset) { idx, pt in
+                        let move = pt.income + pt.expense
+                        if move > 0 {
+                            let x = pts[idx].x
+                            let barH = min(14, max(3, CGFloat(move / max(1, span)) * 18))
+                            RoundedRectangle(cornerRadius: 1)
+                                .fill(pt.income >= pt.expense ? FraxTheme.emeraldBright.opacity(0.45) : FraxTheme.coralBright.opacity(0.45))
+                                .frame(width: 2.2, height: barH)
+                                .position(x: x, y: h - barH / 2)
                         }
-                        Spacer()
                     }
 
-                    // Soft area fill under balance line
+                    // Rich luminous area fill under 30-day curve
                     Path { p in
                         guard let first = pts.first, let last = pts.last else { return }
                         p.move(to: CGPoint(x: first.x, y: h))
@@ -144,33 +153,42 @@ struct CardBackAnalyticsView: View {
                         p.addLine(to: CGPoint(x: last.x, y: h))
                         p.closeSubpath()
                     }
-                    .fill(LinearGradient(colors: [Color.white.opacity(0.18), Color.clear], startPoint: .top, endPoint: .bottom))
+                    .fill(
+                        LinearGradient(
+                            colors: [FraxTheme.goldLight.opacity(0.26), Color.white.opacity(0.06), Color.clear],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
 
-                    // Crisp white balance line
+                    // Crisp 30-day balance path
                     Path { p in
                         guard let first = pts.first else { return }
                         p.move(to: first)
                         for pt in pts.dropFirst() { p.addLine(to: pt) }
                     }
-                    .stroke(Color.white.opacity(0.92), style: StrokeStyle(lineWidth: 2.0, lineCap: .round, lineJoin: .round))
+                    .stroke(
+                        LinearGradient(colors: [Color.white.opacity(0.88), FraxTheme.goldLight], startPoint: .leading, endPoint: .trailing),
+                        style: StrokeStyle(lineWidth: 2.0, lineCap: .round, lineJoin: .round)
+                    )
 
                     // Vertical dashed crosshair while scrubbing!
                     if scrubIndex != nil {
                         Path { p in
-                            p.move(to: CGPoint(x: curPt.x, y: 4))
-                            p.addLine(to: CGPoint(x: curPt.x, y: h - 2))
+                            p.move(to: CGPoint(x: curPt.x, y: 2))
+                            p.addLine(to: CGPoint(x: curPt.x, y: h))
                         }
-                        .stroke(Color.white.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                        .stroke(Color.white.opacity(0.60), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
                     }
 
-                    // Glowing active dot
+                    // Active scrubbed / latest node
                     Circle()
-                        .fill(FraxTheme.goldLight.opacity(0.35))
+                        .fill(FraxTheme.goldLight.opacity(0.38))
                         .frame(width: 14, height: 14)
                         .position(curPt)
                     Circle()
                         .fill(Color.white)
-                        .frame(width: 7, height: 7)
+                        .frame(width: 6.5, height: 6.5)
                         .position(curPt)
                 }
                 .contentShape(Rectangle())
@@ -191,29 +209,28 @@ struct CardBackAnalyticsView: View {
                         }
                 )
             }
-            .frame(height: 62)
-            .padding(.top, 10)
+            .frame(height: 68)
+            .padding(.top, 8)
 
             Spacer(minLength: 4)
 
-            // Bottom Footer: Date Span + Summary Cashflow
+            // Bottom Footer: 30-Day Start -> Monthly Cashflow -> Hari ini
             HStack {
-                Text(series.first?.label ?? "7H lalu")
-                    .font(FraxFont.regular(9.5))
-                    .foregroundStyle(Color.white.opacity(0.65))
+                Text(series.first?.label ?? "30H lalu")
+                    .font(FraxFont.mono(9))
+                    .foregroundStyle(Color.white.opacity(0.60))
                 Spacer()
                 Text("+\(formatCompactIDR(metrics.totalIncome, masked: masked)) · -\(formatCompactIDR(metrics.totalExpense, masked: masked))")
-                    .font(FraxFont.semiBold(10))
-                    .monospacedDigit()
+                    .font(FraxFont.monoBold(9.5))
                     .foregroundStyle(Color.white.opacity(0.88))
                 Spacer()
                 Text("Hari ini")
-                    .font(FraxFont.regular(9.5))
-                    .foregroundStyle(Color.white.opacity(0.65))
+                    .font(FraxFont.mono(9))
+                    .foregroundStyle(Color.white.opacity(0.60))
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 14)
+        .padding(.vertical, 13)
         .frame(maxWidth: .infinity)
         .frame(height: cardHeight)
         .background {
@@ -221,10 +238,10 @@ struct CardBackAnalyticsView: View {
                 if let data = account.customImageData, let uiImage = UIImage(data: data) {
                     Image(uiImage: uiImage).resizable().scaledToFill()
                 } else {
-                    FraxCardArtworkView(assetId: resolvedAsset)
+                    FraxCardArtworkView(assetId: resolvedAsset, showWatermark: false)
                 }
                 LinearGradient(
-                    colors: [Color(hex: "0C0E14").opacity(0.68), Color(hex: "11141C").opacity(0.62), Color(hex: "0A0C12").opacity(0.76)],
+                    colors: [Color(hex: "0C0E14").opacity(0.74), Color(hex: "11141C").opacity(0.68), Color(hex: "0A0C12").opacity(0.82)],
                     startPoint: .top,
                     endPoint: .bottom
                 )
@@ -239,7 +256,7 @@ struct CardBackAnalyticsView: View {
     }
 }
 
-// MARK: - 2. Kelola Dompet Sheet (Reorder Stack + Include/Exclude Total Balance — Video 1 01:09 -> 01:15!)
+// MARK: - 2. Kelola Dompet Sheet (Reorder Stack + Include/Exclude Total Balance!)
 struct KelolaDompetSheet: View {
     @EnvironmentObject var store: FraxStore
     @Environment(\.dismiss) private var dismiss
@@ -254,10 +271,14 @@ struct KelolaDompetSheet: View {
                         Section("Urutan tumpukan · tahan lalu geser") {
                             ForEach(store.accounts) { acc in
                                 HStack(spacing: 12) {
-                                    Circle()
-                                        .fill(Color(hex: acc.startHex))
-                                        .frame(width: 10, height: 10)
-                                        .overlay(Circle().stroke(FraxTheme.gold.opacity(0.5), lineWidth: 0.7))
+                                    FraxOfficialBankLogoView(
+                                        institution: acc.institution,
+                                        shortCode: String(acc.institution.prefix(3)).uppercased(),
+                                        tintHex: acc.startHex,
+                                        size: 32,
+                                        cornerRadius: 9,
+                                        isCircular: false
+                                    )
 
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(acc.institution)
@@ -266,8 +287,7 @@ struct KelolaDompetSheet: View {
                                         Text(acc.isIncludedInTotal
                                              ? formatIDR(acc.balance, masked: store.hideBalances)
                                              : "\(formatIDR(acc.balance, masked: store.hideBalances)) · di luar total")
-                                            .font(FraxFont.regular(12))
-                                            .monospacedDigit()
+                                            .font(FraxFont.mono(11.5))
                                             .foregroundStyle(FraxTheme.inkSecondary)
                                     }
 
@@ -331,106 +351,7 @@ struct KelolaDompetSheet: View {
     }
 }
 
-// MARK: - 3. Pure Minimal Floating Card Pop-Up (Backward Compatible + Zero Clutter)
-struct FloatingCard3DOverlay: View {
-    @EnvironmentObject var store: FraxStore
-    let accounts: [WalletAccount]
-    @Binding var selectedAccountId: UUID?
-    @Binding var isFlipped: Bool
-    var onDismiss: () -> Void
-    var onEdit: (WalletAccount) -> Void
-    var onCustomize: (WalletAccount) -> Void
-
-    @State private var phase: Int = 0
-    @State private var dragX: CGFloat = 0
-    @State private var isDismissing: Bool = false
-
-    private var activeAccount: WalletAccount? {
-        guard let id = selectedAccountId else { return accounts.first }
-        return accounts.first(where: { $0.id == id }) ?? accounts.first
-    }
-
-    var body: some View {
-        if let account = activeAccount {
-            let metrics = store.accountMetrics(for: account.id)
-            let flipAngle: Double = isFlipped ? 180 : 0
-            let subtleTiltY: Double = max(-10, min(10, Double(dragX) / 14.0))
-
-            ZStack {
-                Color.black.opacity(phase >= 1 ? 0.34 : 0)
-                    .ignoresSafeArea()
-                    .contentShape(Rectangle())
-                    .onTapGesture { dismissAnimated() }
-
-                ZStack {
-                    CardTemplateView(
-                        institution: account.institution,
-                        label: account.name,
-                        last4: account.last4,
-                        type: account.type,
-                        finish: account.finish,
-                        balance: account.balance,
-                        assetName: account.assetName,
-                        networkBadge: account.networkBadge,
-                        hasEmvChip: account.hasEmvChip,
-                        customImageData: account.customImageData,
-                        masked: store.hideBalances,
-                        cardHeight: FRAX_CARD_HEIGHT,
-                        sheenOffset: dragX * 0.5,
-                        onEditCard: { onEdit(account) }
-                    )
-                    .opacity(isFlipped ? 0 : 1)
-                    .allowsHitTesting(!isFlipped)
-
-                    CardBackAnalyticsView(
-                        account: account,
-                        metrics: metrics,
-                        masked: store.hideBalances,
-                        cardHeight: FRAX_CARD_HEIGHT,
-                        sheenOffset: -dragX * 0.5,
-                        onEditCard: { onEdit(account) }
-                    )
-                    .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
-                    .opacity(isFlipped ? 1 : 0)
-                    .allowsHitTesting(isFlipped)
-                }
-                .frame(height: FRAX_CARD_HEIGHT)
-                .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .rotation3DEffect(.degrees(flipAngle + subtleTiltY), axis: (x: 0, y: 1, z: 0), perspective: 0.48)
-                .scaleEffect(phase == 0 ? 0.90 : 1.02)
-                .padding(.horizontal, 20)
-                .onTapGesture {
-                    guard !isDismissing else { return }
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    withAnimation(.spring(response: 0.44, dampingFraction: 0.84)) {
-                        isFlipped.toggle()
-                    }
-                }
-                .allowsHitTesting(!isDismissing)
-            }
-            .onAppear {
-                if ProcessInfo.processInfo.arguments.contains("-UITestWalletPopup") || ProcessInfo.processInfo.arguments.contains("-UITestWalletFlipped") {
-                    phase = 2
-                } else {
-                    withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) { phase = 2 }
-                }
-            }
-        }
-    }
-
-    private func dismissAnimated() {
-        guard !isDismissing else { return }
-        isDismissing = true
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        withAnimation(.easeOut(duration: 0.18)) {
-            isFlipped = false
-            phase = 0
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { onDismiss() }
-    }
-}
-
-// MARK: - 4. Dedicated Edit Card Sheet (Full Edit + 160+ Designs + Protected Delete ONLY in Edit Mode!)
+// MARK: - 3. Dedicated Edit Card Sheet (Full Edit + Video 2 Designs + Protected Delete ONLY in Edit Mode!)
 struct EditAccountSheet: View {
     @EnvironmentObject var store: FraxStore
     @Environment(\.dismiss) private var dismiss
@@ -488,7 +409,7 @@ struct EditAccountSheet: View {
 
                             VStack(alignment: .leading, spacing: 10) {
                                 Text("Detail & Saldo")
-                                    .font(FraxFont.semiBold(14))
+                                    .font(FraxFont.displaySemi(15))
                                     .foregroundStyle(FraxTheme.inkPrimary)
 
                                 HStack(spacing: 10) {
@@ -500,8 +421,7 @@ struct EditAccountSheet: View {
                                         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(FraxTheme.hairlineStrong, lineWidth: 0.8))
 
                                     TextField("", text: $last4, prompt: Text("4 Digit").foregroundStyle(FraxTheme.mutedInk))
-                                        .font(FraxFont.medium(14))
-                                        .monospacedDigit()
+                                        .font(FraxFont.mono(14))
                                         .keyboardType(.numberPad)
                                         .foregroundStyle(FraxTheme.inkPrimary)
                                         .frame(width: 96)
@@ -516,14 +436,14 @@ struct EditAccountSheet: View {
 
                             VStack(alignment: .leading, spacing: 10) {
                                 Text("Bank / E-Wallet")
-                                    .font(FraxFont.semiBold(14))
+                                    .font(FraxFont.displaySemi(15))
                                     .foregroundStyle(FraxTheme.inkPrimary)
                                     .padding(.horizontal, 18)
 
                                 HStack(spacing: 8) {
                                     Image(systemName: "magnifyingglass")
                                         .foregroundStyle(FraxTheme.inkSecondary)
-                                    TextField("", text: $institutionSearch, prompt: Text("Cari bank atau dompet...").foregroundStyle(FraxTheme.mutedInk))
+                                    TextField("", text: $institutionSearch, prompt: Text("Cari 75+ bank atau dompet...").foregroundStyle(FraxTheme.mutedInk))
                                         .font(FraxFont.medium(13.5))
                                         .foregroundStyle(FraxTheme.inkPrimary)
                                 }
@@ -563,7 +483,7 @@ struct EditAccountSheet: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 HStack {
                                     Text("Desain Kartu")
-                                        .font(FraxFont.semiBold(14))
+                                        .font(FraxFont.displaySemi(15))
                                         .foregroundStyle(FraxTheme.inkPrimary)
                                     Spacer()
                                     Button("Lihat Semua ›") { showAllDesigns = true }

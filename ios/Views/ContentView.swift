@@ -91,7 +91,8 @@ struct ContentView: View {
                                     initialSubTab: walletInitialSubTab,
                                     isCardPopupOpen: $isCardPopupOpen,
                                     onOpenCalendar: { activeModal = .kalender },
-                                    onOpenLaporan: { activeModal = .laporan }
+                                    onOpenLaporan: { activeModal = .laporan },
+                                    onOpenSettings: { activeModal = .settings }
                                 )
                             default:
                                 TransactionsView(

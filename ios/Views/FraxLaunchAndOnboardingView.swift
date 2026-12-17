@@ -158,11 +158,11 @@ struct FraxLaunchSplashView: View {
 
                     HStack(spacing: 0) {
                         Text("frax")
-                            .font(FraxFont.bold(32))
-                            .tracking(-1.2)
+                            .font(FraxFont.displayHeavy(34))
+                            .tracking(-1.3)
                             .foregroundStyle(FraxTheme.inkPrimary)
                         Text(".")
-                            .font(FraxFont.bold(32))
+                            .font(FraxFont.displayHeavy(34))
                             .foregroundStyle(FraxTheme.gold)
                     }
 

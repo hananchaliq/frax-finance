@@ -17,6 +17,8 @@ private struct FraxPersistedVault: Codable {
     var autoDetectEnabled: Bool
     var hideBalances: Bool
     var userProfile: FraxUserProfile?
+    var profilePhotoData: Data?
+    var streak: FraxStreakData?
     var savedAt: Date?
     var processedMutasiHashes: [String]?
 }
@@ -57,6 +59,8 @@ final class FraxStore: ObservableObject {
     @Published var autoDetectEnabled: Bool = true
     @Published var hideBalances: Bool = false
     @Published var userProfile: FraxUserProfile?
+    @Published var profilePhotoData: Data? = nil
+    @Published var streak: FraxStreakData = .defaultInitial
     @Published var needsOnboarding: Bool = false
     @Published var isSyncingVault: Bool = false
     @Published var lastSyncBanner: String?
@@ -146,16 +150,30 @@ final class FraxStore: ObservableObject {
         ]
 
         let now = Date()
+        streak = FraxStreakData(
+            currentStreak: 14,
+            longestStreak: 21,
+            totalCheckIns: 48,
+            xp: 1420,
+            lastActiveDayKey: Self.dayKeyFormatter.string(from: now),
+            activeWeekdays: [1, 2, 3, 4, 5, 6]
+        )
         transactions = [
-            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Dividen Saham BBCA", merchant: "RDN Stockbit", amount: 6_500_000, type: .income, category: "Investasi", timestamp: now, source: .apiSync, rawNotification: nil),
-            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Bonus Proyek Desain", merchant: "PT Nusantara Digital", amount: 4_200_000, type: .income, category: "Gaji Pokok", timestamp: now.addingTimeInterval(-86_400 * 2), source: .apiSync, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Dividen Saham BBCA", merchant: "RDN Stockbit", amount: 6_500_000, type: .income, category: "Investasi", timestamp: now, source: .autoDetect, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Bonus Proyek Desain", merchant: "PT Nusantara Digital", amount: 4_200_000, type: .income, category: "Gaji Pokok", timestamp: now.addingTimeInterval(-86_400 * 2), source: .autoDetect, rawNotification: nil),
             FinanceTransaction(id: UUID(), accountId: a1.id, title: "Belanja Perangkat Studio", merchant: "iBox Indonesia", amount: 2_150_000, type: .expense, category: "Belanja", timestamp: now.addingTimeInterval(-86_400 * 1), source: .autoDetect, rawNotification: nil),
-            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Tagihan ChatGPT & Cloud", merchant: "OpenAI & iCloud", amount: 520_000, type: .expense, category: "Langganan AI", timestamp: now.addingTimeInterval(-86_400 * 3), source: .autoDetect, rawNotification: nil),
-            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Aksesoris Kerja", merchant: "Tokopedia", amount: 890_000, type: .expense, category: "Belanja", timestamp: now.addingTimeInterval(-86_400 * 5), source: .autoDetect, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Tagihan ChatGPT & Cloud", merchant: "OpenAI & iCloud", amount: 520_000, type: .expense, category: "Langganan AI", timestamp: now.addingTimeInterval(-86_400 * 4), source: .autoDetect, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Aksesoris Kerja", merchant: "Tokopedia", amount: 890_000, type: .expense, category: "Belanja", timestamp: now.addingTimeInterval(-86_400 * 6), source: .autoDetect, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Freelance UI System", merchant: "Studio Kreatif ID", amount: 3_400_000, type: .income, category: "Gaji Pokok", timestamp: now.addingTimeInterval(-86_400 * 9), source: .autoDetect, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Belanja Bulanan", merchant: "Ranch Market", amount: 1_240_000, type: .expense, category: "Kebutuhan Pokok", timestamp: now.addingTimeInterval(-86_400 * 12), source: .autoDetect, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Tiket Pesawat & Hotel", merchant: "Traveloka", amount: 2_450_000, type: .expense, category: "Transportasi", timestamp: now.addingTimeInterval(-86_400 * 16), source: .autoDetect, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Gaji Bulanan", merchant: "PT Nusantara Digital", amount: 9_800_000, type: .income, category: "Gaji Pokok", timestamp: now.addingTimeInterval(-86_400 * 20), source: .autoDetect, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Perawatan & Gym", merchant: "Celebrity Fitness", amount: 780_000, type: .expense, category: "Kesehatan", timestamp: now.addingTimeInterval(-86_400 * 24), source: .autoDetect, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a1.id, title: "Makan Malam Keluarga", merchant: "Sate Khas Senayan", amount: 640_000, type: .expense, category: "Makanan", timestamp: now.addingTimeInterval(-86_400 * 27), source: .autoDetect, rawNotification: nil),
             FinanceTransaction(id: UUID(), accountId: a4.id, title: "Kopi Kenangan & Lunch", merchant: "Kopi Kenangan", amount: 145_000, type: .expense, category: "Makanan", timestamp: now.addingTimeInterval(-3600), source: .autoDetect, rawNotification: nil),
             FinanceTransaction(id: UUID(), accountId: a4.id, title: "Top Up ShopeePay", merchant: "BCA Virtual Account", amount: 1_500_000, type: .income, category: "Transfer", timestamp: now.addingTimeInterval(-86_400 * 1), source: .autoDetect, rawNotification: nil),
             FinanceTransaction(id: UUID(), accountId: a4.id, title: "Belanja Harian", merchant: "Grand Lucky", amount: 485_000, type: .expense, category: "Kebutuhan Pokok", timestamp: now.addingTimeInterval(-86_400 * 2), source: .autoDetect, rawNotification: nil),
-            FinanceTransaction(id: UUID(), accountId: a2.id, title: "Pembayaran Proyek", merchant: "Klien Studio", amount: 8_500_000, type: .income, category: "Gaji Pokok", timestamp: now.addingTimeInterval(-86_400 * 2), source: .apiSync, rawNotification: nil),
+            FinanceTransaction(id: UUID(), accountId: a2.id, title: "Pembayaran Proyek", merchant: "Klien Studio", amount: 8_500_000, type: .income, category: "Gaji Pokok", timestamp: now.addingTimeInterval(-86_400 * 2), source: .autoDetect, rawNotification: nil),
             FinanceTransaction(id: UUID(), accountId: a3.id, title: "Makan Malam Tim", merchant: "Gyukaku", amount: 620_000, type: .expense, category: "Makanan", timestamp: now.addingTimeInterval(-86_400 * 3), source: .ocr, rawNotification: nil),
             FinanceTransaction(id: UUID(), accountId: a4.id, title: "Bensin & Tol", merchant: "Pertamina & e-Toll", amount: 310_000, type: .expense, category: "Transportasi", timestamp: now.addingTimeInterval(-86_400 * 4), source: .autoDetect, rawNotification: nil)
         ]
@@ -269,6 +287,8 @@ final class FraxStore: ObservableObject {
         debts = []
         installments = []
         userProfile = nil
+        profilePhotoData = nil
+        streak = .defaultInitial
         processedMutasiHashes = []
         lastLoadedVaultDate = .distantPast
     }
@@ -311,6 +331,8 @@ final class FraxStore: ObservableObject {
         autoDetectEnabled = decoded.autoDetectEnabled
         hideBalances = decoded.hideBalances
         userProfile = decoded.userProfile
+        profilePhotoData = decoded.profilePhotoData
+        if let st = decoded.streak { streak = st }
         processedMutasiHashes = Set(decoded.processedMutasiHashes ?? [])
         lastLoadedVaultDate = decoded.savedAt ?? Date()
     }
@@ -615,22 +637,81 @@ final class FraxStore: ObservableObject {
         saveVault()
     }
 
-    /// Detailed Per-Card Income & Expense Metrics + 7-Day Cashflow Chart (Powers 180° Flipped Card Back!)
-    func accountMetrics(for accountId: UUID) -> AccountCardMetrics {
-        let cardTxs = transactions.filter { $0.accountId == accountId }
-        let inc = cardTxs.filter { $0.type == .income }.reduce(0) { $0 + $1.amount }
-        let exp = cardTxs.filter { $0.type == .expense }.reduce(0) { $0 + $1.amount }
+    private static let dayKeyFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
 
+    private static let dayMonthLabelFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "id_ID")
+        f.dateFormat = "d MMM"
+        return f
+    }()
+
+    /// Upload / Change / Remove User Profile Photo (Persisted in Vault across devices!)
+    func updateProfilePhoto(_ data: Data?) {
+        profilePhotoData = data
+        saveVault()
+    }
+
+    /// Automatic Daily Streak Check-In & XP Level Progression!
+    func recordDailyStreakActivity(xpBonus: Int = 25) {
+        guard !ProcessInfo.processInfo.arguments.contains("-UITestShowcase") else { return }
         let cal = Calendar.current
-        let fmt = Self.weekdayFormatter
+        let today = Date()
+        let todayKey = Self.dayKeyFormatter.string(from: today)
+        let weekdaySun1 = cal.component(.weekday, from: today) // 1=Sun, 2=Mon...7=Sat
+        let mon1 = weekdaySun1 == 1 ? 7 : weekdaySun1 - 1
+
+        if streak.lastActiveDayKey == todayKey {
+            streak.xp += xpBonus
+            if !streak.activeWeekdays.contains(mon1) { streak.activeWeekdays.append(mon1) }
+            saveVault()
+            return
+        }
+
+        if let prevDate = Self.dayKeyFormatter.date(from: streak.lastActiveDayKey),
+           let diff = cal.dateComponents([.day], from: cal.startOfDay(for: prevDate), to: cal.startOfDay(for: today)).day {
+            if diff == 1 {
+                streak.currentStreak += 1
+            } else if diff > 1 {
+                streak.currentStreak = 1
+                streak.activeWeekdays = []
+            }
+        } else {
+            streak.currentStreak = max(1, streak.currentStreak)
+        }
+
+        streak.longestStreak = max(streak.longestStreak, streak.currentStreak)
+        streak.totalCheckIns += 1
+        streak.xp += xpBonus + 50
+        streak.lastActiveDayKey = todayKey
+        if !streak.activeWeekdays.contains(mon1) {
+            streak.activeWeekdays.append(mon1)
+        }
+        saveVault()
+    }
+
+    /// Detailed Per-Card Monthly (30-Day Dense!) Income & Expense Metrics — Powers 180° Flipped Card Back!
+    func accountMetrics(for accountId: UUID) -> AccountCardMetrics {
+        let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
-        let buckets: [CashflowBucket] = (0..<7).reversed().map { offset in
+        let monthStart = cal.date(byAdding: .day, value: -29, to: today) ?? today
+        let cardTxs = transactions.filter { $0.accountId == accountId }
+        let monthTxs = cardTxs.filter { $0.timestamp >= monthStart }
+        let inc = monthTxs.filter { $0.type == .income }.reduce(0) { $0 + $1.amount }
+        let exp = monthTxs.filter { $0.type == .expense }.reduce(0) { $0 + $1.amount }
+
+        let fmt = Self.dayMonthLabelFormatter
+        let buckets: [CashflowBucket] = (0..<30).reversed().map { offset in
             let day = cal.date(byAdding: .day, value: -offset, to: today) ?? today
             let nextDay = cal.date(byAdding: .day, value: 1, to: day) ?? day
-            let dayTxs = cardTxs.filter { $0.timestamp >= day && $0.timestamp < nextDay }
+            let dayTxs = monthTxs.filter { $0.timestamp >= day && $0.timestamp < nextDay }
             let dInc = dayTxs.filter { $0.type == .income }.reduce(0) { $0 + $1.amount }
             let dExp = dayTxs.filter { $0.type == .expense }.reduce(0) { $0 + $1.amount }
-            let label = offset == 0 ? "Hari" : String(fmt.string(from: day).prefix(3))
+            let label = offset == 0 ? "Hari ini" : fmt.string(from: day)
             return CashflowBucket(id: "\(accountId.uuidString)_\(offset)", label: label, income: dInc, expense: dExp)
         }
 
@@ -650,6 +731,7 @@ final class FraxStore: ObservableObject {
         let delta = type == .income ? amount : -amount
         accounts[idx].balance = max(0, accounts[idx].balance + delta)
         accounts[idx].lastSyncedAt = Date()
+        recordDailyStreakActivity(xpBonus: 25)
         saveVault()
     }
 
@@ -681,6 +763,7 @@ final class FraxStore: ObservableObject {
         accounts[fromIdx].balance = max(0, accounts[fromIdx].balance - amount)
         accounts[toIdx].balance += amount
         transactions.insert(FinanceTransaction(id: UUID(), accountId: fromId, title: "Transfer ke \(accounts[toIdx].institution)", merchant: accounts[toIdx].institution, amount: amount, type: .transfer, category: "Transfer", timestamp: date, source: .manual, rawNotification: nil), at: 0)
+        recordDailyStreakActivity(xpBonus: 15)
         saveVault()
     }
 
@@ -804,7 +887,8 @@ final class FraxStore: ObservableObject {
             subscriptions: subscriptions, categories: categories, assets: assets, goals: goals,
             budgets: budgets, debts: debts, installments: installments, faceIDEnabled: faceIDEnabled,
             pinEnabled: pinEnabled, autoDetectEnabled: autoDetectEnabled, hideBalances: hideBalances,
-            userProfile: userProfile, savedAt: Date(), processedMutasiHashes: Array(processedMutasiHashes.suffix(300))
+            userProfile: userProfile, profilePhotoData: profilePhotoData, streak: streak,
+            savedAt: Date(), processedMutasiHashes: Array(processedMutasiHashes.suffix(300))
         ))
     }
 

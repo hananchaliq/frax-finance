@@ -153,12 +153,30 @@ jobs:
           xcrun simctl io "$UDID" screenshot screenshots/ios-lock-screen.png
           xcrun simctl terminate "$UDID" com.frax.finance || true
 
-          # 17. Video 2 Searchable 2-Column 205-Design Kartu Gallery (Desain Frax + Semua Desain IDR)
+          # 17. Video 2 Exact Desain Kartu Gallery (Desain Frax + Semua Desain IDR + frax. Watermark)
           xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestWalletTab -UITestDesignGallery
           sleep 2
           xcrun simctl io "$UDID" screenshot screenshots/ios-design-gallery.png
+          xcrun simctl terminate "$UDID" com.frax.finance || true
 
-      - name: Upload 17 Real iOS Screenshots
+          # 18. Original TikTok-Style Animated Frax Streak & 6-Level Progression Sheet
+          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestStreak
+          sleep 2
+          xcrun simctl io "$UDID" screenshot screenshots/ios-streak.png
+          xcrun simctl terminate "$UDID" com.frax.finance || true
+
+          # 19. Unified Obsidian Split Kredit Sub-Tab
+          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestCreditSubTab
+          sleep 2
+          xcrun simctl io "$UDID" screenshot screenshots/ios-kredit.png
+          xcrun simctl terminate "$UDID" com.frax.finance || true
+
+          # 20. Unified Obsidian Split Kategori Sub-Tab
+          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestCategorySubTab
+          sleep 2
+          xcrun simctl io "$UDID" screenshot screenshots/ios-kategori.png
+
+      - name: Upload 20 Real iOS Screenshots
         uses: actions/upload-artifact@v4
         with:
           name: Frax-iOS-screenshots

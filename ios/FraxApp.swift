@@ -7,8 +7,19 @@ struct FraxApp: App {
     @StateObject private var store = FraxStore.shared
 
     init() {
-        // Bulletproof runtime font registration for Space Grotesk (Savvr signature fintech typeface)
-        let fontNames = ["SpaceGrotesk-Light", "SpaceGrotesk-Regular", "SpaceGrotesk-Medium", "SpaceGrotesk-SemiBold", "SpaceGrotesk-Bold"]
+        // Bulletproof runtime font registration for Aurora 3-Font Editorial Combo:
+        // Bricolage Grotesque (Display) + Plus Jakarta Sans (UI Body) + JetBrains Mono (Figures/Codes)
+        let fontNames = [
+            "BricolageGrotesque-SemiBold",
+            "BricolageGrotesque-Bold",
+            "BricolageGrotesque-ExtraBold",
+            "PlusJakartaSans-Regular",
+            "PlusJakartaSans-Medium",
+            "PlusJakartaSans-SemiBold",
+            "PlusJakartaSans-Bold",
+            "JetBrainsMono-Medium",
+            "JetBrainsMono-SemiBold"
+        ]
         for name in fontNames {
             if let url = Bundle.main.url(forResource: name, withExtension: "ttf") {
                 CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
@@ -26,8 +37,8 @@ struct FraxApp: App {
         }
     }
 
-    /// Deep-link receiver for iOS Shortcuts Email & Bank Notification Automations:
-    /// frax://ingest?source=email&text=BCA+Notifikasi+Transfer+Masuk+Rp+1.500.000,00
+    /// Privacy-First Deep-Link Receiver for iOS Shortcuts Email & Push Notification Automations:
+    /// frax://ingest?source=notif&text=BCA+Notifikasi+Transfer+Masuk+Rp+1.500.000,00
     private func handleIncomingDeepLink(_ url: URL) {
         guard url.scheme?.lowercased() == "frax",
               let comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
@@ -41,9 +52,7 @@ struct FraxApp: App {
             if let raw = rawText?.trimmingCharacters(in: .whitespacesAndNewlines),
                !raw.isEmpty,
                let parsed = EmailMutasiParser.parse(raw) {
-                let srcParam = items.first(where: { $0.name.lowercased() == "source" })?.value?.lowercased()
-                let source: TransactionSource = (srcParam == "email" || srcParam == "api") ? .apiSync : .autoDetect
-                store.ingestParsedMutasi(parsed, rawText: raw, source: source)
+                store.ingestParsedMutasi(parsed, rawText: raw, source: .autoDetect)
             }
         }
     }

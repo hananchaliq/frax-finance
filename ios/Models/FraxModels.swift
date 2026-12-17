@@ -89,13 +89,44 @@ func parseRupiahDigits(_ formatted: String) -> Double {
     return Double(digits) ?? 0
 }
 
-/// SAVVR-Matched Typography: Space Grotesk with aligned tabular numerals
+/// Aurora-Inspired Balanced 3-Font Typography Hierarchy (Zero Clash, Ultra-Light Bundle!):
+/// 1. Bricolage Grotesque -> Display Headlines, Greeting, Hero Balances, Brand Wordmark
+/// 2. Plus Jakarta Sans   -> Ultra-Clean UI Body, Labels, Chips, Forms & Lists
+/// 3. JetBrains Mono      -> Precision Tabular Card PANs, Badges, Ticker & Streak Counters
 enum FraxFont {
-    static func regular(_ size: CGFloat) -> Font { .custom("SpaceGrotesk-Regular", size: size) }
-    static func medium(_ size: CGFloat) -> Font { .custom("SpaceGrotesk-Medium", size: size) }
-    static func semiBold(_ size: CGFloat) -> Font { .custom("SpaceGroteskLight-SemiBold", size: size) }
-    static func bold(_ size: CGFloat) -> Font { .custom("SpaceGrotesk-Bold", size: size) }
-    static func extraBold(_ size: CGFloat) -> Font { .custom("SpaceGrotesk-Bold", size: size) }
+    static func displaySemi(_ size: CGFloat) -> Font { .custom("BricolageGrotesque-SemiBold", size: size) }
+    static func display(_ size: CGFloat) -> Font { .custom("BricolageGrotesque-Bold", size: size) }
+    static func displayHeavy(_ size: CGFloat) -> Font { .custom("BricolageGrotesque-ExtraBold", size: size) }
+
+    static func regular(_ size: CGFloat) -> Font { .custom("PlusJakartaSans-Regular", size: size) }
+    static func medium(_ size: CGFloat) -> Font { .custom("PlusJakartaSans-Medium", size: size) }
+    static func semiBold(_ size: CGFloat) -> Font { .custom("PlusJakartaSans-SemiBold", size: size) }
+    static func bold(_ size: CGFloat) -> Font { .custom("PlusJakartaSans-Bold", size: size) }
+    static func extraBold(_ size: CGFloat) -> Font { .custom("BricolageGrotesque-Bold", size: size) }
+
+    static func mono(_ size: CGFloat) -> Font { .custom("JetBrainsMono-Medium", size: size) }
+    static func monoBold(_ size: CGFloat) -> Font { .custom("JetBrainsMono-SemiBold", size: size) }
+}
+
+/// Daily Discipline Streak & Level Progression State (Persisted in Vault)
+struct FraxStreakData: Codable {
+    var currentStreak: Int
+    var longestStreak: Int
+    var totalCheckIns: Int
+    var xp: Int
+    var lastActiveDayKey: String
+    var activeWeekdays: [Int] // 1=Sen ... 7=Min
+
+    var tier: FraxStreakTier { FraxStreakTier.forDays(currentStreak) }
+
+    static let defaultInitial = FraxStreakData(
+        currentStreak: 1,
+        longestStreak: 1,
+        totalCheckIns: 1,
+        xp: 50,
+        lastActiveDayKey: "",
+        activeWeekdays: [1]
+    )
 }
 
 enum AccountType: String, Codable, CaseIterable {
@@ -260,11 +291,11 @@ enum TransactionType: String, Codable {
 }
 
 enum TransactionSource: String, Codable {
-    case autoDetect = "Auto-Detect"
+    case autoDetect = "Auto-Notif"
     case manual = "Manual"
     case voice = "Asisten Suara"
     case ocr = "Scan Nota"
-    case apiSync = "API Sync"
+    case apiSync = "Email Mutasi"
 }
 
 struct FinanceTransaction: Identifiable, Codable {
@@ -417,7 +448,22 @@ let ALL_ACCOUNT_PRESETS: [BankBrandPreset] = [
     BankBrandPreset(name: "UOB TMRW", type: .bank, startHex: "0F172A", endHex: "1D4ED8", badgeHex: "93C5FD", shortCode: "UOB", assetName: "bank_uob_official", networkBadge: "Mastercard", hasEmvChip: true),
     BankBrandPreset(name: "HSBC Premier", type: .bank, startHex: "0A0A0D", endHex: "991B1B", badgeHex: "F87171", shortCode: "HSBC", assetName: "bank_hsbc_official", networkBadge: "Mastercard", hasEmvChip: true),
 
-    // E-Wallet & RDN Resmi (11)
+    // Bank Daerah (BPD), Syariah & Digital Tambahan (Common Indonesian Banks!)
+    BankBrandPreset(name: "BCA Syariah", type: .bank, startHex: "0D1117", endHex: "2A2D34", badgeHex: "0052A3", shortCode: "BCAS", assetName: "v2_bca_syariah", networkBadge: "GPN", hasEmvChip: true),
+    BankBrandPreset(name: "Bank Aladin Syariah", type: .bank, startHex: "0B1F3A", endHex: "0D9488", badgeHex: "14B8A6", shortCode: "ALDN", assetName: "bank_aladin_official", networkBadge: "QRIS", hasEmvChip: true),
+    BankBrandPreset(name: "Hibank", type: .bank, startHex: "0A244D", endHex: "14B8A6", badgeHex: "0D9488", shortCode: "HIBK", assetName: "bank_hibank_official", networkBadge: "QRIS", hasEmvChip: true),
+    BankBrandPreset(name: "Bank Amar", type: .bank, startHex: "00296B", endHex: "0284C7", badgeHex: "38BDF8", shortCode: "AMAR", assetName: "bank_amar_official", networkBadge: "QRIS", hasEmvChip: true),
+    BankBrandPreset(name: "Bank BPD Bali", type: .bank, startHex: "064E3B", endHex: "D97706", badgeHex: "15803D", shortCode: "BALI", assetName: "bank_bali_official", networkBadge: "GPN", hasEmvChip: true),
+    BankBrandPreset(name: "Bank Sumut", type: .bank, startHex: "0B2545", endHex: "EA580C", badgeHex: "F97316", shortCode: "SMUT", assetName: "bank_sumut_official", networkBadge: "GPN", hasEmvChip: true),
+    BankBrandPreset(name: "Bank Nagari", type: .bank, startHex: "00296B", endHex: "0284C7", badgeHex: "0284C7", shortCode: "NGRI", assetName: "bank_nagari_official", networkBadge: "GPN", hasEmvChip: true),
+    BankBrandPreset(name: "Bank Sulselbar", type: .bank, startHex: "064E3B", endHex: "0284C7", badgeHex: "059669", shortCode: "SSBR", assetName: "bank_sulselbar_official", networkBadge: "GPN", hasEmvChip: true),
+    BankBrandPreset(name: "Bank Kalbar", type: .bank, startHex: "065F46", endHex: "10B981", badgeHex: "16A34A", shortCode: "KLBR", assetName: "bank_kalbar_official", networkBadge: "GPN", hasEmvChip: true),
+    BankBrandPreset(name: "Bank Papua", type: .bank, startHex: "0B2545", endHex: "1D4ED8", badgeHex: "EAB308", shortCode: "PPUA", assetName: "bank_papua_official", networkBadge: "GPN", hasEmvChip: true),
+    BankBrandPreset(name: "Bank Aceh Syariah", type: .bank, startHex: "064E3B", endHex: "15803D", badgeHex: "15803D", shortCode: "ACEH", assetName: "bank_aceh_official", networkBadge: "GPN", hasEmvChip: true),
+    BankBrandPreset(name: "Standard Chartered", type: .bank, startHex: "062E2E", endHex: "0284C7", badgeHex: "047857", shortCode: "SCB", assetName: "bank_sc_official", networkBadge: "VISA", hasEmvChip: true),
+    BankBrandPreset(name: "Citibank", type: .bank, startHex: "002D72", endHex: "DC2626", badgeHex: "003B70", shortCode: "CITI", assetName: "bank_citi_official", networkBadge: "Mastercard", hasEmvChip: true),
+
+    // E-Wallet, PayLater & RDN Resmi (18)
     BankBrandPreset(name: "gopay Plus", type: .ewallet, startHex: "024B7A", endHex: "00C2FF", badgeHex: "0088D1", shortCode: "gp", assetName: "card_gopay_plus", networkBadge: "QRIS", hasEmvChip: true),
     BankBrandPreset(name: "OVO Premier", type: .ewallet, startHex: "210B4A", endHex: "7C3AED", badgeHex: "4C1D95", shortCode: "OVO", assetName: "card_ovo_premier", networkBadge: "QRIS", hasEmvChip: true),
     BankBrandPreset(name: "DANA Premium", type: .ewallet, startHex: "073B75", endHex: "38BDF8", badgeHex: "0284C7", shortCode: "DANA", assetName: "card_dana_premium", networkBadge: "QRIS", hasEmvChip: true),
@@ -426,9 +472,17 @@ let ALL_ACCOUNT_PRESETS: [BankBrandPreset] = [
     BankBrandPreset(name: "AstraPay", type: .ewallet, startHex: "0F295C", endHex: "3B82F6", badgeHex: "1D4ED8", shortCode: "AST", assetName: "card_astrapay", networkBadge: "QRIS", hasEmvChip: true),
     BankBrandPreset(name: "iSaku", type: .ewallet, startHex: "00296B", endHex: "0284C7", badgeHex: "FACC15", shortCode: "iSku", assetName: "bank_isaku_official", networkBadge: "QRIS", hasEmvChip: true),
     BankBrandPreset(name: "Sakuku BCA", type: .ewallet, startHex: "041E42", endHex: "0EA5E9", badgeHex: "7DD3FC", shortCode: "SKU", assetName: "bank_sakuku_official", networkBadge: "QRIS", hasEmvChip: true),
+    BankBrandPreset(name: "DOKU Wallet", type: .ewallet, startHex: "7F1D1D", endHex: "DC2626", badgeHex: "DC2626", shortCode: "DOKU", assetName: "bank_doku_official", networkBadge: "QRIS", hasEmvChip: true),
+    BankBrandPreset(name: "Flip", type: .ewallet, startHex: "9A3412", endHex: "F97316", badgeHex: "F97316", shortCode: "FLIP", assetName: "bank_flip_official", networkBadge: "QRIS", hasEmvChip: true),
+    BankBrandPreset(name: "Kredivo", type: .ewallet, startHex: "9A3412", endHex: "FB923C", badgeHex: "EA580C", shortCode: "KRD", assetName: "v2_kredivo", networkBadge: "QRIS", hasEmvChip: false),
+    BankBrandPreset(name: "SPayLater", type: .ewallet, startHex: "6B1D0E", endHex: "EA580C", badgeHex: "EE4D2D", shortCode: "SPL", assetName: "v2_spaylater", networkBadge: "QRIS", hasEmvChip: false),
+    BankBrandPreset(name: "Akulaku", type: .ewallet, startHex: "7F091A", endHex: "DC2626", badgeHex: "B91C1C", shortCode: "AKL", assetName: "v2_akulaku", networkBadge: "QRIS", hasEmvChip: false),
     BankBrandPreset(name: "Bibit RDN", type: .ewallet, startHex: "064E3B", endHex: "10B981", badgeHex: "6EE7B7", shortCode: "BBT", assetName: "bank_bibit_official", networkBadge: "RDN", hasEmvChip: true),
     BankBrandPreset(name: "Stockbit RDN", type: .ewallet, startHex: "065F46", endHex: "16A34A", badgeHex: "A7F3D0", shortCode: "STKB", assetName: "bank_stockbit_official", networkBadge: "RDN", hasEmvChip: true),
+    BankBrandPreset(name: "Pluang", type: .ewallet, startHex: "1E1B4B", endHex: "3B82F6", badgeHex: "2563EB", shortCode: "PLG", assetName: "v2_pluang", networkBadge: "RDN", hasEmvChip: false),
+    BankBrandPreset(name: "Ajaib RDN", type: .ewallet, startHex: "00296B", endHex: "2563EB", badgeHex: "2563EB", shortCode: "AJB", assetName: "bank_ajaib_official", networkBadge: "RDN", hasEmvChip: false),
     BankBrandPreset(name: "Wise Multi-Currency", type: .ewallet, startHex: "0E2914", endHex: "65A30D", badgeHex: "D9F99D", shortCode: "WISE", assetName: "bank_wise_official", networkBadge: "VISA", hasEmvChip: true),
+    BankBrandPreset(name: "PayPal", type: .ewallet, startHex: "001C64", endHex: "0070BA", badgeHex: "0070BA", shortCode: "PP", assetName: "bank_paypal_official", networkBadge: "VISA", hasEmvChip: false),
 
     // e-Money (5)
     BankBrandPreset(name: "Mandiri e-money", type: .emoney, startHex: "4A1D08", endHex: "F59E0B", badgeHex: "1E3A8A", shortCode: "e-mny", assetName: "card_mandiri_emoney", networkBadge: "NFC", hasEmvChip: true),

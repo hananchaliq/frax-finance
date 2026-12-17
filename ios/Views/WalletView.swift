@@ -1,20 +1,26 @@
 import SwiftUI
 
-/// Frax v14.0 Dompet — Video 1 Exact Split-Stage Architecture (30% Deep Obsidian Card Stage + 60% Pure White Aktivitas Sheet!)
-/// - Tight stacked cards in the Obsidian top stage: tap ANY peeking back card strip to promote it instantly!
-/// - Tap the active front card -> silky in-place 180° 3D flip revealing live finger-scrubbable balance trend chart!
-/// - Tiny discreet pencil icon on the card corner enters Edit Mode directly (zero modal clutter!)
-/// - Bottom Pure White Rounded Sheet shows live filtered `Aktivitas <Selected Bank>` + 4 circular quick actions!
+/// Frax v15.0 Unified Dompet · Kredit · Kategori Split-Stage Experience!
+/// - ALL 3 Sub-Tabs (`Dompet`, `Kredit`, `Kategori`) stay inside the cohesive Obsidian Top Stage + Pure White Sheet architecture!
+/// - Interactive Swipe-to-Cycle Cards: swipe the front card RIGHT (or left) to send it smoothly behind the stack!
+/// - Tap front card -> in-place 180° flip revealing DENSE 30-day monthly finger-scrubbable trend chart!
+/// - Tap any peeking card slit -> promotes it smoothly to the front!
 struct WalletView: View {
     @EnvironmentObject var store: FraxStore
     var initialSubTab: Int = 0
     @Binding var isCardPopupOpen: Bool
     var onOpenCalendar: () -> Void
     var onOpenLaporan: () -> Void = {}
+    var onOpenSettings: () -> Void = {}
 
-    @State private var subTab: Int = 0 // 0=Dompet, 1=Kartu Kredit, 2=Kategori
+    @State private var subTab: Int = 0 // 0=Dompet, 1=Kredit, 2=Kategori
     @State private var selectedCardId: UUID?
+    @State private var selectedCreditId: UUID?
     @State private var isCardFlipped: Bool = false
+    @State private var cardDragX: CGFloat = 0
+    @State private var creditDragX: CGFloat = 0
+    @State private var catFilterKind: TransactionType = .expense
+
     @State private var editingAccount: WalletAccount?
     @State private var customizingAccount: WalletAccount?
     @State private var selectedTx: FinanceTransaction?
@@ -34,33 +40,105 @@ struct WalletView: View {
         return store.accounts.first
     }
 
-    /// Reordered visual deck: non-selected cards stack tightly behind, active selected card sits cleanly in front!
     private var orderedDeck: [WalletAccount] {
         guard let active = activeAccount else { return [] }
         let others = store.accounts.filter { $0.id != active.id }
         return others + [active]
     }
 
-    private var userInitial: String {
-        let name = (store.currentUser?.displayName ?? "F").trimmingCharacters(in: .whitespacesAndNewlines)
-        return String((name.first ?? "F")).uppercased()
+    private var activeCreditCard: CreditCardAccount? {
+        if let id = selectedCreditId, let found = store.creditCards.first(where: { $0.id == id }) {
+            return found
+        }
+        return store.creditCards.first
+    }
+
+    private var orderedCreditDeck: [CreditCardAccount] {
+        guard let active = activeCreditCard else { return [] }
+        let others = store.creditCards.filter { $0.id != active.id }
+        return others + [active]
     }
 
     var body: some View {
         ZStack(alignment: .top) {
-            Color(hex: "0E1015").ignoresSafeArea()
+            Color(hex: "0C0E13").ignoresSafeArea()
 
-            if subTab == 0 {
-                dompetSplitStage
-            } else {
-                secondarySubTabsView
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 0) {
+                    // UNIFIED OBSIDIAN TOP HEADER BAR (Shared seamlessly across Dompet · Kredit · Kategori!)
+                    HStack(spacing: 8) {
+                        Button(action: onOpenSettings) {
+                            FraxProfileAvatarView(
+                                displayName: store.currentUser?.displayName ?? "F",
+                                photoData: store.profilePhotoData,
+                                size: 34,
+                                showGoldRing: true
+                            )
+                        }
+                        .buttonStyle(FraxTactileButtonStyle())
+
+                        // Crisp 3-Way Pill Switcher (Dompet · Kredit · Kategori)
+                        HStack(spacing: 2) {
+                            subTabPill("Dompet", idx: 0)
+                            subTabPill("Kredit", idx: 1)
+                            subTabPill("Kategori", idx: 2)
+                        }
+                        .padding(3)
+                        .background(Color.white.opacity(0.08), in: Capsule())
+
+                        Spacer(minLength: 4)
+
+                        if subTab == 0 {
+                            Button {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                showKelolaDompet = true
+                            } label: {
+                                Image(systemName: "slider.horizontal.3")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 34, height: 34)
+                                    .background(Color.white.opacity(0.09), in: Circle())
+                            }
+                            .buttonStyle(FraxTactileButtonStyle())
+                            .accessibilityLabel("Kelola Dompet")
+                        }
+
+                        Button {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            if subTab == 0 { showAddAccount = true }
+                            else if subTab == 1 { showAddCreditCard = true }
+                            else { showAddCategory = true }
+                        } label: {
+                            Image(systemName: "plus")
+                                .font(.system(size: 13.5, weight: .bold))
+                                .foregroundStyle(FraxTheme.obsidian)
+                                .frame(width: 34, height: 34)
+                                .background(FraxTheme.goldLight, in: Circle())
+                        }
+                        .buttonStyle(FraxTactileButtonStyle())
+                        .accessibilityLabel("Tambah")
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.top, 8)
+                    .padding(.bottom, 12)
+
+                    // COHESIVE SPLIT-STAGE BODY FOR ALL 3 SUB-TABS!
+                    switch subTab {
+                    case 0:
+                        dompetStageBody
+                    case 1:
+                        kreditStageBody
+                    default:
+                        kategoriStageBody
+                    }
+                }
             }
         }
         .onAppear {
             subTab = initialSubTab
-            if selectedCardId == nil {
-                selectedCardId = store.accounts.first?.id
-            }
+            if selectedCardId == nil { selectedCardId = store.accounts.first?.id }
+            if selectedCreditId == nil { selectedCreditId = store.creditCards.first?.id }
+
             let args = ProcessInfo.processInfo.arguments
             if args.contains("-UITestAddCard") || args.contains("-UITestDesignGallery") {
                 showAddAccount = true
@@ -103,298 +181,670 @@ struct WalletView: View {
         .alert("Tambah Kategori Baru", isPresented: $showAddCategory) {
             TextField("Nama kategori (cth: Olahraga)", text: $newCatName)
             Button("Simpan") {
-                store.addCategory(name: newCatName, sfSymbol: symbolForCategory(newCatName), kind: .expense)
+                store.addCategory(name: newCatName, sfSymbol: symbolForCategory(newCatName), kind: catFilterKind)
                 newCatName = ""
             }
             Button("Batal", role: .cancel) {}
         }
     }
 
-    // MARK: - Sub-Tab 0: Video 1 Iconic Split Two-Tone Dompet (Obsidian Card Stage + Pure White Aktivitas Sheet!)
-    private var dompetSplitStage: some View {
+    // MARK: - SUB-TAB 0: DOMPET (Interactive Swipe-to-Back Deck + Tap 180° Monthly Scrub Chart!)
+    private var dompetStageBody: some View {
         let deck = orderedDeck
         let slitStep: CGFloat = 34
-        let stackHeight: CGFloat = FRAX_CARD_HEIGHT + CGFloat(max(0, deck.count - 1)) * slitStep + 6
+        let stackHeight: CGFloat = FRAX_CARD_HEIGHT + CGFloat(max(0, deck.count - 1)) * slitStep + 8
         let includedCount = store.accounts.filter(\.isIncludedInTotal).count
 
-        return ScrollView(showsIndicators: false) {
-            VStack(spacing: 0) {
-                // TOP 30% DEEP OBSIDIAN CARD STAGE
-                VStack(alignment: .leading, spacing: 14) {
-                    // Header Bar: Avatar + Kelola Sliders + "+ Tambah" Pill (Exact Video 1 00:03!)
-                    HStack(spacing: 10) {
-                        Text(userInitial)
-                            .font(FraxFont.bold(15))
-                            .foregroundStyle(FraxTheme.obsidian)
-                            .frame(width: 34, height: 34)
-                            .background(FraxTheme.goldLight, in: Circle())
-
-                        // Subtle Sub-Tab Switcher (Dompet · Kredit · Kategori)
-                        HStack(spacing: 2) {
-                            subTabPill("Dompet", idx: 0)
-                            subTabPill("Kredit", idx: 1)
+        return VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        showKelolaDompet = true
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text("\(includedCount) dompet · total saldo")
+                                .font(FraxFont.medium(12.5))
+                                .foregroundStyle(Color.white.opacity(0.56))
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .foregroundStyle(Color.white.opacity(0.45))
                         }
-                        .padding(3)
-                        .background(Color.white.opacity(0.08), in: Capsule())
-
-                        Spacer()
-
-                        Button {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            showKelolaDompet = true
-                        } label: {
-                            Image(systemName: "slider.horizontal.3")
-                                .font(.system(size: 14.5, weight: .semibold))
-                                .foregroundStyle(FraxTheme.darkInkPrimary)
-                                .frame(width: 36, height: 36)
-                                .background(Color.white.opacity(0.09), in: Circle())
-                        }
-                        .buttonStyle(FraxTactileButtonStyle())
-                        .accessibilityLabel("Kelola Dompet")
-
-                        Button {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            showAddAccount = true
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "plus")
-                                    .font(.system(size: 12, weight: .bold))
-                                Text("Tambah")
-                                    .font(FraxFont.semiBold(12.5))
-                            }
-                            .foregroundStyle(FraxTheme.darkInkPrimary)
-                            .padding(.horizontal, 13)
-                            .padding(.vertical, 8.5)
-                            .background(Color.white.opacity(0.09), in: Capsule())
-                        }
-                        .buttonStyle(FraxTactileButtonStyle())
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.top, 6)
+                    .buttonStyle(.plain)
 
-                    // Split-Tone Wallet Total ("4 dompet · total saldo" + "Rp31.550" bright + ".000" muted!)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Button {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            showKelolaDompet = true
-                        } label: {
-                            HStack(spacing: 5) {
-                                Text("\(includedCount) dompet · total saldo")
-                                    .font(FraxFont.medium(12.5))
-                                    .foregroundStyle(Color.white.opacity(0.56))
-                                Image(systemName: "chevron.down")
-                                    .font(.system(size: 9.5, weight: .semibold))
-                                    .foregroundStyle(Color.white.opacity(0.45))
-                            }
-                        }
-                        .buttonStyle(.plain)
-
-                        FraxSplitBalanceText(
-                            amount: store.totalBalance,
-                            masked: store.hideBalances,
-                            size: 32
-                        )
-                    }
-                    .padding(.horizontal, 18)
-
-                    // TIGHT STACKED CARD DECK + IN-PLACE 180° FLIP TO INTERACTIVE SCRUB-GRAPH!
-                    if !deck.isEmpty {
-                        ZStack(alignment: .top) {
-                            ForEach(Array(deck.enumerated()), id: \.element.id) { index, acc in
-                                let isFront = (index == deck.count - 1)
-                                let depthFromFront = CGFloat(deck.count - 1 - index)
-                                let cardScale = max(0.92, 1.0 - depthFromFront * 0.024)
-
-                                if isFront {
-                                    // ACTIVE FRONT CARD — Tap to flip 180° IN-PLACE to live scrub-graph back!
-                                    let metrics = store.accountMetrics(for: acc.id)
-                                    ZStack {
-                                        CardTemplateView(
-                                            institution: acc.institution,
-                                            label: acc.name,
-                                            last4: acc.last4,
-                                            type: acc.type,
-                                            finish: acc.finish,
-                                            balance: acc.balance,
-                                            assetName: acc.assetName,
-                                            networkBadge: acc.networkBadge,
-                                            hasEmvChip: acc.hasEmvChip,
-                                            customImageData: acc.customImageData,
-                                            masked: store.hideBalances,
-                                            cardHeight: FRAX_CARD_HEIGHT,
-                                            onEditCard: { editingAccount = acc }
-                                        )
-                                        .opacity(isCardFlipped ? 0 : 1)
-                                        .allowsHitTesting(!isCardFlipped)
-
-                                        CardBackAnalyticsView(
-                                            account: acc,
-                                            metrics: metrics,
-                                            masked: store.hideBalances,
-                                            cardHeight: FRAX_CARD_HEIGHT,
-                                            onEditCard: { editingAccount = acc }
-                                        )
-                                        .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
-                                        .opacity(isCardFlipped ? 1 : 0)
-                                        .allowsHitTesting(isCardFlipped)
-                                    }
-                                    .frame(height: FRAX_CARD_HEIGHT)
-                                    .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                                    .rotation3DEffect(.degrees(isCardFlipped ? 180 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.48)
-                                    .onTapGesture {
-                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                        withAnimation(.spring(response: 0.44, dampingFraction: 0.84)) {
-                                            isCardFlipped.toggle()
-                                        }
-                                    }
-                                    .padding(.top, CGFloat(index) * slitStep)
-                                    .zIndex(Double(index))
-                                } else {
-                                    // TIGHT PEEKING BACK CARD — Tap strip to immediately promote to front!
-                                    Button {
-                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                        withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
-                                            isCardFlipped = false
-                                            selectedCardId = acc.id
-                                        }
-                                    } label: {
-                                        CardTemplateView(
-                                            institution: acc.institution,
-                                            label: acc.name,
-                                            last4: acc.last4,
-                                            type: acc.type,
-                                            finish: acc.finish,
-                                            balance: acc.balance,
-                                            assetName: acc.assetName,
-                                            networkBadge: acc.networkBadge,
-                                            hasEmvChip: acc.hasEmvChip,
-                                            customImageData: acc.customImageData,
-                                            masked: store.hideBalances,
-                                            cardHeight: FRAX_CARD_HEIGHT
-                                        )
-                                        .scaleEffect(cardScale, anchor: .top)
-                                        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .padding(.top, CGFloat(index) * slitStep)
-                                    .zIndex(Double(index))
-                                }
-                            }
-                        }
-                        .frame(height: stackHeight, alignment: .top)
-                        .padding(.horizontal, 18)
-                    } else {
-                        Button { showAddAccount = true } label: {
-                            VStack(spacing: 8) {
-                                Image(systemName: "plus.circle.fill")
-                                    .font(.system(size: 26))
-                                    .foregroundStyle(FraxTheme.goldLight)
-                                Text("Tambah kartu pertamamu")
-                                    .font(FraxFont.semiBold(14))
-                                    .foregroundStyle(FraxTheme.darkInkPrimary)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 160)
-                            .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.12), style: StrokeStyle(lineWidth: 1, dash: [5, 5])))
-                        }
-                        .buttonStyle(FraxTactileButtonStyle())
-                        .padding(.horizontal, 18)
-                    }
+                    FraxSplitBalanceText(amount: store.totalBalance, masked: store.hideBalances, size: 33)
                 }
-                .padding(.bottom, 16)
+                .padding(.horizontal, 18)
 
-                // BOTTOM 60% PURE WHITE ROUNDED SHEET ("Aktivitas <Active Bank>" — Exact Video 1 00:03!)
-                if let active = activeAccount {
-                    let cardTxs = store.transactions.filter { $0.accountId == active.id }
-                    VStack(alignment: .leading, spacing: 16) {
-                        Capsule()
-                            .fill(Color.black.opacity(0.12))
-                            .frame(width: 36, height: 4)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 10)
+                if !deck.isEmpty {
+                    ZStack(alignment: .top) {
+                        ForEach(Array(deck.enumerated()), id: \.element.id) { index, acc in
+                            let isFront = (index == deck.count - 1)
+                            let depthFromFront = CGFloat(deck.count - 1 - index)
+                            let cardScale = max(0.92, 1.0 - depthFromFront * 0.024)
 
-                        HStack {
-                            Text("Aktivitas \(active.institution)")
-                                .font(FraxFont.bold(16))
-                                .foregroundStyle(FraxTheme.inkPrimary)
-                                .lineLimit(1)
-                            Spacer()
-                            Button {
-                                editingAccount = active
-                            } label: {
-                                Text("Edit kartu")
-                                    .font(FraxFont.medium(12.5))
-                                    .foregroundStyle(FraxTheme.goldDeep)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .padding(.horizontal, 20)
+                            if isFront {
+                                let metrics = store.accountMetrics(for: acc.id)
+                                ZStack {
+                                    CardTemplateView(
+                                        institution: acc.institution,
+                                        label: acc.name,
+                                        last4: acc.last4,
+                                        type: acc.type,
+                                        finish: acc.finish,
+                                        balance: acc.balance,
+                                        assetName: acc.assetName,
+                                        networkBadge: acc.networkBadge,
+                                        hasEmvChip: acc.hasEmvChip,
+                                        customImageData: acc.customImageData,
+                                        masked: store.hideBalances,
+                                        cardHeight: FRAX_CARD_HEIGHT,
+                                        sheenOffset: cardDragX * 0.45,
+                                        onEditCard: { editingAccount = acc }
+                                    )
+                                    .opacity(isCardFlipped ? 0 : 1)
+                                    .allowsHitTesting(!isCardFlipped)
 
-                        // 4 Crisp Circular Quick Actions (Exact Video 1 00:03: Catat · Transfer · Rutin · Analitik!)
-                        HStack(spacing: 0) {
-                            walletCircleAction(icon: "plus", title: "Catat", isGold: true) { showQuickEntry = true }
-                            walletCircleAction(icon: "arrow.left.arrow.right", title: "Transfer", isGold: false) { showQuickEntry = true }
-                            walletCircleAction(icon: "arrow.triangle.2.circlepath", title: "Rutin", isGold: false) { onOpenCalendar() }
-                            walletCircleAction(icon: "chart.bar.xaxis", title: "Analitik", isGold: false) { onOpenLaporan() }
-                        }
-                        .padding(.horizontal, 12)
-
-                        Divider().background(FraxTheme.hairline).padding(.horizontal, 20)
-
-                        if cardTxs.isEmpty {
-                            VStack(spacing: 6) {
-                                Text("Belum ada aktivitas")
-                                    .font(FraxFont.semiBold(14.5))
-                                    .foregroundStyle(FraxTheme.inkPrimary)
-                                Text("Transaksi \(active.institution) akan muncul otomatis di sini.")
-                                    .font(FraxFont.regular(12.5))
-                                    .foregroundStyle(FraxTheme.inkSecondary)
-                                    .multilineTextAlignment(.center)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 28)
-                            .padding(.horizontal, 24)
-                        } else {
-                            LazyVStack(spacing: 0) {
-                                ForEach(Array(cardTxs.prefix(10).enumerated()), id: \.element.id) { idx, tx in
-                                    Button {
-                                        selectedTx = tx
-                                    } label: {
-                                        cardTxRow(tx)
-                                    }
-                                    .buttonStyle(.plain)
-
-                                    if idx < min(10, cardTxs.count) - 1 {
-                                        Divider().background(FraxTheme.hairline).padding(.leading, 68)
+                                    CardBackAnalyticsView(
+                                        account: acc,
+                                        metrics: metrics,
+                                        masked: store.hideBalances,
+                                        cardHeight: FRAX_CARD_HEIGHT,
+                                        onEditCard: { editingAccount = acc }
+                                    )
+                                    .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
+                                    .opacity(isCardFlipped ? 1 : 0)
+                                    .allowsHitTesting(isCardFlipped)
+                                }
+                                .frame(height: FRAX_CARD_HEIGHT)
+                                .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                                .rotation3DEffect(.degrees(isCardFlipped ? 180 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.48)
+                                .offset(x: isCardFlipped ? 0 : cardDragX)
+                                .rotationEffect(.degrees(isCardFlipped ? 0 : Double(cardDragX) / 26.0))
+                                .scaleEffect(isCardFlipped ? 1.0 : max(0.94, 1.0 - abs(cardDragX) / 1400.0))
+                                .onTapGesture {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    withAnimation(.spring(response: 0.44, dampingFraction: 0.84)) {
+                                        isCardFlipped.toggle()
                                     }
                                 }
+                                // INTERACTIVE SWIPE-TO-CYCLE: Drag front card right (or left) -> sends it smoothly to back of stack!
+                                .simultaneousGesture(
+                                    DragGesture(minimumDistance: 16)
+                                        .onChanged { val in
+                                            guard !isCardFlipped, store.accounts.count > 1 else { return }
+                                            if abs(val.translation.width) > abs(val.translation.height) * 1.15 {
+                                                cardDragX = val.translation.width
+                                            }
+                                        }
+                                        .onEnded { val in
+                                            guard !isCardFlipped, store.accounts.count > 1 else {
+                                                withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { cardDragX = 0 }
+                                                return
+                                            }
+                                            if abs(val.translation.width) > 72 || abs(val.predictedEndTranslation.width) > 150 {
+                                                let dir: CGFloat = val.translation.width >= 0 ? 1 : -1
+                                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                                withAnimation(.easeIn(duration: 0.14)) {
+                                                    cardDragX = dir * 220
+                                                }
+                                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.13) {
+                                                    withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
+                                                        cycleActiveWalletCard(forward: dir > 0)
+                                                        cardDragX = 0
+                                                    }
+                                                }
+                                            } else {
+                                                withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
+                                                    cardDragX = 0
+                                                }
+                                            }
+                                        }
+                                )
+                                .padding(.top, CGFloat(index) * slitStep)
+                                .zIndex(Double(index))
+                            } else {
+                                Button {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+                                        isCardFlipped = false
+                                        selectedCardId = acc.id
+                                    }
+                                } label: {
+                                    CardTemplateView(
+                                        institution: acc.institution,
+                                        label: acc.name,
+                                        last4: acc.last4,
+                                        type: acc.type,
+                                        finish: acc.finish,
+                                        balance: acc.balance,
+                                        assetName: acc.assetName,
+                                        networkBadge: acc.networkBadge,
+                                        hasEmvChip: acc.hasEmvChip,
+                                        customImageData: acc.customImageData,
+                                        masked: store.hideBalances,
+                                        cardHeight: FRAX_CARD_HEIGHT
+                                    )
+                                    .scaleEffect(cardScale, anchor: .top)
+                                    .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                                }
+                                .buttonStyle(.plain)
+                                .padding(.top, CGFloat(index) * slitStep)
+                                .zIndex(Double(index))
                             }
-                            .padding(.horizontal, 6)
                         }
                     }
-                    .padding(.bottom, 118)
-                    .frame(maxWidth: .infinity, minHeight: 340, alignment: .top)
-                    .background(
-                        Color.white
-                            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 28, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 28, style: .continuous))
-                    )
+                    .frame(height: stackHeight, alignment: .top)
+                    .padding(.horizontal, 18)
+                } else {
+                    emptyWalletPrompt(title: "Tambah kartu pertamamu") { showAddAccount = true }
                 }
             }
+            .padding(.bottom, 16)
+
+            // PURE WHITE AKTIVITAS BOTTOM SHEET
+            if let active = activeAccount {
+                let cardTxs = store.transactions.filter { $0.accountId == active.id }
+                VStack(alignment: .leading, spacing: 16) {
+                    sheetGrabber
+
+                    HStack {
+                        Text("Aktivitas \(active.institution)")
+                            .font(FraxFont.displaySemi(16.5))
+                            .foregroundStyle(FraxTheme.inkPrimary)
+                            .lineLimit(1)
+                        Spacer()
+                        Button {
+                            editingAccount = active
+                        } label: {
+                            Text("Edit kartu")
+                                .font(FraxFont.semiBold(12.5))
+                                .foregroundStyle(FraxTheme.goldDeep)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 20)
+
+                    HStack(spacing: 0) {
+                        walletCircleAction(icon: "plus", title: "Catat", isGold: true) { showQuickEntry = true }
+                        walletCircleAction(icon: "arrow.left.arrow.right", title: "Transfer", isGold: false) { showQuickEntry = true }
+                        walletCircleAction(icon: "arrow.triangle.2.circlepath", title: "Rutin", isGold: false) { onOpenCalendar() }
+                        walletCircleAction(icon: "chart.bar.xaxis", title: "Analitik", isGold: false) { onOpenLaporan() }
+                    }
+                    .padding(.horizontal, 12)
+
+                    Divider().background(FraxTheme.hairline).padding(.horizontal, 20)
+
+                    if cardTxs.isEmpty {
+                        VStack(spacing: 6) {
+                            Text("Belum ada aktivitas")
+                                .font(FraxFont.semiBold(14.5))
+                                .foregroundStyle(FraxTheme.inkPrimary)
+                            Text("Geser kartu ke kanan untuk ganti kartu, atau ketuk kartu untuk lihat grafik 30 hari.")
+                                .font(FraxFont.regular(12.5))
+                                .foregroundStyle(FraxTheme.inkSecondary)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 28)
+                        .padding(.horizontal, 24)
+                    } else {
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(cardTxs.prefix(12).enumerated()), id: \.element.id) { idx, tx in
+                                Button { selectedTx = tx } label: { cardTxRow(tx) }
+                                    .buttonStyle(.plain)
+                                if idx < min(12, cardTxs.count) - 1 {
+                                    Divider().background(FraxTheme.hairline).padding(.leading, 68)
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 6)
+                    }
+                }
+                .padding(.bottom, 118)
+                .frame(maxWidth: .infinity, minHeight: 340, alignment: .top)
+                .background(pureWhiteBottomSheetBg)
+            }
         }
+    }
+
+    // MARK: - SUB-TAB 1: KREDIT (Cohesive Obsidian Credit-Card Stage + Pure White Tagihan Sheet!)
+    private var kreditStageBody: some View {
+        let deck = orderedCreditDeck
+        let slitStep: CGFloat = 34
+        let stackHeight: CGFloat = FRAX_CARD_HEIGHT + CGFloat(max(0, deck.count - 1)) * slitStep + 8
+        let usedRatio = store.totalCreditLimit > 0 ? min(1.0, store.totalCreditUsed / store.totalCreditLimit) : 0
+
+        return VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
+                // Total Credit Used & Utilization Bar
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("\(store.creditCards.count) kartu kredit · terpakai")
+                            .font(FraxFont.medium(12.5))
+                            .foregroundStyle(Color.white.opacity(0.56))
+                        Spacer()
+                        Text("Limit \(formatCompactIDR(store.totalCreditLimit, masked: store.hideBalances))")
+                            .font(FraxFont.mono(11))
+                            .foregroundStyle(FraxTheme.goldLight)
+                    }
+
+                    FraxSplitBalanceText(amount: store.totalCreditUsed, masked: store.hideBalances, size: 32)
+
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.white.opacity(0.12))
+                            Capsule()
+                                .fill(usedRatio > 0.7 ? FraxTheme.coralBright : FraxTheme.goldLight)
+                                .frame(width: max(10, geo.size.width * usedRatio))
+                        }
+                    }
+                    .frame(height: 5)
+                }
+                .padding(.horizontal, 18)
+
+                // Interactive Stacked & Swipeable Credit Card Deck!
+                if !deck.isEmpty {
+                    ZStack(alignment: .top) {
+                        ForEach(Array(deck.enumerated()), id: \.element.id) { index, cc in
+                            let isFront = (index == deck.count - 1)
+                            let depthFromFront = CGFloat(deck.count - 1 - index)
+                            let cardScale = max(0.92, 1.0 - depthFromFront * 0.024)
+
+                            creditCardVisual(cc)
+                                .scaleEffect(isFront ? 1.0 : cardScale, anchor: .top)
+                                .offset(x: isFront ? creditDragX : 0)
+                                .rotationEffect(.degrees(isFront ? Double(creditDragX) / 26.0 : 0))
+                                .onTapGesture {
+                                    if !isFront {
+                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                        withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+                                            selectedCreditId = cc.id
+                                        }
+                                    }
+                                }
+                                .simultaneousGesture(
+                                    DragGesture(minimumDistance: 16)
+                                        .onChanged { val in
+                                            guard isFront, store.creditCards.count > 1 else { return }
+                                            if abs(val.translation.width) > abs(val.translation.height) * 1.15 {
+                                                creditDragX = val.translation.width
+                                            }
+                                        }
+                                        .onEnded { val in
+                                            guard isFront, store.creditCards.count > 1 else {
+                                                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { creditDragX = 0 }
+                                                return
+                                            }
+                                            if abs(val.translation.width) > 72 {
+                                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                                withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+                                                    cycleActiveCreditCard()
+                                                    creditDragX = 0
+                                                }
+                                            } else {
+                                                withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) { creditDragX = 0 }
+                                            }
+                                        }
+                                )
+                                .padding(.top, CGFloat(index) * slitStep)
+                                .zIndex(Double(index))
+                        }
+                    }
+                    .frame(height: stackHeight, alignment: .top)
+                    .padding(.horizontal, 18)
+                } else {
+                    emptyWalletPrompt(title: "Tambah kartu kredit pertamamu") { showAddCreditCard = true }
+                }
+            }
+            .padding(.bottom, 16)
+
+            // PURE WHITE TAGIHAN KREDIT BOTTOM SHEET
+            VStack(alignment: .leading, spacing: 16) {
+                sheetGrabber
+
+                if let active = activeCreditCard {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Tagihan \(active.cardTitle)")
+                                .font(FraxFont.displaySemi(16.5))
+                                .foregroundStyle(FraxTheme.inkPrimary)
+                            Text("Jatuh tempo \(active.dueInDays) hari lagi · Sisa limit \(formatCompactIDR(max(0, active.creditLimit - active.usedAmount)))")
+                                .font(FraxFont.regular(12))
+                                .foregroundStyle(FraxTheme.inkSecondary)
+                        }
+                        Spacer()
+                    }
+                    .padding(.horizontal, 20)
+
+                    HStack(spacing: 0) {
+                        walletCircleAction(icon: "checkmark.circle.fill", title: "Bayar", isGold: true) {
+                            payAmountText = formatLiveRupiahInput(String(Int(active.usedAmount)))
+                            payingCreditCard = active
+                        }
+                        walletCircleAction(icon: "plus", title: "Tambah CC", isGold: false) { showAddCreditCard = true }
+                        walletCircleAction(icon: "calendar", title: "Jadwal", isGold: false) { onOpenCalendar() }
+                        walletCircleAction(icon: "chart.bar.xaxis", title: "Analitik", isGold: false) { onOpenLaporan() }
+                    }
+                    .padding(.horizontal, 12)
+
+                    Divider().background(FraxTheme.hairline).padding(.horizontal, 20)
+
+                    // All Credit Cards Breakdown Rows
+                    VStack(spacing: 10) {
+                        ForEach(store.creditCards) { cc in
+                            let util = cc.creditLimit > 0 ? Int((cc.usedAmount / cc.creditLimit) * 100) : 0
+                            HStack(spacing: 12) {
+                                FraxOfficialBankLogoView(institution: cc.cardTitle, shortCode: String(cc.bankLabel.prefix(3)), tintHex: "12141A", size: 38, cornerRadius: 11)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(cc.cardTitle) ••\(cc.last4)")
+                                        .font(FraxFont.semiBold(14))
+                                        .foregroundStyle(FraxTheme.inkPrimary)
+                                    Text("Terpakai \(util)% · Jatuh tempo \(cc.dueInDays) hari")
+                                        .font(FraxFont.regular(11.5))
+                                        .foregroundStyle(FraxTheme.inkSecondary)
+                                }
+                                Spacer()
+                                Button {
+                                    payAmountText = formatLiveRupiahInput(String(Int(cc.usedAmount)))
+                                    payingCreditCard = cc
+                                } label: {
+                                    Text(formatCompactIDR(cc.usedAmount, masked: store.hideBalances))
+                                        .font(FraxFont.monoBold(12))
+                                        .foregroundStyle(FraxTheme.obsidian)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 6)
+                                        .background(FraxTheme.goldLight, in: Capsule())
+                                }
+                                .buttonStyle(FraxTactileButtonStyle())
+                            }
+                            .padding(12)
+                            .background(FraxTheme.canvas, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+                    }
+                    .padding(.horizontal, 18)
+                }
+            }
+            .padding(.bottom, 118)
+            .frame(maxWidth: .infinity, minHeight: 360, alignment: .top)
+            .background(pureWhiteBottomSheetBg)
+        }
+    }
+
+    // MARK: - SUB-TAB 2: KATEGORI (Cohesive Obsidian Analytics Top Stage + Pure White Category Directory Sheet!)
+    private var kategoriStageBody: some View {
+        let filteredCats = store.categories.filter { $0.kind == catFilterKind }
+        let totalKindAmount = catFilterKind == .expense ? store.totalExpense : store.totalIncome
+
+        return VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(filteredCats.count) kategori \(catFilterKind == .expense ? "pengeluaran" : "pemasukan")")
+                            .font(FraxFont.medium(12.5))
+                            .foregroundStyle(Color.white.opacity(0.56))
+                        FraxSplitBalanceText(amount: totalKindAmount, masked: store.hideBalances, size: 32)
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal, 18)
+
+                // Expense vs Income Dark Pill Toggle
+                HStack(spacing: 6) {
+                    catKindPill("Pengeluaran", kind: .expense)
+                    catKindPill("Pemasukan", kind: .income)
+                }
+                .padding(4)
+                .background(Color.white.opacity(0.08), in: Capsule())
+                .padding(.horizontal, 18)
+
+                // Top 3 Category Horizontal Proportional Breakdown Bar!
+                let ranked = filteredCats
+                    .map { ($0, store.spentForCategory($0.name)) }
+                    .sorted { $0.1 > $1.1 }
+                let topSum = max(1, ranked.prefix(3).reduce(0) { $0 + $1.1 })
+
+                if !ranked.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 4) {
+                            ForEach(Array(ranked.prefix(3).enumerated()), id: \.offset) { idx, item in
+                                let frac = max(0.14, item.1 / topSum)
+                                Capsule()
+                                    .fill(idx == 0 ? FraxTheme.goldLight : (idx == 1 ? FraxTheme.emeraldBright : Color.white.opacity(0.45)))
+                                    .frame(maxWidth: .infinity)
+                                    .scaleEffect(x: CGFloat(min(1.0, frac * 1.4)), anchor: .leading)
+                            }
+                        }
+                        .frame(height: 6)
+
+                        HStack(spacing: 12) {
+                            ForEach(Array(ranked.prefix(3).enumerated()), id: \.offset) { idx, item in
+                                HStack(spacing: 5) {
+                                    Circle()
+                                        .fill(idx == 0 ? FraxTheme.goldLight : (idx == 1 ? FraxTheme.emeraldBright : Color.white.opacity(0.45)))
+                                        .frame(width: 6, height: 6)
+                                    Text(item.0.name)
+                                        .font(FraxFont.medium(11))
+                                        .foregroundStyle(Color.white.opacity(0.75))
+                                        .lineLimit(1)
+                                }
+                            }
+                        }
+                    }
+                    .padding(14)
+                    .background(Color(hex: "151821"), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 0.75))
+                    .padding(.horizontal, 18)
+                }
+            }
+            .padding(.bottom, 18)
+
+            // PURE WHITE KATEGORI BOTTOM SHEET
+            VStack(alignment: .leading, spacing: 14) {
+                sheetGrabber
+
+                HStack {
+                    Text("Daftar Kategori")
+                        .font(FraxFont.displaySemi(16.5))
+                        .foregroundStyle(FraxTheme.inkPrimary)
+                    Spacer()
+                    Button {
+                        showAddCategory = true
+                    } label: {
+                        Text("+ Tambah")
+                            .font(FraxFont.semiBold(12.5))
+                            .foregroundStyle(FraxTheme.goldDeep)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 20)
+
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(filteredCats.enumerated()), id: \.element.id) { idx, cat in
+                        let spent = store.spentForCategory(cat.name)
+                        HStack(spacing: 13) {
+                            Image(systemName: cat.sfSymbol)
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(cat.kind == .income ? FraxTheme.emerald : FraxTheme.goldDeep)
+                                .frame(width: 40, height: 40)
+                                .background(FraxTheme.canvas, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(cat.name)
+                                    .font(FraxFont.semiBold(14.5))
+                                    .foregroundStyle(FraxTheme.inkPrimary)
+                                Text(spent > 0 ? "Tercatat \(formatCompactIDR(spent, masked: store.hideBalances))" : "Siap digunakan")
+                                    .font(FraxFont.regular(11.5))
+                                    .foregroundStyle(FraxTheme.inkSecondary)
+                            }
+
+                            Spacer()
+
+                            Menu {
+                                Button("Hapus Kategori", role: .destructive) { store.deleteCategory(id: cat.id) }
+                            } label: {
+                                Image(systemName: "ellipsis")
+                                    .foregroundStyle(FraxTheme.inkSecondary)
+                                    .frame(width: 34, height: 34)
+                            }
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 11)
+
+                        if idx < filteredCats.count - 1 {
+                            Divider().background(FraxTheme.hairline).padding(.leading, 70)
+                        }
+                    }
+                }
+            }
+            .padding(.bottom, 118)
+            .frame(maxWidth: .infinity, minHeight: 380, alignment: .top)
+            .background(pureWhiteBottomSheetBg)
+        }
+    }
+
+    // MARK: - Helpers
+    private func cycleActiveWalletCard(forward: Bool) {
+        guard store.accounts.count > 1, let active = activeAccount,
+              let curIdx = store.accounts.firstIndex(where: { $0.id == active.id }) else { return }
+        let nextIdx = forward
+            ? (curIdx + 1) % store.accounts.count
+            : (curIdx - 1 + store.accounts.count) % store.accounts.count
+        selectedCardId = store.accounts[nextIdx].id
+    }
+
+    private func cycleActiveCreditCard() {
+        guard store.creditCards.count > 1, let active = activeCreditCard,
+              let curIdx = store.creditCards.firstIndex(where: { $0.id == active.id }) else { return }
+        selectedCreditId = store.creditCards[(curIdx + 1) % store.creditCards.count].id
+    }
+
+    private func creditCardVisual(_ card: CreditCardAccount) -> some View {
+        let ratio = card.creditLimit > 0 ? min(1.0, card.usedAmount / card.creditLimit) : 0
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(card.bankLabel)
+                        .font(FraxFont.mono(9.5))
+                        .tracking(1.0)
+                        .foregroundStyle(.white.opacity(0.75))
+                    Text(card.cardTitle)
+                        .font(FraxFont.displaySemi(16))
+                        .foregroundStyle(.white)
+                }
+                Spacer()
+                Text(formatIDR(card.usedAmount, masked: store.hideBalances))
+                    .font(FraxFont.displaySemi(14))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+            }
+
+            Spacer(minLength: 10)
+
+            HStack {
+                EMVGoldChipView()
+                Image(systemName: "wave.3.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .padding(.leading, 4)
+                Spacer()
+                Text("KREDIT")
+                    .font(FraxFont.monoBold(9))
+                    .foregroundStyle(FraxTheme.goldLight)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(.black.opacity(0.4), in: Capsule())
+            }
+
+            Spacer(minLength: 10)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("••••  ••••  ••••  \(card.last4)")
+                    .font(FraxFont.monoBold(12.5))
+                    .foregroundStyle(.white.opacity(0.90))
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.white.opacity(0.22))
+                        Capsule().fill(FraxTheme.goldLight).frame(width: max(10, geo.size.width * ratio))
+                    }
+                }
+                .frame(height: 4.5)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity)
+        .frame(height: FRAX_CARD_HEIGHT)
+        .background {
+            ZStack {
+                FraxCardArtworkView(assetId: card.assetName, showWatermark: true)
+                LinearGradient(colors: [Color.black.opacity(0.28), Color.clear, Color.black.opacity(0.38)], startPoint: .top, endPoint: .bottom)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.35), lineWidth: 0.9))
+        .shadow(color: .black.opacity(0.26), radius: 14, y: 7)
+    }
+
+    private var sheetGrabber: some View {
+        Capsule()
+            .fill(Color.black.opacity(0.12))
+            .frame(width: 36, height: 4)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 10)
+    }
+
+    private var pureWhiteBottomSheetBg: some View {
+        Color.white
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 28, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 28, style: .continuous))
+    }
+
+    private func emptyWalletPrompt(title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                Image(systemName: "plus.circle.fill")
+                    .font(.system(size: 26))
+                    .foregroundStyle(FraxTheme.goldLight)
+                Text(title)
+                    .font(FraxFont.semiBold(14))
+                    .foregroundStyle(.white)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 160)
+            .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.12), style: StrokeStyle(lineWidth: 1, dash: [5, 5])))
+        }
+        .buttonStyle(FraxTactileButtonStyle())
+        .padding(.horizontal, 18)
     }
 
     private func subTabPill(_ title: String, idx: Int) -> some View {
         let active = subTab == idx
         return Button {
             UISelectionFeedbackGenerator().selectionChanged()
-            withAnimation(.snappy(duration: 0.22)) { subTab = idx }
+            withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) { subTab = idx }
         } label: {
             Text(title)
-                .font(active ? FraxFont.semiBold(12) : FraxFont.medium(12))
+                .font(active ? FraxFont.semiBold(11.5) : FraxFont.medium(11.5))
                 .foregroundStyle(active ? FraxTheme.obsidian : Color.white.opacity(0.66))
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 10)
                 .padding(.vertical, 6)
+                .background(active ? Color.white : Color.clear, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func catKindPill(_ title: String, kind: TransactionType) -> some View {
+        let active = catFilterKind == kind
+        return Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            withAnimation(.snappy(duration: 0.22)) { catFilterKind = kind }
+        } label: {
+            Text(title)
+                .font(active ? FraxFont.bold(12.5) : FraxFont.medium(12.5))
+                .foregroundStyle(active ? FraxTheme.obsidian : Color.white.opacity(0.68))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8.5)
                 .background(active ? Color.white : Color.clear, in: Capsule())
         }
         .buttonStyle(.plain)
@@ -427,7 +877,7 @@ struct WalletView: View {
                 .font(.system(size: 14.5, weight: .semibold))
                 .foregroundStyle(isIncome ? FraxTheme.emerald : FraxTheme.inkPrimary)
                 .frame(width: 38, height: 38)
-                .background(FraxTheme.canvas, in: Circle())
+                .background(FraxTheme.canvas, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(tx.merchant)
@@ -440,154 +890,13 @@ struct WalletView: View {
             }
             Spacer()
             Text("\(isIncome ? "+" : "-")\(formatIDR(tx.amount, masked: store.hideBalances))")
-                .font(FraxFont.bold(13.5))
+                .font(FraxFont.displaySemi(13.5))
                 .monospacedDigit()
                 .foregroundStyle(isIncome ? FraxTheme.emerald : FraxTheme.inkPrimary)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .contentShape(Rectangle())
-    }
-
-    // MARK: - Sub-Tabs 1 & 2 (Kartu Kredit & Kategori)
-    private var secondarySubTabsView: some View {
-        ZStack {
-            FraxTheme.canvas.ignoresSafeArea()
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 16) {
-                    FraxGlassSegmentedControl(items: ["Dompet", "Kartu Kredit", "Kategori"], selectedIndex: $subTab)
-                        .padding(.horizontal, 18)
-                        .padding(.top, 10)
-
-                    if subTab == 1 {
-                        kartuKreditContent
-                    } else {
-                        kategoriContent
-                    }
-                }
-                .padding(.bottom, 120)
-            }
-        }
-    }
-
-    private var kartuKreditContent: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("Kartu Kredit")
-                    .font(FraxFont.bold(24))
-                    .foregroundStyle(FraxTheme.inkPrimary)
-                Spacer()
-                FraxGlassCircleButton(icon: "plus", size: 38, isAccent: true, accessibilityLabelText: "Tambah Kartu Kredit") {
-                    showAddCreditCard = true
-                }
-            }
-            .padding(.horizontal, 18)
-
-            VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Total Terpakai").font(FraxFont.medium(13)).foregroundStyle(FraxTheme.darkInkSecondary)
-                    Text(formatIDR(store.totalCreditUsed, masked: store.hideBalances))
-                        .font(FraxFont.bold(28)).monospacedDigit().foregroundStyle(FraxTheme.darkInkPrimary)
-                }
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Tersedia").font(FraxFont.medium(12)).foregroundStyle(FraxTheme.darkInkSecondary)
-                        Text(formatCompactIDR(max(0, store.totalCreditLimit - store.totalCreditUsed), masked: store.hideBalances))
-                            .font(FraxFont.bold(16)).monospacedDigit().foregroundStyle(FraxTheme.emeraldBright)
-                    }
-                    Spacer()
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text("Limit Total").font(FraxFont.medium(12)).foregroundStyle(FraxTheme.darkInkSecondary)
-                        Text(formatCompactIDR(store.totalCreditLimit, masked: store.hideBalances))
-                            .font(FraxFont.bold(16)).monospacedDigit().foregroundStyle(FraxTheme.darkInkPrimary)
-                    }
-                }
-            }
-            .padding(18)
-            .fraxDarkCard(cornerRadius: 20)
-            .padding(.horizontal, 18)
-
-            ForEach(store.creditCards) { card in
-                let ratio = card.creditLimit > 0 ? min(1.0, card.usedAmount / card.creditLimit) : 0
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(card.bankLabel).font(FraxFont.semiBold(11)).tracking(1.0).foregroundStyle(.white.opacity(0.75))
-                            Text(card.cardTitle).font(FraxFont.bold(18)).foregroundStyle(.white)
-                        }
-                        Spacer()
-                        EMVGoldChipView()
-                    }
-                    Text("••••  ••••  ••••  \(card.last4)")
-                        .font(FraxFont.semiBold(15)).monospacedDigit().tracking(1.2).foregroundStyle(.white.opacity(0.90))
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(.white.opacity(0.22))
-                            Capsule().fill(FraxTheme.goldLight).frame(width: max(10, geo.size.width * ratio))
-                        }
-                    }
-                    .frame(height: 5)
-                    HStack {
-                        Text("Jatuh tempo \(card.dueInDays) hari lagi").font(FraxFont.medium(11)).foregroundStyle(.white.opacity(0.85))
-                        Spacer()
-                        if card.usedAmount > 0 {
-                            Button {
-                                payAmountText = formatLiveRupiahInput(String(Int(card.usedAmount)))
-                                payingCreditCard = card
-                            } label: {
-                                Text("Bayar")
-                                    .font(FraxFont.bold(12))
-                                    .foregroundStyle(FraxTheme.obsidian)
-                                    .padding(.horizontal, 14).padding(.vertical, 6)
-                                    .background(FraxTheme.goldLight, in: Capsule())
-                            }
-                            .buttonStyle(FraxTactileButtonStyle())
-                        }
-                    }
-                }
-                .padding(18)
-                .background { FraxCardArtworkView(assetId: card.assetName) }
-                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .padding(.horizontal, 18)
-            }
-        }
-    }
-
-    private var kategoriContent: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("Kategori").font(FraxFont.bold(24)).foregroundStyle(FraxTheme.inkPrimary)
-                Spacer()
-                FraxGlassCircleButton(icon: "plus", size: 38, isAccent: true, accessibilityLabelText: "Tambah Kategori") { showAddCategory = true }
-            }
-            .padding(.horizontal, 18)
-
-            VStack(spacing: 0) {
-                ForEach(Array(store.categories.enumerated()), id: \.element.id) { idx, cat in
-                    HStack(spacing: 14) {
-                        Image(systemName: cat.sfSymbol)
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(cat.kind == .income ? FraxTheme.emerald : FraxTheme.goldDeep)
-                            .frame(width: 38, height: 38)
-                            .background(FraxTheme.surfaceElevated, in: Circle())
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(cat.name).font(FraxFont.semiBold(14.5)).foregroundStyle(FraxTheme.inkPrimary)
-                            Text(cat.kind == .income ? "Pemasukan" : "Pengeluaran").font(FraxFont.regular(12)).foregroundStyle(FraxTheme.inkSecondary)
-                        }
-                        Spacer()
-                        Menu {
-                            Button("Hapus Kategori", role: .destructive) { store.deleteCategory(id: cat.id) }
-                        } label: {
-                            Image(systemName: "ellipsis").foregroundStyle(FraxTheme.inkSecondary).frame(width: 36, height: 36)
-                        }
-                    }
-                    .padding(.horizontal, 16).padding(.vertical, 11)
-                    if idx < store.categories.count - 1 { Divider().background(FraxTheme.hairline).padding(.leading, 68) }
-                }
-            }
-            .fraxGlassCard(cornerRadius: 20)
-            .padding(.horizontal, 18)
-        }
     }
 }
 
@@ -627,7 +936,7 @@ struct AddCreditCardSheet: View {
                             limit: { let v = parseRupiahDigits(limitText); return v > 0 ? v : 10_000_000 }(),
                             used: parseRupiahDigits(usedText),
                             dueInDays: dueInDays,
-                            assetName: "card_bca_tahapan"
+                            assetName: "v2_bca_black"
                         )
                         dismiss()
                     }

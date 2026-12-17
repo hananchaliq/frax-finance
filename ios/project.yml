@@ -18,30 +18,37 @@ targets:
         excludes:
           - "project.yml"
           - "Fonts/**"
-      - path: Fonts/SpaceGrotesk-Light.ttf
+      - path: Fonts/BricolageGrotesque-SemiBold.ttf
         buildPhase: resources
-      - path: Fonts/SpaceGrotesk-Regular.ttf
+      - path: Fonts/BricolageGrotesque-Bold.ttf
         buildPhase: resources
-      - path: Fonts/SpaceGrotesk-Medium.ttf
+      - path: Fonts/BricolageGrotesque-ExtraBold.ttf
         buildPhase: resources
-      - path: Fonts/SpaceGrotesk-SemiBold.ttf
+      - path: Fonts/PlusJakartaSans-Regular.ttf
         buildPhase: resources
-      - path: Fonts/SpaceGrotesk-Bold.ttf
+      - path: Fonts/PlusJakartaSans-Medium.ttf
+        buildPhase: resources
+      - path: Fonts/PlusJakartaSans-SemiBold.ttf
+        buildPhase: resources
+      - path: Fonts/PlusJakartaSans-Bold.ttf
+        buildPhase: resources
+      - path: Fonts/JetBrainsMono-Medium.ttf
+        buildPhase: resources
+      - path: Fonts/JetBrainsMono-SemiBold.ttf
         buildPhase: resources
     info:
       path: Info.plist
       properties:
         CFBundleDisplayName: Frax
-        CFBundleShortVersionString: "14.0.0"
-        CFBundleVersion: "19"
+        CFBundleShortVersionString: "15.0.0"
+        CFBundleVersion: "20"
         CADisableMinimumFrameDurationOnPhone: true
         CFBundleURLTypes:
           - CFBundleURLName: com.frax.finance
             CFBundleURLSchemes:
               - frax
         NSFaceIDUsageDescription: "Buka kunci Frax secara langsung dengan Face ID"
-        NSLocationWhenInUseUsageDescription: "Menampilkan sapaan cuaca lokal yang sesuai lokasi dan waktumu di Frax"
-        NSPhotoLibraryUsageDescription: "Pilih foto kartu asli atau scan nota dari galeri"
+        NSPhotoLibraryUsageDescription: "Pilih foto profil, foto kartu asli, atau scan nota dari galeri"
         NSMicrophoneUsageDescription: "Gunakan asisten suara Frax untuk mencatat transaksi"
         NSSpeechRecognitionUsageDescription: "Ubah ucapan menjadi catatan transaksi otomatis"
         UILaunchScreen: {}
@@ -50,15 +57,19 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIAppFonts:
-          - SpaceGrotesk-Light.ttf
-          - SpaceGrotesk-Regular.ttf
-          - SpaceGrotesk-Medium.ttf
-          - SpaceGrotesk-SemiBold.ttf
-          - SpaceGrotesk-Bold.ttf
+          - BricolageGrotesque-SemiBold.ttf
+          - BricolageGrotesque-Bold.ttf
+          - BricolageGrotesque-ExtraBold.ttf
+          - PlusJakartaSans-Regular.ttf
+          - PlusJakartaSans-Medium.ttf
+          - PlusJakartaSans-SemiBold.ttf
+          - PlusJakartaSans-Bold.ttf
+          - JetBrainsMono-Medium.ttf
+          - JetBrainsMono-SemiBold.ttf
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: com.frax.finance
         PRODUCT_NAME: Frax
-        MARKETING_VERSION: "14.0.0"
-        CURRENT_PROJECT_VERSION: "19"
+        MARKETING_VERSION: "15.0.0"
+        CURRENT_PROJECT_VERSION: "20"

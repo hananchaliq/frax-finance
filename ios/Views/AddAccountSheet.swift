@@ -209,16 +209,19 @@ struct AddAccountSheet: View {
                                 } label: {
                                     VStack(spacing: 8) {
                                         ZStack(alignment: .topTrailing) {
-                                            Text(spec.shortCode)
-                                                .font(FraxFont.bold(spec.shortCode.count > 3 ? 10 : 11.5))
-                                                .foregroundStyle(.white)
-                                                .frame(width: 40, height: 40)
-                                                .background(Color(hex: spec.tintHex), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                            FraxOfficialBankLogoView(
+                                                institution: spec.presetMatch,
+                                                shortCode: spec.shortCode,
+                                                tintHex: spec.tintHex,
+                                                size: 42,
+                                                cornerRadius: 12,
+                                                isCircular: false
+                                            )
 
                                             if spec.autoDetect {
                                                 Circle()
                                                     .fill(FraxTheme.emerald)
-                                                    .frame(width: 8, height: 8)
+                                                    .frame(width: 9, height: 9)
                                                     .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
                                                     .offset(x: 3, y: -3)
                                             }
@@ -362,14 +365,14 @@ struct AddAccountSheet: View {
                                     pickPreset(preset, defaultLabel: preset.type == .cash ? "Dompet Tunai" : "Rekening Utama")
                                 } label: {
                                     HStack(spacing: 12) {
-                                        Text(preset.shortCode)
-                                            .font(FraxFont.bold(preset.shortCode.count > 3 ? 9.5 : 11))
-                                            .foregroundStyle(.white)
-                                            .frame(width: 40, height: 40)
-                                            .background(
-                                                LinearGradient(colors: [Color(hex: preset.startHex), Color(hex: preset.endHex)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                                                in: RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                            )
+                                        FraxOfficialBankLogoView(
+                                            institution: preset.name,
+                                            shortCode: preset.shortCode,
+                                            tintHex: preset.badgeHex,
+                                            size: 40,
+                                            cornerRadius: 11,
+                                            isCircular: false
+                                        )
 
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(preset.name)
@@ -769,7 +772,7 @@ struct FullCardDesignGallerySheet: View {
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 ZStack(alignment: .topTrailing) {
-                    FraxCardArtworkView(assetId: design.id, useBitmapCache: true)
+                    FraxCardArtworkView(assetId: design.id, useBitmapCache: true, showWatermark: true)
                         .frame(height: 102)
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
 

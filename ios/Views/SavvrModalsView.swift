@@ -23,7 +23,7 @@ struct LainnyaBottomDrawer: View {
             GridAction(title: "Kalender", icon: "calendar", route: .kalender),
             GridAction(title: "Langganan", icon: "arrow.triangle.2.circlepath.circle.fill", route: .subscriptions),
             GridAction(title: "Laporan", icon: "chart.bar.fill", route: .laporan),
-            GridAction(title: "Koneksi", icon: "antenna.radiowaves.left.and.right", route: .connections),
+            GridAction(title: "Auto-Notif", icon: "bell.badge.fill", route: .connections),
             GridAction(title: "Panduan", icon: "book.pages.fill", route: .guide),
             GridAction(title: "Pengaturan", icon: "gearshape.fill", route: .settings)
         ]
@@ -470,6 +470,7 @@ struct SettingsSheet: View {
 
     @State private var showPinSetup = false
     @State private var securityBanner: String?
+    @State private var profilePhotoItem: PhotosPickerItem?
 
     var body: some View {
         ZStack {
@@ -491,21 +492,43 @@ struct SettingsSheet: View {
                         .foregroundStyle(FraxTheme.inkPrimary)
                         .padding(.horizontal, 18)
 
-                    // 30% Deep Obsidian Profile & Cloud Account Vault Card
+                    // 30% Deep Obsidian Profile Photo Uploader & Cloud Account Vault Card!
                     HStack(spacing: 14) {
-                        Image("frax_brand_icon")
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 54, height: 54)
-                            .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(FraxTheme.goldLight.opacity(0.28), lineWidth: 0.8))
+                        PhotosPicker(selection: $profilePhotoItem, matching: .images) {
+                            ZStack(alignment: .bottomTrailing) {
+                                FraxProfileAvatarView(
+                                    displayName: store.currentUser?.displayName ?? "Frax Member",
+                                    photoData: store.profilePhotoData,
+                                    size: 58,
+                                    showGoldRing: true
+                                )
+                                Image(systemName: "camera.fill")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(FraxTheme.obsidian)
+                                    .frame(width: 22, height: 22)
+                                    .background(FraxTheme.goldLight, in: Circle())
+                                    .overlay(Circle().stroke(FraxTheme.darkCard, lineWidth: 2))
+                                    .offset(x: 2, y: 2)
+                            }
+                        }
+                        .onChange(of: profilePhotoItem) { _, newItem in
+                            Task {
+                                if let data = try? await newItem?.loadTransferable(type: Data.self) {
+                                    // Compress avatar nicely to <= 320px JPEG so vault stays super light!
+                                    if let ui = UIImage(data: data), let jpeg = ui.jpegData(compressionQuality: 0.72) {
+                                        store.updateProfilePhoto(jpeg)
+                                        securityBanner = "Foto profil diperbarui & tersimpan di akun."
+                                    }
+                                }
+                            }
+                        }
 
                         VStack(alignment: .leading, spacing: 3) {
                             Text(store.currentUser?.displayName ?? "Frax Member")
-                                .font(FraxFont.bold(17))
+                                .font(FraxFont.displaySemi(17))
                                 .foregroundStyle(FraxTheme.darkInkPrimary)
-                            Text("Akun Cloud Aktif • Enkripsi AES-256")
-                                .font(FraxFont.medium(12))
+                            Text("Ketuk foto untuk ganti · Streak \(store.streak.currentStreak)H Lv.\(store.streak.tier.rawValue)")
+                                .font(FraxFont.medium(11.5))
                                 .foregroundStyle(FraxTheme.goldLight)
                             if let goal = store.userProfile?.primaryGoal {
                                 Text("Fokus: \(goal)")
@@ -514,6 +537,19 @@ struct SettingsSheet: View {
                             }
                         }
                         Spacer()
+                        if store.profilePhotoData != nil {
+                            Button {
+                                store.updateProfilePhoto(nil)
+                                securityBanner = "Foto profil dihapus."
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(Color.white.opacity(0.55))
+                                    .frame(width: 32, height: 32)
+                                    .background(Color.white.opacity(0.08), in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                     .padding(16)
                     .fraxDarkCard(cornerRadius: 20)
@@ -621,7 +657,7 @@ struct SettingsSheet: View {
                             dismiss()
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { onOpenConnections() }
                         } label: {
-                            settingsRow(icon: "shield.lefthalf.filled", title: "Koneksi Bank & Token FRAX1", trailing: nil)
+                            settingsRow(icon: "bell.badge.fill", title: "Auto-Notif & Cloud Vault", trailing: nil)
                         }
                         .buttonStyle(.plain)
                     }

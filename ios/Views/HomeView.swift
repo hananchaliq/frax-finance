@@ -1,11 +1,13 @@
 import SwiftUI
+import UIKit
 
-/// Frax v14.0 Beranda — Two-Tone Split Architecture (30% Deep Obsidian Top Stage + 60% Pure White Rounded Bottom Sheet)
-/// - Inspired by Video 1's iconic split-stage hierarchy, 100% tailored to Frax's Pearl/Obsidian/24K Gold identity!
-/// - Live 60/120fps Market Ticker Marquee + Split-Tone Balance + Interactive Weather Greeting + Telegram Animated Sticker!
+/// Frax v15.0 Original Editorial Beranda — Elevated Beyond Reference!
+/// - Minimalist Interactive TIME-ONLY Greeting (ZERO Weather UI — crisp, calm, quiet luxury!)
+/// - Real Uploadable Profile Photo Avatar + TikTok-Style 120fps Animated Streak Flame Pill (`🔥 14 · Lv.4`)!
+/// - Aurora 3-Font Editorial Pairing (Bricolage Grotesque Display + Plus Jakarta Sans UI + JetBrains Mono Figures)
+/// - Cashflow Pulse Ratio Bar + 3 Signature Actions (+ Catat, Transfer, Tempel) + Compact Bento Metrics + Pure White Aktivitas Sheet!
 struct HomeView: View {
     @EnvironmentObject var store: FraxStore
-    @ObservedObject private var weather = WeatherGreetingService.shared
 
     var onOpenSearch: () -> Void
     var onOpenNotifications: () -> Void
@@ -14,13 +16,55 @@ struct HomeView: View {
     var onOpenAssets: () -> Void
     var onOpenQuickEntry: () -> Void = {}
 
-    @State private var insightPage: Int = 0
+    @State private var greetingIndex: Int = 0
     @State private var selectedTx: FinanceTransaction?
     @State private var txFilterKind: Int = 0 // 0=Semua, 1=Keluar, 2=Masuk
+    @State private var showStreakSheet: Bool = false
 
-    private var userInitial: String {
-        let name = (store.currentUser?.displayName ?? "F").trimmingCharacters(in: .whitespacesAndNewlines)
-        return String((name.first ?? "F")).uppercased()
+    private var firstName: String {
+        let raw = (store.currentUser?.displayName ?? "Member").trimmingCharacters(in: .whitespacesAndNewlines)
+        return raw.split(separator: " ").first.map(String.init) ?? "Member"
+    }
+
+    /// Minimalist, Elegant, Interactive Time-of-Day Greeting ONLY (Zero Weather!)
+    private var timeGreetingTitle: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        switch hour {
+        case 4..<11: return "Selamat pagi, \(firstName)"
+        case 11..<15: return "Selamat siang, \(firstName)"
+        case 15..<19: return "Selamat sore, \(firstName)"
+        default: return "Selamat malam, \(firstName)"
+        }
+    }
+
+    private var timeGreetingNotes: [String] {
+        let hour = Calendar.current.component(.hour, from: Date())
+        switch hour {
+        case 4..<11:
+            return [
+                "Mulai hari dengan kendali penuh atas arus kasmu.",
+                "Batas aman hari ini \(formatCompactIDR(store.dailySafeToSpend, masked: store.hideBalances)).",
+                "Catat transaksi pertamamu hari ini untuk menjaga streak."
+            ]
+        case 11..<15:
+            return [
+                "Tetap tenang di tengah aktivitas siangmu.",
+                "Rasio tabungan bulan ini berada di \(store.savingsRatePercent)%.",
+                "Cek pengeluaran siang agar ritme anggaran tetap stabil."
+            ]
+        case 15..<19:
+            return [
+                "Sore yang tepat untuk meninjau ringkasan hari ini.",
+                "Ketahanan dana daruratmu mencapai \(store.runwayDays) hari.",
+                "Salin notifikasi bank lalu ketuk Tempel untuk catat instan."
+            ]
+        default:
+            return [
+                "Tutup hari dengan brankas yang rapi dan terukur.",
+                "Kekayaan bersih tercatat \(formatCompactIDR(store.netWorth, masked: store.hideBalances)).",
+                "Semua transaksi & kartu tersinkron aman di akunmu."
+            ]
+        }
     }
 
     private var filteredRecentTx: [FinanceTransaction] {
@@ -33,122 +77,149 @@ struct HomeView: View {
         }
     }
 
+    private var inflowRatio: Double {
+        let total = store.totalIncome + store.totalExpense
+        guard total > 0 else { return 0.5 }
+        return min(0.92, max(0.08, store.totalIncome / total))
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
-            Color(hex: "0E1015").ignoresSafeArea()
+            Color(hex: "0C0E13").ignoresSafeArea()
 
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
-                    // MARK: - TOP 30% DEEP OBSIDIAN STAGE
-                    VStack(alignment: .leading, spacing: 14) {
-                        // 1. Top Header Bar (Gold Initial Avatar + Interactive Live Weather Sticker Pill + Utility Icons)
-                        HStack(spacing: 10) {
+                    // MARK: - TOP 30% FRAX OBSIDIAN EDITORIAL STAGE
+                    VStack(alignment: .leading, spacing: 15) {
+                        // 1. Editorial Header: Profile Photo Avatar + Minimalist Interactive Time Greeting + Animated Streak Pill!
+                        HStack(alignment: .center, spacing: 11) {
                             Button(action: onOpenSettings) {
-                                Text(userInitial)
-                                    .font(FraxFont.bold(15))
-                                    .foregroundStyle(FraxTheme.obsidian)
-                                    .frame(width: 34, height: 34)
-                                    .background(FraxTheme.goldLight, in: Circle())
+                                FraxProfileAvatarView(
+                                    displayName: store.currentUser?.displayName ?? "F",
+                                    photoData: store.profilePhotoData,
+                                    size: 40,
+                                    showGoldRing: true
+                                )
                             }
                             .buttonStyle(FraxTactileButtonStyle())
+                            .accessibilityLabel("Profil & Foto")
 
-                            Spacer(minLength: 6)
-
-                            // Interactive Weather & Time Pill with Telegram-Style Looping Animated Sticker!
-                            Button {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                withAnimation(.snappy(duration: 0.26)) {
-                                    weather.cycleInteractiveGreeting()
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(timeGreetingTitle)
+                                    .font(FraxFont.displaySemi(16))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                                Text(timeGreetingNotes[greetingIndex % timeGreetingNotes.count])
+                                    .font(FraxFont.regular(11.5))
+                                    .foregroundStyle(Color.white.opacity(0.50))
+                                    .lineLimit(1)
+                                    .id("time_note_\(greetingIndex)")
+                                    .transition(.opacity)
+                            }
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                                withAnimation(.snappy(duration: 0.24)) {
+                                    greetingIndex = (greetingIndex + 1) % timeGreetingNotes.count
                                 }
-                            } label: {
-                                HStack(spacing: 6) {
-                                    FraxAnimatedWeatherSticker(mood: weather.mood, size: 24) {
-                                        withAnimation(.snappy(duration: 0.26)) {
-                                            weather.cycleInteractiveGreeting()
-                                        }
-                                    }
-                                    Text(weather.temperatureC != nil ? "\(weather.cityName ?? weather.mood.label) · \(weather.temperatureC!)°" : weather.mood.label)
-                                        .font(FraxFont.medium(11.5))
-                                        .monospacedDigit()
-                                        .foregroundStyle(FraxTheme.darkInkPrimary)
-                                        .lineLimit(1)
-                                }
-                                .padding(.leading, 6)
-                                .padding(.trailing, 11)
-                                .padding(.vertical, 5)
-                                .background(Color.white.opacity(0.08), in: Capsule())
-                                .overlay(Capsule().stroke(Color.white.opacity(0.10), lineWidth: 0.7))
                             }
-                            .buttonStyle(FraxTactileButtonStyle())
 
-                            Button {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                store.toggleHideBalances()
-                            } label: {
-                                Image(systemName: store.hideBalances ? "eye.slash" : "eye")
-                                    .font(.system(size: 16, weight: .medium))
-                                    .foregroundStyle(Color.white.opacity(0.82))
-                                    .frame(width: 34, height: 34)
-                            }
-                            .buttonStyle(FraxTactileButtonStyle())
+                            Spacer(minLength: 4)
 
-                            Button(action: onOpenNotifications) {
-                                Image(systemName: "bell")
-                                    .font(.system(size: 16, weight: .medium))
-                                    .foregroundStyle(Color.white.opacity(0.82))
-                                    .frame(width: 34, height: 34)
+                            // Original TikTok-Style Animated Frax Streak Flame Pill (`🔥 14 · Lv.4`)!
+                            FraxStreakHeaderPill(streak: store.streak) {
+                                showStreakSheet = true
                             }
-                            .buttonStyle(FraxTactileButtonStyle())
                         }
                         .padding(.horizontal, 18)
-                        .padding(.top, 6)
+                        .padding(.top, 8)
 
-                        // 2. Silky 60/120fps Live Financial Ticker Marquee
+                        // 2. Silky 60/120fps Live Financial Ticker Ribbon
                         FraxMarketTickerBar()
 
-                        // 3. Signature Split-Tone Hero Balance ("Rp56.755" crisp white + ".000" muted!)
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("Saldo tercatat")
-                                .font(FraxFont.medium(13))
-                                .foregroundStyle(Color.white.opacity(0.54))
+                        // 3. Signature Aurora Editorial Balance + Cashflow Pulse Bar
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(alignment: .center) {
+                                Text("TOTAL SALDO LIKUID")
+                                    .font(FraxFont.mono(10))
+                                    .tracking(1.1)
+                                    .foregroundStyle(Color.white.opacity(0.46))
+
+                                Spacer()
+
+                                Button {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    store.toggleHideBalances()
+                                } label: {
+                                    Image(systemName: store.hideBalances ? "eye.slash" : "eye")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundStyle(Color.white.opacity(0.68))
+                                        .frame(width: 30, height: 30)
+                                        .background(Color.white.opacity(0.07), in: Circle())
+                                }
+                                .buttonStyle(FraxTactileButtonStyle())
+
+                                Button(action: onOpenNotifications) {
+                                    Image(systemName: "calendar")
+                                        .font(.system(size: 13.5, weight: .medium))
+                                        .foregroundStyle(FraxTheme.goldLight)
+                                        .frame(width: 30, height: 30)
+                                        .background(Color.white.opacity(0.07), in: Circle())
+                                }
+                                .buttonStyle(FraxTactileButtonStyle())
+                            }
 
                             FraxSplitBalanceText(
                                 amount: store.totalBalance,
                                 masked: store.hideBalances,
-                                size: 39
+                                size: 40
                             )
                             .lineLimit(1)
-                            .minimumScaleFactor(0.72)
+                            .minimumScaleFactor(0.70)
 
-                            Text("\(weather.timeOfDayLabel) — \(weather.interactiveLine)")
-                                .font(FraxFont.regular(12))
-                                .foregroundStyle(Color.white.opacity(0.46))
-                                .lineLimit(2)
-                                .id("home_greet_\(weather.mood.rawValue)_\(weather.messageIndex)")
-                                .transition(.opacity)
-                                .onTapGesture {
-                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                    withAnimation(.snappy(duration: 0.24)) { weather.cycleInteractiveGreeting() }
+                            // Signature Cashflow Pulse Ratio Bar (Emerald Masuk vs Coral Keluar)
+                            VStack(spacing: 5) {
+                                GeometryReader { geo in
+                                    HStack(spacing: 3) {
+                                        Capsule()
+                                            .fill(FraxTheme.emeraldBright)
+                                            .frame(width: max(12, (geo.size.width - 3) * inflowRatio))
+                                        Capsule()
+                                            .fill(FraxTheme.coralBright.opacity(0.85))
+                                    }
                                 }
+                                .frame(height: 4.5)
+
+                                HStack {
+                                    Text("Masuk \(formatCompactIDR(store.totalIncome, masked: store.hideBalances))")
+                                        .font(FraxFont.mono(10.5))
+                                        .foregroundStyle(FraxTheme.emeraldBright.opacity(0.92))
+                                    Spacer()
+                                    Text("Keluar \(formatCompactIDR(store.totalExpense, masked: store.hideBalances))")
+                                        .font(FraxFont.mono(10.5))
+                                        .foregroundStyle(Color.white.opacity(0.54))
+                                }
+                            }
+                            .padding(.top, 2)
                         }
                         .padding(.horizontal, 18)
 
-                        // 4. Two Signature Pill CTAs (+ Catat in 24K Gold + Transfer in Obsidian Glass)
-                        HStack(spacing: 10) {
+                        // 4. Frax 3-Pill Tactile Action Bar (+ Catat, Transfer, Tempel Notif!)
+                        HStack(spacing: 9) {
                             Button {
                                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                                 onOpenQuickEntry()
                             } label: {
                                 HStack(spacing: 6) {
                                     Image(systemName: "plus")
-                                        .font(.system(size: 13.5, weight: .bold))
+                                        .font(.system(size: 13, weight: .bold))
                                     Text("Catat")
-                                        .font(FraxFont.bold(14.5))
+                                        .font(FraxFont.bold(13.5))
                                 }
                                 .foregroundStyle(FraxTheme.obsidian)
-                                .padding(.horizontal, 22)
-                                .padding(.vertical, 12.5)
-                                .background(FraxTheme.goldLight, in: Capsule())
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(FraxTheme.goldLight, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                             }
                             .buttonStyle(FraxTactileButtonStyle())
 
@@ -156,156 +227,107 @@ struct HomeView: View {
                                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                                 onOpenQuickEntry()
                             } label: {
-                                HStack(spacing: 6) {
+                                HStack(spacing: 5) {
                                     Image(systemName: "arrow.left.arrow.right")
-                                        .font(.system(size: 13, weight: .semibold))
+                                        .font(.system(size: 12, weight: .semibold))
                                     Text("Transfer")
-                                        .font(FraxFont.semiBold(14.5))
+                                        .font(FraxFont.semiBold(13.5))
                                 }
-                                .foregroundStyle(FraxTheme.darkInkPrimary)
-                                .padding(.horizontal, 20)
-                                .padding(.vertical, 12.5)
-                                .background(Color.white.opacity(0.09), in: Capsule())
-                                .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 0.75))
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(Color.white.opacity(0.11), lineWidth: 0.75))
                             }
                             .buttonStyle(FraxTactileButtonStyle())
 
-                            Spacer()
+                            Button {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                quickIngestClipboard()
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "doc.on.clipboard")
+                                        .font(.system(size: 12, weight: .semibold))
+                                    Text("Tempel")
+                                        .font(FraxFont.semiBold(13.5))
+                                }
+                                .foregroundStyle(FraxTheme.goldLight)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(FraxTheme.goldLight.opacity(0.28), lineWidth: 0.75))
+                            }
+                            .buttonStyle(FraxTactileButtonStyle())
                         }
                         .padding(.horizontal, 18)
 
-                        // 5. Peek-able Horizontal Dark Insight Carousel (Exact Video 1 Card Rhythm!)
-                        VStack(spacing: 10) {
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 12) {
-                                    Button(action: onOpenLaporan) {
-                                        darkInsightCard(
-                                            title: "Arus bersih bulan ini",
-                                            value: formatIDR(store.totalIncome - store.totalExpense, masked: store.hideBalances),
-                                            sub: "Masuk \(formatCompactIDR(store.totalIncome, masked: store.hideBalances)) · Keluar \(formatCompactIDR(store.totalExpense, masked: store.hideBalances))",
-                                            footer: "Rasio tabungan \(store.savingsRatePercent)% · Ketahanan \(store.runwayDays) hari",
-                                            accent: FraxTheme.emeraldBright
-                                        )
-                                    }
-                                    .buttonStyle(FraxTactileButtonStyle())
-
-                                    Button(action: onOpenAssets) {
-                                        darkInsightCard(
-                                            title: "Kekayaan bersih",
-                                            value: formatIDR(store.netWorth, masked: store.hideBalances),
-                                            sub: "Kas \(formatCompactIDR(store.totalBalance, masked: store.hideBalances)) · Aset \(formatCompactIDR(store.totalAssetsValue, masked: store.hideBalances))",
-                                            footer: String(format: "Portofolio %@%.1f%% (%d instrumen)", store.totalAssetsROI >= 0 ? "+" : "", store.totalAssetsROI, store.assets.count),
-                                            accent: FraxTheme.goldLight
-                                        )
-                                    }
-                                    .buttonStyle(FraxTactileButtonStyle())
-
-                                    Button(action: onOpenLaporan) {
-                                        darkInsightCard(
-                                            title: "Batas aman harian",
-                                            value: formatIDR(store.dailySafeToSpend, masked: store.hideBalances),
-                                            sub: "Burn harian \(formatCompactIDR(store.dailyBurnRate, masked: store.hideBalances))",
-                                            footer: "Tagihan rutin \(formatCompactIDR(store.monthlySubscriptionTotal))/bln",
-                                            accent: FraxTheme.goldLight
-                                        )
-                                    }
-                                    .buttonStyle(FraxTactileButtonStyle())
-                                }
-                                .padding(.horizontal, 18)
+                        // 5. Signature Frax 2-Column Editorial Bento Cards (Distinctive Frax Architecture!)
+                        HStack(spacing: 10) {
+                            Button(action: onOpenLaporan) {
+                                bentoDarkTile(
+                                    label: "ARUS BERSIH",
+                                    value: formatCompactIDR(store.totalIncome - store.totalExpense, masked: store.hideBalances),
+                                    badge: "Hemat \(store.savingsRatePercent)%",
+                                    accent: FraxTheme.emeraldBright
+                                )
                             }
+                            .buttonStyle(FraxTactileButtonStyle())
 
-                            // Crisp minimalist carousel indicator dots
-                            HStack(spacing: 5) {
-                                Capsule().fill(FraxTheme.goldLight).frame(width: 16, height: 4)
-                                Circle().fill(Color.white.opacity(0.24)).frame(width: 4, height: 4)
-                                Circle().fill(Color.white.opacity(0.24)).frame(width: 4, height: 4)
+                            Button(action: onOpenAssets) {
+                                bentoDarkTile(
+                                    label: "KEKAYAAN BERSIH",
+                                    value: formatCompactIDR(store.netWorth, masked: store.hideBalances),
+                                    badge: String(format: "ROI %@%.1f%%", store.totalAssetsROI >= 0 ? "+" : "", store.totalAssetsROI),
+                                    accent: FraxTheme.goldLight
+                                )
                             }
-                            .frame(maxWidth: .infinity)
+                            .buttonStyle(FraxTactileButtonStyle())
                         }
-                        .padding(.bottom, 14)
+                        .padding(.horizontal, 18)
+                        .padding(.bottom, 16)
                     }
 
-                    // MARK: - BOTTOM 60% PURE WHITE ROUNDED SHEET ("Transaksi")
+                    // MARK: - BOTTOM 60% PURE WHITE ROUNDED SHEET ("Aktivitas Terbaru")
                     VStack(alignment: .leading, spacing: 14) {
-                        // Subtle sheet grabber pill
                         Capsule()
                             .fill(Color.black.opacity(0.12))
                             .frame(width: 36, height: 4)
                             .frame(maxWidth: .infinity)
                             .padding(.top, 10)
 
-                        // Header Row
                         HStack(spacing: 10) {
-                            Menu {
-                                Button("Semua") { txFilterKind = 0 }
-                                Button("Pengeluaran") { txFilterKind = 1 }
-                                Button("Pemasukan") { txFilterKind = 2 }
-                            } label: {
-                                Image(systemName: "line.3.horizontal.decrease")
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(FraxTheme.inkPrimary)
-                                    .frame(width: 36, height: 36)
-                                    .background(FraxTheme.canvas, in: Circle())
-                            }
-
-                            Spacer()
-
-                            Text("Transaksi")
-                                .font(FraxFont.bold(16))
+                            Text("Aktivitas Terbaru")
+                                .font(FraxFont.displaySemi(17))
                                 .foregroundStyle(FraxTheme.inkPrimary)
 
                             Spacer()
 
+                            // Compact inline pill filter (Semua · Keluar · Masuk)
+                            HStack(spacing: 2) {
+                                filterChip("Semua", idx: 0)
+                                filterChip("Keluar", idx: 1)
+                                filterChip("Masuk", idx: 2)
+                            }
+                            .padding(3)
+                            .background(FraxTheme.canvas, in: Capsule())
+
                             Button(action: onOpenSearch) {
                                 Image(systemName: "magnifyingglass")
-                                    .font(.system(size: 15, weight: .semibold))
+                                    .font(.system(size: 13.5, weight: .semibold))
                                     .foregroundStyle(FraxTheme.inkPrimary)
-                                    .frame(width: 36, height: 36)
+                                    .frame(width: 32, height: 32)
                                     .background(FraxTheme.canvas, in: Circle())
                             }
                             .buttonStyle(FraxTactileButtonStyle())
                         }
                         .padding(.horizontal, 18)
 
-                        // Interactive Live Weather & Time Card with Full-Size Telegram Animated Sticker!
-                        Button {
-                            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-                            withAnimation(.snappy(duration: 0.28)) {
-                                weather.cycleInteractiveGreeting()
-                            }
-                        } label: {
-                            HStack(spacing: 12) {
-                                FraxAnimatedWeatherSticker(mood: weather.mood, size: 42) {
-                                    withAnimation(.snappy(duration: 0.28)) {
-                                        weather.cycleInteractiveGreeting()
-                                    }
-                                }
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(weather.weatherBadgeText)
-                                        .font(FraxFont.semiBold(11))
-                                        .foregroundStyle(FraxTheme.goldDeep)
-                                    Text(weather.interactiveLine)
-                                        .font(FraxFont.medium(12.5))
-                                        .foregroundStyle(FraxTheme.inkPrimary)
-                                        .multilineTextAlignment(.leading)
-                                        .lineLimit(2)
-                                }
-                                Spacer()
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                            .background(FraxTheme.canvas, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        }
-                        .buttonStyle(FraxTactileButtonStyle())
-                        .padding(.horizontal, 18)
-
-                        // Real Transaction List (LazyVStack for 120fps scrolling!)
                         if filteredRecentTx.isEmpty {
                             VStack(spacing: 8) {
-                                Text("Belum ada transaksi")
+                                Text("Belum ada aktivitas")
                                     .font(FraxFont.semiBold(14.5))
                                     .foregroundStyle(FraxTheme.inkPrimary)
-                                Text("Ketuk + untuk mencatat pengeluaran atau pemasukan pertamamu.")
+                                Text("Ketuk tombol + emas untuk mencatat transaksi atau salin notifikasi bankmu.")
                                     .font(FraxFont.regular(12.5))
                                     .foregroundStyle(FraxTheme.inkSecondary)
                                     .multilineTextAlignment(.center)
@@ -332,7 +354,7 @@ struct HomeView: View {
                         }
                     }
                     .padding(.bottom, 118)
-                    .frame(maxWidth: .infinity, minHeight: 360, alignment: .top)
+                    .frame(maxWidth: .infinity, minHeight: 380, alignment: .top)
                     .background(
                         Color.white
                             .clipShape(UnevenRoundedRectangle(topLeadingRadius: 28, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 28, style: .continuous))
@@ -341,7 +363,12 @@ struct HomeView: View {
             }
         }
         .onAppear {
-            weather.refreshIfNeeded(force: false)
+            if ProcessInfo.processInfo.arguments.contains("-UITestStreak") {
+                showStreakSheet = true
+            }
+        }
+        .sheet(isPresented: $showStreakSheet) {
+            FraxStreakSheet()
         }
         .sheet(item: $selectedTx) { tx in
             TransactionDetailSheet(transaction: tx)
@@ -349,42 +376,51 @@ struct HomeView: View {
         }
     }
 
-    private func darkInsightCard(title: String, value: String, sub: String, footer: String, accent: Color) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private func bentoDarkTile(label: String, value: String, badge: String, accent: Color) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(title)
-                    .font(FraxFont.medium(12.5))
-                    .foregroundStyle(Color.white.opacity(0.62))
+                Text(label)
+                    .font(FraxFont.mono(9.5))
+                    .tracking(0.8)
+                    .foregroundStyle(Color.white.opacity(0.48))
                 Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.36))
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Color.white.opacity(0.35))
             }
 
             Text(value)
-                .font(FraxFont.bold(22))
+                .font(FraxFont.display(21))
                 .monospacedDigit()
-                .foregroundStyle(FraxTheme.darkInkPrimary)
+                .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
 
-            Text(sub)
-                .font(FraxFont.regular(11.5))
-                .monospacedDigit()
-                .foregroundStyle(Color.white.opacity(0.56))
-                .lineLimit(1)
-
-            Divider().background(Color.white.opacity(0.08)).padding(.vertical, 1)
-
-            Text(footer)
-                .font(FraxFont.medium(11))
+            Text(badge)
+                .font(FraxFont.monoBold(10.5))
                 .foregroundStyle(accent)
                 .lineLimit(1)
         }
-        .padding(16)
-        .frame(width: 266, alignment: .leading)
-        .background(Color(hex: "161922"), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 0.75))
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(hex: "151821"), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 0.75))
+    }
+
+    private func filterChip(_ title: String, idx: Int) -> some View {
+        let active = txFilterKind == idx
+        return Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            withAnimation(.snappy(duration: 0.2)) { txFilterKind = idx }
+        } label: {
+            Text(title)
+                .font(active ? FraxFont.semiBold(11) : FraxFont.medium(11))
+                .foregroundStyle(active ? .white : FraxTheme.inkSecondary)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(active ? FraxTheme.darkCard : Color.clear, in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private func transactionRow(_ tx: FinanceTransaction) -> some View {
@@ -392,10 +428,10 @@ struct HomeView: View {
         let accName = store.accounts.first(where: { $0.id == tx.accountId })?.institution ?? "Dompet"
         return HStack(spacing: 12) {
             Image(systemName: symbolForCategory(tx.category))
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 14.5, weight: .semibold))
                 .foregroundStyle(isIncome ? FraxTheme.emerald : FraxTheme.inkPrimary)
                 .frame(width: 40, height: 40)
-                .background(FraxTheme.canvas, in: Circle())
+                .background(FraxTheme.canvas, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(tx.merchant)
@@ -411,7 +447,7 @@ struct HomeView: View {
             Spacer(minLength: 8)
 
             Text("\(isIncome ? "+" : "-")\(formatIDR(tx.amount, masked: store.hideBalances))")
-                .font(FraxFont.bold(14))
+                .font(FraxFont.displaySemi(14))
                 .monospacedDigit()
                 .foregroundStyle(isIncome ? FraxTheme.emerald : FraxTheme.inkPrimary)
                 .lineLimit(1)
@@ -419,5 +455,15 @@ struct HomeView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
         .contentShape(Rectangle())
+    }
+
+    private func quickIngestClipboard() {
+        let clip = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !clip.isEmpty, let parsed = EmailMutasiParser.parse(clip) {
+            _ = store.ingestParsedMutasi(parsed, rawText: clip, source: .autoDetect)
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        } else {
+            onOpenQuickEntry()
+        }
     }
 }

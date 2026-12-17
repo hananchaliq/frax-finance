@@ -87,16 +87,14 @@ struct FraxMarketTickerBar: View {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 HStack(spacing: 4) {
                     Text(item.pair)
-                        .font(FraxFont.medium(10.5))
+                        .font(FraxFont.mono(10))
                         .foregroundStyle(Color.white.opacity(0.45))
                     Text(item.value)
-                        .font(FraxFont.semiBold(10.5))
-                        .monospacedDigit()
+                        .font(FraxFont.monoBold(10.5))
                         .foregroundStyle(Color.white.opacity(0.86))
                     if let ch = item.change {
                         Text(ch)
-                            .font(FraxFont.medium(10))
-                            .monospacedDigit()
+                            .font(FraxFont.mono(10))
                             .foregroundStyle(FraxTheme.emeraldBright)
                     }
                 }
@@ -116,7 +114,7 @@ struct FraxSplitBalanceText: View {
     var body: some View {
         if masked {
             Text("Rp ••••••")
-                .font(FraxFont.bold(size))
+                .font(FraxFont.display(size))
                 .monospacedDigit()
                 .foregroundStyle(primaryColor)
                 .tracking(-1.0)
@@ -127,12 +125,12 @@ struct FraxSplitBalanceText: View {
                 let tail = String(formatted[lastDot...])
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
                     Text(head)
-                        .font(FraxFont.bold(size))
+                        .font(FraxFont.display(size))
                         .monospacedDigit()
                         .foregroundStyle(primaryColor)
-                        .tracking(-1.1)
+                        .tracking(-1.2)
                     Text(tail)
-                        .font(FraxFont.bold(size * 0.66))
+                        .font(FraxFont.displaySemi(size * 0.64))
                         .monospacedDigit()
                         .foregroundStyle(mutedColor)
                         .tracking(-0.5)
@@ -141,7 +139,7 @@ struct FraxSplitBalanceText: View {
                 .animation(.snappy(duration: 0.28), value: formatted)
             } else {
                 Text(formatted)
-                    .font(FraxFont.bold(size))
+                    .font(FraxFont.display(size))
                     .monospacedDigit()
                     .foregroundStyle(primaryColor)
                     .tracking(-1.0)

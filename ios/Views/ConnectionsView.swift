@@ -1,15 +1,13 @@
 import SwiftUI
 
+/// Frax v15.0 Privacy-First Auto-Catat Notifikasi & Cloud Vault
+/// - ZERO sensitive bank API keys, bank passwords, or bank OAuth credentials!
+/// - Pure transparent Notification / Email Mutasi Reader + iOS Shortcuts Automation + AES-256 Encrypted Account Sync!
 struct ConnectionsView: View {
     @EnvironmentObject var store: FraxStore
     @Environment(\.dismiss) private var dismiss
 
-    @State private var apiEndpoint = ""
-    @State private var apiToken = ""
-    @State private var hmacSecret = ""
     @State private var syncStatusMessage: String?
-    @State private var isSyncing = false
-
     @State private var cloudUrl = ""
     @State private var cloudApiKey = ""
     @State private var vaultPassphrase = ""
@@ -20,33 +18,88 @@ struct ConnectionsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let user = store.currentUser {
-                    Section("Akun & Brankas Frax") {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(user.displayName).font(.headline)
-                                Text(user.email).font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button("Keluar", role: .destructive) {
-                                store.logout()
-                                dismiss()
-                            }
+                // Privacy-First Guarantee Banner
+                Section {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: "checkmark.shield.fill")
+                            .font(.system(size: 22))
+                            .foregroundStyle(FraxTheme.emerald)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("100% Tanpa Password & API Bank")
+                                .font(FraxFont.displaySemi(14.5))
+                                .foregroundStyle(FraxTheme.inkPrimary)
+                            Text("Frax tidak pernah meminta login m-banking, PIN bank, atau kredensial sensitif. Pencatatan otomatis bekerja murni lewat teks notifikasi, email mutasi, atau tempel clipboard.")
+                                .font(FraxFont.regular(12))
+                                .foregroundStyle(FraxTheme.inkSecondary)
                         }
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                Section("Auto-Catat Notifikasi & Email Mutasi") {
+                    HStack {
+                        Text("Baca Otomatis Notifikasi & Email")
+                            .font(FraxFont.medium(14.5))
+                        Spacer()
+                        FraxLiquidToggle(isOn: $store.autoDetectEnabled)
+                    }
+
+                    Button("Baca Notifikasi dari Clipboard Sekarang") {
+                        if let clip = UIPasteboard.general.string, !clip.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            if let parsed = EmailMutasiParser.parse(clip) {
+                                let added = store.ingestParsedMutasi(parsed, rawText: clip, source: .autoDetect)
+                                let dir = parsed.type == .income ? "Pemasukan" : "Pengeluaran"
+                                syncStatusMessage = added
+                                    ? "\(dir) \(formatIDR(parsed.amount)) (\(parsed.merchant) · \(parsed.institution)) tercatat."
+                                    : "Mutasi yang sama baru saja tercatat."
+                            } else {
+                                syncStatusMessage = "Teks di clipboard tidak mengandung format mutasi/nominal."
+                            }
+                        } else {
+                            syncStatusMessage = "Clipboard kosong. Salin teks notifikasi atau email bank terlebih dahulu."
+                        }
+                    }
+
+                    Button("Salin URL Automasi iOS Shortcuts (frax://ingest)") {
+                        UIPasteboard.general.string = "frax://ingest?source=notif&text="
+                        syncStatusMessage = "URL Automasi disalin! Tempel di iOS Shortcuts → Automasi Notifikasi/Email."
+                    }
+
+                    Button("Buka Panduan Setup Automasi") {
+                        showGuide = true
+                    }
+
+                    TextField("Tempel teks notifikasi/email bank...", text: $testMutasiText)
+                        .font(FraxFont.regular(13.5))
+                    Button("Uji & Catat Mutasi") {
+                        if let parsed = EmailMutasiParser.parse(testMutasiText) {
+                            let added = store.ingestParsedMutasi(parsed, rawText: testMutasiText, source: .autoDetect)
+                            let dir = parsed.type == .income ? "Pemasukan" : "Pengeluaran"
+                            syncStatusMessage = added
+                                ? "\(dir) \(formatIDR(parsed.amount)) (\(parsed.institution) · \(parsed.matchedSignal)) tercatat."
+                                : "Mutasi identik baru saja tercatat."
+                        } else {
+                            syncStatusMessage = "Format nominal tidak ditemukan. Contoh: Rp 50.000"
+                        }
+                    }
+
+                    if let syncStatusMessage {
+                        Text(syncStatusMessage)
+                            .font(FraxFont.medium(12))
+                            .foregroundStyle(FraxTheme.goldDeep)
                     }
                 }
 
-                Section("Pindah HP & Cloud Akun Otomatis (AES-256)") {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Sinkronisasi Cloud Akun")
-                                .font(.subheadline.weight(.semibold))
-                            Text("Saldo, kartu & riwayat terenkripsi otomatis ikut ke HP baru saat kamu login dengan email ini.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                Section("Pindah HP & Cloud Brankas (AES-256)") {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Sinkronisasi Cloud Akun")
+                            .font(FraxFont.semiBold(14))
+                        Text("Saldo, kartu, foto profil, streak & riwayat terenkripsi otomatis ikut ke HP baru saat login dengan email ini.")
+                            .font(FraxFont.regular(12))
+                            .foregroundStyle(.secondary)
                     }
-                    Button(store.isSyncingVault ? "Menyinkronkan Brankas..." : "Sinkronkan Brankas ke Cloud Sekarang") {
+
+                    Button(store.isSyncingVault ? "Menyinkronkan Brankas..." : "Sinkronkan Brankas Sekarang") {
                         store.triggerManualCloudSync()
                         syncStatusMessage = "Brankas AES-256 tersinkron ke Cloud Akun!"
                     }
@@ -54,11 +107,11 @@ struct ConnectionsView: View {
 
                     TextField("URL Cloud Sync Lintas OS (opsional)", text: $cloudUrl)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    SecureField("API Key Cloud (Supabase / Custom)", text: $cloudApiKey)
+                    SecureField("API Key Cloud Pribadi (opsional)", text: $cloudApiKey)
                     Button("Simpan Cloud Sync") {
                         AuthSyncService.shared.saveCloudConfig(url: cloudUrl, apiKey: cloudApiKey)
                         cloudApiKey = ""
-                        syncStatusMessage = "Cloud Sync tersimpan di Keychain."
+                        syncStatusMessage = "Konfigurasi Cloud Sync tersimpan di Keychain."
                     }
 
                     SecureField("Passphrase Backup Offline (AES-GCM)", text: $vaultPassphrase)
@@ -70,94 +123,11 @@ struct ConnectionsView: View {
                         }
                     }
                     if !exportedToken.isEmpty {
-                        Text(exportedToken).font(.caption2).textSelection(.enabled)
+                        Text(exportedToken).font(FraxFont.mono(10.5)).textSelection(.enabled)
                     }
                 }
 
-                Section("Notifikasi & Email Mutasi") {
-                    if let user = store.currentUser {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Email: \(user.email)")
-                                .font(.subheadline.weight(.semibold))
-                            Text("Terhubung ke Automasi iOS Shortcuts (frax://ingest) atau baca langsung dari teks notifikasi yang disalin.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-
-                    HStack {
-                        Text("Baca Otomatis Notifikasi & Email")
-                        Spacer()
-                        FraxLiquidToggle(isOn: $store.autoDetectEnabled)
-                    }
-
-                    Button("Baca Notifikasi dari Clipboard Sekarang") {
-                        if let clip = UIPasteboard.general.string, !clip.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            if let parsed = EmailMutasiParser.parse(clip) {
-                                let added = store.ingestParsedMutasi(parsed, rawText: clip, source: .autoDetect)
-                                let dir = parsed.type == .income ? "Pemasukan" : "Pengeluaran"
-                                syncStatusMessage = added
-                                    ? "\(dir) \(formatIDR(parsed.amount)) (\(parsed.merchant) • \(parsed.institution)) tercatat."
-                                    : "Mutasi yang sama baru saja tercatat."
-                            } else {
-                                syncStatusMessage = "Teks di clipboard tidak mengandung format mutasi/nominal."
-                            }
-                        } else {
-                            syncStatusMessage = "Clipboard kosong. Salin teks notifikasi atau email bank terlebih dahulu."
-                        }
-                    }
-
-                    Button("Salin URL Automasi (frax://ingest)") {
-                        UIPasteboard.general.string = "frax://ingest?source=email&text="
-                        syncStatusMessage = "URL Automasi disalin! Tempel di iOS Shortcuts → Automasi Email/Notif."
-                    }
-
-                    Button("Buka Panduan Setup Automasi") {
-                        showGuide = true
-                    }
-
-                    TextField("Tempel teks email/notifikasi bank...", text: $testMutasiText)
-                    Button("Uji & Catat Mutasi") {
-                        if let parsed = EmailMutasiParser.parse(testMutasiText) {
-                            let added = store.ingestParsedMutasi(parsed, rawText: testMutasiText, source: .autoDetect)
-                            let dir = parsed.type == .income ? "Pemasukan" : "Pengeluaran"
-                            syncStatusMessage = added
-                                ? "\(dir) \(formatIDR(parsed.amount)) (\(parsed.institution) • \(parsed.matchedSignal)) tercatat."
-                                : "Mutasi identik baru saja tercatat."
-                        } else {
-                            syncStatusMessage = "Format nominal tidak ditemukan. Contoh: Rp 50.000"
-                        }
-                    }
-                }
-
-                Section("Koneksi API Bank & E-Wallet (HTTPS + HMAC-SHA256)") {
-                    TextField("Endpoint API Mutasi (HTTPS)", text: $apiEndpoint)
-                        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    SecureField(BankAPIConnector.shared.hasAPIToken ? "•••••••• (Tersimpan)" : "Bearer Token", text: $apiToken)
-                    SecureField("HMAC-SHA256 Secret", text: $hmacSecret)
-
-                    HStack {
-                        Button("Simpan API") {
-                            BankAPIConnector.shared.saveCredentials(endpoint: apiEndpoint, bearerToken: apiToken, hmacSecret: hmacSecret)
-                            apiToken = ""; hmacSecret = ""
-                            syncStatusMessage = "API Keychain tersimpan."
-                        }
-                        Spacer()
-                        Button(isSyncing ? "Menyinkronkan..." : "Sync Sekarang") {
-                            isSyncing = true
-                            Task {
-                                let res = await BankAPIConnector.shared.syncNow(store: store)
-                                syncStatusMessage = res.message
-                                isSyncing = false
-                            }
-                        }.disabled(apiEndpoint.isEmpty || isSyncing)
-                    }
-                    if let syncStatusMessage {
-                        Text(syncStatusMessage).font(.caption).foregroundStyle(FraxTheme.gold)
-                    }
-                }
-
-                Section("Keamanan Biometrik") {
+                Section("Keamanan Brankas") {
                     HStack {
                         Text("Kunci dengan Face ID")
                         Spacer()
@@ -166,18 +136,18 @@ struct ConnectionsView: View {
                     Button("Hapus Semua Data Lokal", role: .destructive) { store.resetAllData() }
                 }
             }
-            .navigationTitle("Koneksi & Vault")
+            .navigationTitle("Auto-Notif & Vault")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Selesai") { dismiss() } }
             }
             .onAppear {
-                apiEndpoint = BankAPIConnector.shared.savedEndpoint
                 cloudUrl = AuthSyncService.shared.savedCloudURL
             }
             .sheet(isPresented: $showGuide) {
                 FraxGuideSheet()
             }
         }
+        .preferredColorScheme(.light)
     }
 }
