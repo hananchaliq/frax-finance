@@ -52,7 +52,7 @@ struct FraxApp: App {
             if let raw = rawText?.trimmingCharacters(in: .whitespacesAndNewlines),
                !raw.isEmpty,
                let parsed = EmailMutasiParser.parse(raw) {
-                store.ingestParsedMutasi(parsed, rawText: raw, source: .autoDetect)
+                store.ingestParsedMutasi(parsed, rawText: raw, source: .autoDetect, immediateSave: true)
             }
         }
     }

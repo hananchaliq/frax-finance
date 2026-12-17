@@ -187,7 +187,7 @@ final class AuthSyncService {
               let combined = sealed.combined else { return false }
         let url = documentsVaultURL(for: session.email)
         do {
-            try combined.write(to: url, options: [.atomic, .completeFileProtection])
+            try combined.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             return true
         } catch {
             return false

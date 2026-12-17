@@ -3,6 +3,7 @@ import Foundation
 
 struct ParsedMutasi {
     let institution: String
+    let counterpartyInstitution: String? // e.g. "Shopee Pay" when notification says "DANA: Transfer ke ShopeePay Rp50.000"
     let merchant: String
     let amount: Double
     let type: TransactionType
@@ -11,15 +12,52 @@ struct ParsedMutasi {
     let confidence: Double
     let matchedSignal: String
     let dedupHash: String
+    let transferTwinKey: String? // Matches incoming & outgoing halves of the same cross-wallet transfer (e.g. DANA <-> ShopeePay)
 }
 
-/// Indonesian Bank, Digital Bank & E-Wallet Notification/Email/SMS Mutation Parser (Frax v12.0)
-/// - Multi-candidate decimal-safe extractor (ignores trailing "Saldo akhir Rp..." when transaction amount is present!)
-/// - Full Indonesian push notification vocabulary for BCA/myBCA, Mandiri/Livin', BRI/BRImo, BNI/wondr, BSI/BYOND,
-///   Bank NTT/Be-Mobile, Jago, SeaBank, blu, CIMB/OCTO, Jenius, OCBC/Nyala, GoPay, OVO, DANA, ShopeePay, QRIS.
-/// - Context-aware Debit vs Credit classifier (protects "Kartu Kredit" & correctly captures "Transfer dari", "Kamu menerima", "Dikredit").
-/// - Reference-aware 2-minute anti-duplicate window (blocks rapid double alerts without swallowing legitimate same-day repeat purchases).
+/// Indonesian Bank, Digital Bank & E-Wallet Notification/Email/SMS Mutation Parser (Frax v15.1)
+/// - Context-aware Indonesian "dana" (noun: "dana masuk") vs "DANA" (e-wallet brand) disambiguation!
+/// - Position & preposition-aware Source vs Counterparty extractor ("DANA transfer ke ShopeePay" vs "ShopeePay isi saldo dari DANA")!
+/// - Automatic Dual-Wallet Transfer pairing + Twin-Leg anti-double-count fingerprint!
+/// - Multi-candidate decimal-safe extractor (ignores trailing "Saldo akhir Rp...").
 enum EmailMutasiParser {
+    private static let institutionCatalog: [(keyword: String, name: String, requireWordBoundary: Bool)] = [
+        ("blu by bca", "blu by BCA", false), ("blubca", "blu by BCA", false),
+        ("bca syariah", "BCA Syariah", false), ("bca prioritas", "BCA Prioritas", false),
+        ("mybca", "BCA", false), ("bca mobile", "BCA", false), ("m-bca", "BCA", false),
+        ("klikbca", "BCA", false), ("flazz", "BCA Flazz", false), ("sakuku", "Sakuku BCA", false), ("bca", "BCA", true),
+        ("livin", "Mandiri", false), ("e-money", "Mandiri e-money", false), ("mandiri", "Mandiri", false),
+        ("brimo", "BRI", false), ("britama", "BRI", false), ("simpedes", "BRI", false), ("brizzi", "BRI Brizzi", false), ("bri", "BRI", true),
+        ("wondr", "BNI", false), ("taplus", "BNI", false), ("tapcash", "BNI TapCash", false), ("bni", "BNI", true),
+        ("byond", "BSI", false), ("syariah indonesia", "BSI", false), ("bsi", "BSI", true),
+        ("bank ntt", "Bank NTT", false), ("bpd ntt", "Bank NTT", false), ("be-mobile", "Bank NTT", false),
+        ("bank dki", "Bank DKI", false), ("jakone", "Bank DKI", false),
+        ("bank bjb", "Bank BJB", false), ("digi bjb", "Bank BJB", false),
+        ("bank jateng", "Bank Jateng", false), ("bank jatim", "Bank Jatim", false),
+        ("jago syariah", "Jago Syariah", false), ("bank jago", "Bank Jago", false), ("jago", "Bank Jago", true),
+        ("seabank", "SeaBank", false),
+        ("cimb", "CIMB Niaga", false), ("octo", "CIMB Niaga", true),
+        ("jenius", "Jenius", false), ("btpn", "Jenius", true),
+        ("ocbc", "OCBC", false), ("nyala", "OCBC", true),
+        ("permata", "PermataME", false),
+        ("btn", "Bank BTN", true), ("danamon", "Bank Danamon", false), ("bank mega", "Bank Mega", false),
+        ("panin", "Bank Panin", false), ("maybank", "Maybank", false), ("sinarmas", "Bank Sinarmas", false),
+        ("muamalat", "Bank Muamalat", false), ("neobank", "Bank Neo", false), ("bank neo", "Bank Neo", false),
+        ("allo bank", "Allo Bank", false), ("superbank", "Superbank", false),
+        ("krom", "Krom Bank", true), ("bank saqu", "Bank Saqu", false),
+        ("line bank", "LINE Bank", false), ("digibank", "DBS Digibank", false), ("dbs", "DBS Digibank", true),
+        ("tmrw", "UOB TMRW", false), ("uob", "UOB TMRW", true), ("hsbc", "HSBC", false),
+        ("gopay", "GoPay", false), ("go-pay", "GoPay", false), ("gojek", "GoPay", false),
+        ("ovo", "OVO", true),
+        ("shopeepay", "Shopee Pay", false), ("shopee pay", "Shopee Pay", false),
+        ("spaylater", "SPayLater", false), ("spay", "Shopee Pay", true), ("shopee", "Shopee Pay", false),
+        ("linkaja", "LinkAja", false), ("astrapay", "AstraPay", false), ("isaku", "iSaku", false),
+        ("doku", "DOKU Wallet", true), ("flip", "Flip", true),
+        ("kredivo", "Kredivo", false), ("akulaku", "Akulaku", false),
+        ("bibit", "Bibit RDN", true), ("stockbit", "Stockbit RDN", false), ("pluang", "Pluang", false),
+        ("ajaib", "Ajaib RDN", true), ("wise", "Wise", true), ("paypal", "PayPal", false)
+    ]
+
     static func parse(_ rawText: String) -> ParsedMutasi? {
         let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
@@ -29,31 +67,50 @@ enum EmailMutasiParser {
             .replacingOccurrences(of: "\t", with: " ")
         let lower = normalized.lowercased()
 
-        let institution = detectInstitution(lower: lower)
         guard let amount = extractExactAmount(from: normalized), amount > 0 else { return nil }
 
-        let (type, confidence, signal) = classifyDirection(normalized: normalized, lower: lower, institution: institution)
+        let (institution, counterparty) = detectInstitutions(normalized: normalized, lower: lower)
+        let (type, confidence, signal) = classifyDirection(normalized: normalized, lower: lower, institution: institution, counterparty: counterparty)
         let last4 = extractLast4(from: normalized)
-        let merchant = extractMerchant(from: normalized, isIncome: type == .income)
-            ?? (type == .income ? "Dana Masuk \(institution)" : "Transaksi \(institution)")
-        let category = classifyCategory(lower: lower, merchant: merchant, type: type)
+        let extractedMerchant = extractMerchant(from: normalized, isIncome: type == .income)
+        let merchant: String = {
+            if let cp = counterparty, !cp.isEmpty, cp.lowercased() != institution.lowercased() {
+                return type == .income ? "Dari \(cp)" : "Ke \(cp)"
+            }
+            if let m = extractedMerchant { return m }
+            return type == .income ? "Dana Masuk \(institution)" : "Transaksi \(institution)"
+        }()
+        let category: String = {
+            if let cp = counterparty, !cp.isEmpty { return "Transfer" }
+            return classifyCategory(lower: lower, merchant: merchant, type: type)
+        }()
 
-        // Smart dedup hash: uses explicit Ref/Trx ID if present, otherwise a 2-minute rolling window
-        // so duplicate push+email alerts dedupe cleanly while same-day repeat purchases NEVER get dropped!
+        // Smart dedup hash: uses explicit Ref/Trx ID if present, otherwise a 90-second rolling window
+        // Includes institution + type + amount so distinct notifications (e.g. DANA out vs ShopeePay in) NEVER collide!
         let refId = extractReferenceId(from: normalized)
         let windowKey: String
         if let refId {
             windowKey = "ref_\(refId.lowercased())"
         } else {
-            let twoMinBucket = Int(Date().timeIntervalSince1970 / 120.0)
-            windowKey = "t_\(twoMinBucket)"
+            let bucket90s = Int(Date().timeIntervalSince1970 / 90.0)
+            windowKey = "t_\(bucket90s)"
         }
-        let fpRaw = "\(institution.lowercased())|\(type.rawValue)|\(Int(amount))|\(merchant.lowercased())|\(last4 ?? "")|\(windowKey)"
+        let fpRaw = "\(institution.lowercased())|\(counterparty?.lowercased() ?? "")|\(type.rawValue)|\(Int(amount))|\(merchant.lowercased())|\(last4 ?? "")|\(windowKey)"
         let digest = SHA256.hash(data: Data(fpRaw.utf8))
         let dedupHash = digest.prefix(10).map { String(format: "%02x", $0) }.joined()
 
+        // Cross-wallet transfer twin key (e.g. "DANA -> ShopeePay 50000" matches "ShopeePay <- DANA 50000" within 5 min!)
+        let twinKey: String? = {
+            guard let cp = counterparty, !cp.isEmpty else { return nil }
+            let srcKey = canonicalFamily(type == .expense ? institution : cp)
+            let dstKey = canonicalFamily(type == .expense ? cp : institution)
+            guard !srcKey.isEmpty, !dstKey.isEmpty, srcKey != dstKey else { return nil }
+            return "xfr|\(srcKey)|\(dstKey)|\(Int(amount))"
+        }()
+
         return ParsedMutasi(
             institution: institution,
+            counterpartyInstitution: counterparty,
             merchant: merchant,
             amount: amount,
             type: type,
@@ -61,8 +118,26 @@ enum EmailMutasiParser {
             accountLast4: last4,
             confidence: confidence,
             matchedSignal: signal,
-            dedupHash: dedupHash
+            dedupHash: dedupHash,
+            transferTwinKey: twinKey
         )
+    }
+
+    static func canonicalFamily(_ text: String) -> String {
+        let lower = text.lowercased().replacingOccurrences(of: " ", with: "")
+        let families = [
+            "blu", "bcasyariah", "bca", "mandiri", "livin", "bri", "bni", "bsi", "ntt",
+            "jago", "seabank", "cimb", "jenius", "ocbc", "permata", "danamon", "maybank",
+            "mega", "btn", "panin", "sinarmas", "muamalat", "dki", "bjb", "jateng", "jatim",
+            "krom", "allo", "superbank", "saqu", "line", "dbs", "uob", "hsbc",
+            "gopay", "ovo", "dana", "shopee", "spay", "linkaja", "astrapay", "isaku", "doku", "flip", "wise", "paypal"
+        ]
+        for f in families where lower.contains(f) {
+            if f == "livin" { return "mandiri" }
+            if f == "spay" { return "shopee" }
+            return f
+        }
+        return lower
     }
 
     // MARK: - 1. Multi-Candidate Balance-Aware Decimal-Safe Amount Extractor
@@ -78,15 +153,14 @@ enum EmailMutasiParser {
         let nsText = text as NSString
         let fullRange = NSRange(location: 0, length: nsText.length)
 
-        // Pattern 1: Explicit currency prefix ("Rp 1.250.000,00", "Rp. 50.000,-", "Rp50.000", "IDR 1,250,000.00", "Rp 50 000")
         let explicitPatterns: [(String, Int)] = [
             (#"(?:[+\-]\s*)?(?:Rp\.?|IDR)\s*([0-9][0-9\.,\s]*[0-9]|[0-9]+)(?:\s*,\-)?"#, 1),
             (#"([0-9][0-9\.,]*)\s*(?:IDR|Rupiah)\b"#, 2),
-            (#"(?:nominal|jumlah|total|sebesar|senilai|amount|transaksi|bayar|transfer|terima)\s*[:=]?\s*(?:Rp\.?|IDR)?\s*([0-9][0-9\.,]{2,})(?:\s*,\-)?"#, 3)
+            (#"(?:nominal|jumlah|total|sebesar|senilai|amount|transaksi|bayar|transfer|terima|kirim)\s*[:=]?\s*(?:Rp\.?|IDR)?\s*([0-9][0-9\.,]{2,})(?:\s*,\-)?"#, 3)
         ]
 
-        let balanceKeywords = ["saldo akhir", "sisa saldo", "saldo anda", "saldo sekarang", "saldo tersedia", "saldo saat ini", "saldo ", "balance", "sisa limit", "limit tersedia"]
-        let feeKeywords = ["biaya admin", "biaya transaksi", "admin fee", "fee "]
+        let balanceKeywords = ["saldo akhir", "sisa saldo", "saldo anda", "saldo sekarang", "saldo tersedia", "saldo saat ini", "saldo kamu", "balance", "sisa limit", "limit tersedia"]
+        let feeKeywords = ["biaya admin", "biaya transaksi", "biaya transfer", "admin fee", "fee "]
 
         for (pat, prio) in explicitPatterns {
             guard let regex = try? NSRegularExpression(pattern: pat, options: .caseInsensitive) else { continue }
@@ -97,7 +171,6 @@ enum EmailMutasiParser {
                     .trimmingCharacters(in: CharacterSet(charactersIn: ".,"))
                 guard let parsed = parseLocaleAwareNumber(rawToken), parsed >= 100 else { continue }
 
-                // Inspect up to 28 chars immediately preceding this match to detect balance/fee context
                 let prefixStart = max(0, match.range.location - 28)
                 let prefixLen = match.range.location - prefixStart
                 let prefixStr = nsText.substring(with: NSRange(location: prefixStart, length: prefixLen)).lowercased()
@@ -108,7 +181,6 @@ enum EmailMutasiParser {
             }
         }
 
-        // Prefer non-balance, non-fee transaction amounts first!
         if let primary = candidates.first(where: { !$0.isBalanceContext && !$0.isFeeContext }) {
             return primary.value
         }
@@ -116,8 +188,6 @@ enum EmailMutasiParser {
             return nonBal.value
         }
 
-        // Pattern 2: Currency-qualified shorthand ONLY ("Rp 1,5 jt", "Rp50rb", "Rp 25k", "50rb", "1,5jt")
-        // Requires either currency prefix OR full Indonesian word (jt/juta/rb/ribu) so random codes like "4821k" don't false-match
         let shorthandPatterns = [
             #"(?:Rp\.?|IDR)\s*([0-9]+(?:[\.,][0-9]+)?)\s*(juta|jt|ribu|rb|k)\b"#,
             #"\b([0-9]+(?:[\.,][0-9]+)?)\s*(juta|jt|ribu|rb)\b"#
@@ -136,12 +206,10 @@ enum EmailMutasiParser {
             }
         }
 
-        // Last resort: return balance candidate if it was the only monetary figure
         return candidates.first?.value
     }
 
     private static func parseLocaleAwareNumber(_ token: String) -> Double? {
-        // Case A: Indonesian decimal format e.g. "1.250.000,00" or "50.000,50"
         if let commaIdx = token.lastIndex(of: ",") {
             let afterComma = token[token.index(after: commaIdx)...]
             if afterComma.count == 2 && afterComma.allSatisfy(\.isNumber) {
@@ -149,7 +217,6 @@ enum EmailMutasiParser {
                 return Double("\(integerPart).\(afterComma)")
             }
         }
-        // Case B: English/International decimal format e.g. "1,250,000.00" or "45000.00"
         if let dotIdx = token.lastIndex(of: ".") {
             let afterDot = token[token.index(after: dotIdx)...]
             if afterDot.count == 2 && afterDot.allSatisfy(\.isNumber) {
@@ -157,14 +224,139 @@ enum EmailMutasiParser {
                 return Double("\(integerPart).\(afterDot)")
             }
         }
-        // Case C: Pure thousand-separated integer e.g. "1.250.000" or "1,250,000" or "50000"
         let digitsOnly = token.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: "")
         return Double(digitsOnly)
     }
 
-    // MARK: - 2. Context-Aware Income vs Expense Classifier (Full Indonesian Banking & E-Wallet Push Vocabulary!)
-    private static func classifyDirection(normalized: String, lower: String, institution: String) -> (TransactionType, Double, String) {
-        // Strip misleading "kartu kredit" / "tagihan kredit" before checking bank "kredit/CR" keywords
+    // MARK: - 2. Position & Context-Aware Source + Counterparty Institution Detector!
+    /// Fixes the Indonesian `"dana"` (common noun: "dana masuk") vs `"DANA"` (e-wallet brand) collision,
+    /// AND distinguishes the originating notification app (`institution`) from the transfer target/sender (`counterparty`)!
+    private static func detectInstitutions(normalized: String, lower: String) -> (source: String, counterparty: String?) {
+        struct Hit {
+            let name: String
+            let family: String
+            let location: Int
+            let isTargetPreposition: Bool // preceded by "ke ", "menuju ", "tujuan ", "to "
+            let isSenderPreposition: Bool // preceded by "dari ", "from ", "via "
+        }
+
+        let nsLower = lower as NSString
+        let nsOrig = normalized as NSString
+        let fullRange = NSRange(location: 0, length: nsLower.length)
+        var hits: [Hit] = []
+
+        func prepositionFlags(at loc: Int) -> (to: Bool, from: Bool) {
+            let pStart = max(0, loc - 18)
+            let prefix = nsLower.substring(with: NSRange(location: pStart, length: loc - pStart))
+            let isTo = prefix.range(of: #"(?:ke|menuju|tujuan|ke\s+saldo|ke\s+akun|to)\s+$"#, options: .regularExpression) != nil
+            let isFrom = prefix.range(of: #"(?:dari|melalui|lewat|via|from)\s+$"#, options: .regularExpression) != nil
+            return (isTo, isFrom)
+        }
+
+        // 1. Scan all non-DANA institutions by exact match position in text
+        for entry in institutionCatalog {
+            let escaped = NSRegularExpression.escapedPattern(for: entry.keyword)
+            let pattern = entry.requireWordBoundary ? "\\b\(escaped)\\b" : escaped
+            guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { continue }
+            for m in regex.matches(in: lower, range: fullRange) {
+                let flags = prepositionFlags(at: m.range.location)
+                hits.append(Hit(
+                    name: entry.name,
+                    family: canonicalFamily(entry.name),
+                    location: m.range.location,
+                    isTargetPreposition: flags.to,
+                    isSenderPreposition: flags.from
+                ))
+            }
+        }
+
+        // 2. Context-aware DANA e-wallet detector (NEVER fooled by Indonesian noun "dana masuk" / "menerima dana" / "transfer dana"!)
+        if let danaRegex = try? NSRegularExpression(pattern: #"\bdana\b"#, options: .caseInsensitive) {
+            let genericNounAfter = ["masuk", "keluar", "dikembalikan", "diterima", "telah", "anda", "kamu", "sudah", "berhasil", "sebesar", "senilai", "rp", "idr", "dari", "ke rekening", "darurat", "tunai"]
+            let genericNounBefore = ["terima", "menerima", "penerimaan", "transfer", "kirim", "pengiriman", "tarik", "penarikan", "sumber", "isi", "pencairan", "pengembalian", "alokasi", "mutasi"]
+
+            for m in danaRegex.matches(in: normalized, range: fullRange) {
+                let exactToken = nsOrig.substring(with: m.range)
+                let afterStart = m.range.location + m.range.length
+                let afterLen = min(22, nsLower.length - afterStart)
+                let afterStr = afterLen > 0 ? nsLower.substring(with: NSRange(location: afterStart, length: afterLen)).trimmingCharacters(in: .whitespaces) : ""
+                let beforeStart = max(0, m.range.location - 20)
+                let beforeStr = nsLower.substring(with: NSRange(location: beforeStart, length: m.range.location - beforeStart)).trimmingCharacters(in: .whitespaces)
+
+                let hasHeaderPunct = afterStr.hasPrefix(":") || afterStr.hasPrefix("-") || afterStr.hasPrefix("•") || afterStr.hasPrefix("|")
+                let startsHeader = hasHeaderPunct || (m.range.location <= 3 && exactToken == "DANA")
+                let hasWalletPrefix = beforeStr.hasSuffix("saldo")
+                    || beforeStr.hasSuffix("akun")
+                    || beforeStr.hasSuffix("aplikasi")
+                    || beforeStr.hasSuffix("dompet")
+                    || beforeStr.hasSuffix("dari")
+                    || beforeStr.hasSuffix("ke")
+                    || beforeStr.hasSuffix("via")
+                let hasWalletSuffix = afterStr.hasPrefix("kaget")
+                    || afterStr.hasPrefix("id")
+                    || afterStr.hasPrefix("premium")
+                    || afterStr.hasPrefix("plus")
+
+                let explicitDanaBrand = exactToken == "DANA" || startsHeader || hasWalletPrefix || hasWalletSuffix
+
+                // "Dana masuk ..." / "terima dana ..." / "transfer dana ..." are Indonesian common nouns, NOT the DANA e-wallet!
+                let looksGenericNoun = !startsHeader
+                    && exactToken != "DANA"
+                    && !hasWalletPrefix
+                    && !hasWalletSuffix
+                    && (genericNounAfter.contains { afterStr.hasPrefix($0) } || genericNounBefore.contains { beforeStr.hasSuffix($0) })
+
+                // Also reject lowercase/TitleCase "Dana masuk ..." even at index 0 unless followed by ":" / "-" / "•"
+                let leadingNounPhrase = !hasHeaderPunct
+                    && exactToken != "DANA"
+                    && !hasWalletPrefix
+                    && genericNounAfter.contains { afterStr.hasPrefix($0) }
+
+                if explicitDanaBrand && !looksGenericNoun && !leadingNounPhrase {
+                    let flags = prepositionFlags(at: m.range.location)
+                    hits.append(Hit(
+                        name: "DANA",
+                        family: "dana",
+                        location: m.range.location,
+                        isTargetPreposition: flags.to,
+                        isSenderPreposition: flags.from
+                    ))
+                }
+            }
+        }
+
+        // Deduplicate by brand family keeping earliest occurrence
+        let sorted = hits.sorted { $0.location < $1.location }
+        var uniqueHits: [Hit] = []
+        for h in sorted {
+            if !uniqueHits.contains(where: { $0.family == h.family }) {
+                uniqueHits.append(h)
+            }
+        }
+
+        guard !uniqueHits.isEmpty else { return ("Akun", nil) }
+        if uniqueHits.count == 1 {
+            return (uniqueHits[0].name, nil)
+        }
+
+        // Primary institution:
+        // 1) Prefer the FIRST brand NOT preceded by "ke " / "dari " (typically the notification header e.g. "DANA: ..." or "ShopeePay: ...")
+        if let headerBrand = uniqueHits.first(where: { !$0.isTargetPreposition && !$0.isSenderPreposition }) {
+            let secondary = uniqueHits.first(where: { $0.family != headerBrand.family })
+            return (headerBrand.name, secondary?.name)
+        }
+        // 2) If all detected brands have prepositions (e.g. "Dana masuk Rp50.000 dari BCA ke ShopeePay" or "Transfer Rp50.000 dari DANA ke ShopeePay"):
+        let senderHit = uniqueHits.first(where: { $0.isSenderPreposition })
+        let targetHit = uniqueHits.first(where: { $0.isTargetPreposition })
+        if let sender = senderHit, let target = targetHit, sender.family != target.family {
+            let incomingPhrase = lower.contains("dana masuk") || lower.contains("uang masuk") || lower.contains("saldo masuk") || lower.contains("diterima") || lower.contains("terima ")
+            return incomingPhrase ? (target.name, sender.name) : (sender.name, target.name)
+        }
+        return (uniqueHits[0].name, uniqueHits[1].name)
+    }
+
+    // MARK: - 3. Context-Aware Income vs Expense Classifier
+    private static func classifyDirection(normalized: String, lower: String, institution: String, counterparty: String?) -> (TransactionType, Double, String) {
         let sanitized = lower
             .replacingOccurrences(of: "kartu kredit", with: "card_cc")
             .replacingOccurrences(of: "credit card", with: "card_cc")
@@ -172,7 +364,6 @@ enum EmailMutasiParser {
             .replacingOccurrences(of: "tagihan kredit", with: "bill_cc")
             .replacingOccurrences(of: "kreditur", with: "lender_cc")
 
-        // 1. Explicit sign prefix (+Rp / -Rp)
         if normalized.range(of: #"\+\s*(?:Rp\.?|IDR)"#, options: [.regularExpression, .caseInsensitive]) != nil {
             return (.income, 0.99, "Tanda +Rp")
         }
@@ -180,7 +371,7 @@ enum EmailMutasiParser {
             return (.expense, 0.99, "Tanda -Rp")
         }
 
-        // 2. Unambiguous Incoming / Credit signals (checked BEFORE generic "berhasil" so "Transfer dari Budi berhasil" is ALWAYS income!)
+        // Explicit incoming top-up / transfer received signals
         let unambiguousIncomeSignals: [(String, String)] = [
             ("transfer masuk", "Transfer Masuk"),
             ("transfer dari", "Transfer Masuk"),
@@ -196,12 +387,14 @@ enum EmailMutasiParser {
             ("menerima dana", "Dana Diterima"),
             ("menerima transfer", "Transfer Diterima"),
             ("berhasil diterima", "Dana Diterima"),
+            ("berhasil masuk", "Dana Masuk"),
             ("diterima dari", "Diterima dari Pengirim"),
             ("terima uang", "Terima Uang"),
             ("terima dana", "Terima Dana"),
             ("penerimaan dana", "Penerimaan Dana"),
             ("penerimaan transfer", "Penerimaan Transfer"),
             ("saldo bertambah", "Saldo Bertambah"),
+            ("bertambah sebesar", "Saldo Bertambah"),
             ("dikredit", "Rekening Dikredit"),
             ("mutasi kredit", "Mutasi Kredit"),
             ("kredit sebesar", "Mutasi Kredit"),
@@ -223,7 +416,7 @@ enum EmailMutasiParser {
             return (.income, 0.97, label)
         }
 
-        // 3. Strong Outgoing / Debit signals
+        // Strong outgoing / transfer-out signals
         let strongExpenseSignals: [(String, String)] = [
             ("pembayaran qris", "Pembayaran QRIS"),
             ("transaksi qris", "Transaksi QRIS"),
@@ -248,10 +441,11 @@ enum EmailMutasiParser {
             ("terpotong", "Terpotong"),
             ("berhasil kirim", "Kirim Uang"),
             ("kirim uang", "Kirim Uang"),
-            ("berhasil dikirim ke", "Transfer Keluar"),
+            ("berhasil dikirim", "Transfer Keluar"),
             ("transfer berhasil ke", "Transfer Keluar"),
             ("berhasil transfer ke", "Transfer Keluar"),
             ("transfer ke ", "Transfer Keluar"),
+            ("kirim ke ", "Transfer Keluar"),
             ("berhasil ditransfer ke", "Transfer Keluar"),
             ("pembayaran tagihan", "Bayar Tagihan"),
             ("tagihan ", "Tagihan"),
@@ -275,83 +469,42 @@ enum EmailMutasiParser {
             return (.expense, 0.96, label)
         }
 
-        // 4. Smart Top-Up / Isi Saldo Disambiguation
+        // Smart Top-Up / Isi Saldo Disambiguation
         if sanitized.contains("top up") || sanitized.contains("topup") || sanitized.contains("top-up") || sanitized.contains("isi saldo") {
-            let isIncomingTopUp = sanitized.contains("berhasil masuk")
-                || sanitized.contains("saldo bertambah")
-                || sanitized.contains("isi saldo berhasil")
-                || sanitized.contains("top up berhasil")
-                || sanitized.contains("top-up berhasil")
-            let isBankSender = ["BCA", "Mandiri", "BRI", "BNI", "BSI", "Jago", "SeaBank", "CIMB", "Permata", "Bank NTT"].contains {
-                institution.localizedCaseInsensitiveContains($0)
+            let hasTarget = sanitized.contains(" ke ")
+            let hasSender = sanitized.contains(" dari ")
+            if hasSender && !hasTarget {
+                return (.income, 0.95, "Isi Saldo / Top Up Masuk")
             }
-            if isBankSender && (sanitized.contains("ke ") || sanitized.contains("gopay") || sanitized.contains("ovo") || sanitized.contains("dana") || sanitized.contains("shopee")) {
-                return (.expense, 0.93, "Top Up dari Bank")
+            // e.g. "DANA: Berhasil top up saldo ShopeePay Rp50.000" -> outgoing to counterparty!
+            if hasTarget || (counterparty != nil && !hasSender) {
+                return (.expense, 0.94, "Top Up ke Dompet Lain")
             }
-            if isIncomingTopUp || !isBankSender {
-                return (.income, 0.92, "Isi Saldo / Top Up")
+            let isEwalletHeader = ["gopay", "ovo", "dana", "shopee", "linkaja", "astrapay"].contains(canonicalFamily(institution))
+            if isEwalletHeader {
+                return (.income, 0.92, "Isi Saldo E-Wallet")
             }
-            return (.expense, 0.88, "Top Up")
+            return (.expense, 0.90, "Top Up dari Bank")
         }
 
-        // 5. Fallback check on standalone "masuk" vs "keluar"
+        // Cross-wallet "Transfer Rp50.000 ke ShopeePay berhasil" (amount sits between "transfer" and "ke")
+        if (sanitized.contains("transfer") || sanitized.contains("kirim")) && sanitized.contains(" ke ") {
+            return (.expense, 0.96, "Transfer Keluar")
+        }
+
         if sanitized.contains("masuk") && !sanitized.contains("keluar") {
             return (.income, 0.86, "Kata Kunci Masuk")
         }
         return (.expense, 0.84, "Transaksi Debet")
     }
 
-    // MARK: - 3. Institution Detector (60+ Indonesian Banks, Mobile Banking Apps, BPD & E-Wallets)
-    private static func detectInstitution(lower: String) -> String {
-        let map: [(String, String)] = [
-            ("blu by bca", "blu by BCA"), ("blubca", "blu by BCA"),
-            ("bca prioritas", "BCA Prioritas"), ("mybca", "BCA"), ("bca mobile", "BCA"), ("m-bca", "BCA"), ("klikbca", "BCA"), ("flazz", "BCA Flazz"), ("bca", "BCA"),
-            ("livin", "Mandiri"), ("e-money", "Mandiri e-Money"), ("mandiri", "Mandiri"),
-            ("brimo", "BRI"), ("britama", "BRI"), ("simpedes", "BRI"), ("brizzi", "BRI Brizzi"), ("bri", "BRI"),
-            ("wondr", "BNI"), ("taplus", "BNI"), ("tapcash", "BNI TapCash"), ("bni", "BNI"),
-            ("byond", "BSI"), ("bsi", "BSI"), ("syariah indonesia", "BSI"),
-            ("bank ntt", "Bank NTT"), ("bpd ntt", "Bank NTT"), ("be-mobile", "Bank NTT"),
-            ("bank dki", "Bank DKI"), ("jakone", "Bank DKI"),
-            ("bank bjb", "Bank BJB"), ("digi bjb", "Bank BJB"),
-            ("bank jateng", "Bank Jateng"), ("bank jatim", "Bank Jatim"),
-            ("jago syariah", "Jago Syariah"), ("bank jago", "Bank Jago"), ("jago", "Bank Jago"),
-            ("seabank", "SeaBank"),
-            ("cimb", "CIMB Niaga"), ("octo", "CIMB Niaga"),
-            ("jenius", "Jenius"), ("btpn", "Jenius"),
-            ("ocbc", "OCBC"), ("nyala", "OCBC"),
-            ("permata", "PermataME"),
-            ("btn", "Bank BTN"), ("danamon", "Bank Danamon"), ("bank mega", "Bank Mega"),
-            ("panin", "Bank Panin"), ("maybank", "Maybank"), ("sinarmas", "Bank Sinarmas"),
-            ("muamalat", "Bank Muamalat"), ("neobank", "Bank Neo"), ("bank neo", "Bank Neo"), ("allo bank", "Allo Bank"),
-            ("superbank", "Superbank"), ("krom", "Krom Bank"), ("bank saqu", "Bank Saqu"),
-            ("line bank", "LINE Bank"), ("digibank", "DBS Digibank"), ("dbs", "DBS Digibank"),
-            ("tmrw", "UOB TMRW"), ("uob", "UOB TMRW"), ("hsbc", "HSBC"),
-            ("gopay", "GoPay"), ("gojek", "GoPay"),
-            ("ovo", "OVO"),
-            ("dana", "DANA"),
-            ("shopeepay", "Shopee Pay"), ("shopee pay", "Shopee Pay"), ("spay", "Shopee Pay"), ("shopee", "Shopee Pay"),
-            ("linkaja", "LinkAja"), ("astrapay", "AstraPay"), ("isaku", "iSaku"),
-            ("sakuku", "Sakuku"), ("flip", "Flip"), ("bibit", "Bibit RDN"), ("stockbit", "Stockbit RDN"), ("wise", "Wise")
-        ]
-        for (kw, name) in map where lower.contains(kw) {
-            return name
-        }
-        return "Akun"
-    }
-
     // MARK: - 4. Last-4 Account Number & Reference ID Extractors
     private static func extractLast4(from text: String) -> String? {
-        let patterns = [
-            #"(?:\*{2,}|x{2,}|rek(?:ening)?\.?\s*(?:no\.?)?\s*|akhiran\s*|kartu\s*)([0-9]{4})\b"#
-        ]
-        for pat in patterns {
-            if let regex = try? NSRegularExpression(pattern: pat, options: .caseInsensitive) {
-                let range = NSRange(text.startIndex..., in: text)
-                if let m = regex.firstMatch(in: text, range: range),
-                   let r = Range(m.range(at: 1), in: text) {
-                    return String(text[r])
-                }
-            }
+        let pat = #"(?:\*{2,}|x{2,}|rek(?:ening)?\.?\s*(?:no\.?)?\s*|akhiran\s*|kartu\s*)([0-9]{4})\b"#
+        guard let regex = try? NSRegularExpression(pattern: pat, options: .caseInsensitive) else { return nil }
+        let range = NSRange(text.startIndex..., in: text)
+        if let m = regex.firstMatch(in: text, range: range), let r = Range(m.range(at: 1), in: text) {
+            return String(text[r])
         }
         return nil
     }
@@ -369,12 +522,8 @@ enum EmailMutasiParser {
     // MARK: - 5. Merchant / Counterparty Extractor
     private static func extractMerchant(from text: String, isIncome: Bool) -> String? {
         let patterns = isIncome
-            ? [
-                #"(?:dari|pengirim|oleh|from)\s*[:\-]?\s*([A-Za-z0-9\s\.\-\&\*]{2,36}?)(?:\s+(?:sebesar|senilai|berhasil|pada|tgl|rp|idr|ke\s+rek|nominal|saldo)|\.|,|$)"#
-            ]
-            : [
-                #"(?:merchant|di|ke|kepada|untuk|tujuan|to|at)\s*[:\-]?\s*([A-Za-z0-9\s\.\-\&\*]{2,36}?)(?:\s+(?:berhasil|sebesar|senilai|pada|tgl|rp|idr|dengan|via|nominal|saldo)|\.|,|$)"#
-            ]
+            ? [#"(?:dari|pengirim|oleh|from)\s*[:\-]?\s*([A-Za-z0-9\s\.\-\&\*]{2,36}?)(?:\s+(?:sebesar|senilai|berhasil|pada|tgl|rp|idr|ke\s+rek|nominal|saldo)|\.|,|$)"#]
+            : [#"(?:merchant|di|ke|kepada|untuk|tujuan|to|at)\s*[:\-]?\s*([A-Za-z0-9\s\.\-\&\*]{2,36}?)(?:\s+(?:berhasil|sebesar|senilai|pada|tgl|rp|idr|dengan|via|nominal|saldo)|\.|,|$)"#]
 
         for pat in patterns {
             if let regex = try? NSRegularExpression(pattern: pat, options: .caseInsensitive) {

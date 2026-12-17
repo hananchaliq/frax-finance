@@ -12,6 +12,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Run 20 Automated Auto-Capture, Dual-Wallet Transfer & Silent/DND Tests
+        run: |
+          swiftc -parse-as-library ios/Services/EmailMutasiParser.swift scripts/test_mutasi_parser.swift -o /tmp/frax_mutasi_tests
+          /tmp/frax_mutasi_tests
+
       - name: Generate Xcode Project
         working-directory: ios
         run: |
@@ -40,7 +45,7 @@ jobs:
           name: Frax-iOS-ipa
           path: ios/build/Frax-iOS.ipa
 
-      - name: Build for iOS Simulator & Capture 17 Real Frax v14.0 Screenshots
+      - name: Build for iOS Simulator & Capture 21 Real Frax v15.1 Screenshots
         timeout-minutes: 18
         working-directory: ios
         run: |
@@ -175,8 +180,14 @@ jobs:
           xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestCategorySubTab
           sleep 2
           xcrun simctl io "$UDID" screenshot screenshots/ios-kategori.png
+          xcrun simctl terminate "$UDID" com.frax.finance || true
 
-      - name: Upload 20 Real iOS Screenshots
+          # 21. v15.1 Auto-Notif Silent/DND Setup Wizard & Live DANA -> ShopeePay Tester
+          xcrun simctl launch "$UDID" com.frax.finance -UITestShowcase -UITestConnections
+          sleep 2
+          xcrun simctl io "$UDID" screenshot screenshots/ios-connections.png
+
+      - name: Upload 21 Real iOS Screenshots
         uses: actions/upload-artifact@v4
         with:
           name: Frax-iOS-screenshots

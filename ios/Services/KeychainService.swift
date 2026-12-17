@@ -86,6 +86,6 @@ enum KeychainService {
 
     private static func writeMirrorDict(_ dict: [String: String]) {
         guard let data = try? JSONEncoder().encode(dict) else { return }
-        try? data.write(to: mirrorFileURL, options: [.atomic, .completeFileProtection])
+        try? data.write(to: mirrorFileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 }

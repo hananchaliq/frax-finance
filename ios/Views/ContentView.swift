@@ -182,10 +182,79 @@ struct ContentView: View {
                         else if args.contains("-UITestCalendarTab") || args.contains("-UITestCalendarSheet") { activeModal = .kalender }
                         else if args.contains("-UITestAIChat") { activeModal = .aiChat }
                         else if args.contains("-UITestSettings") { activeModal = .settings }
+                        else if args.contains("-UITestConnections") { activeModal = .connections }
                         else if args.contains("-UITestGuide") { activeModal = .guide }
                         else if args.contains("-UITestQuickEntry") { activeModal = .quickEntry(.manual) }
                     }
                 }
+            }
+
+            if let pending = store.pendingClipboardMutasi, store.lastCapturedToast == nil, !showLaunchSplash {
+                VStack {
+                    HStack(spacing: 10) {
+                        Image(systemName: "bolt.badge.checkmark.fill")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(FraxTheme.obsidian)
+                            .frame(width: 30, height: 30)
+                            .background(FraxTheme.goldLight, in: Circle())
+
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(
+                                pending.parsed.counterpartyInstitution != nil
+                                    ? "\(pending.parsed.institution) ↔ \(pending.parsed.counterpartyInstitution ?? "")"
+                                    : "\(pending.parsed.institution) · \(pending.parsed.type == .income ? "Masuk" : "Keluar")"
+                            )
+                            .font(FraxFont.bold(11.5))
+                            .foregroundStyle(FraxTheme.goldLight)
+                            .lineLimit(1)
+
+                            Text("\(formatIDR(pending.parsed.amount)) · \(pending.parsed.merchant)")
+                                .font(FraxFont.mono(11.5))
+                                .foregroundStyle(FraxTheme.darkInkPrimary)
+                                .lineLimit(1)
+                        }
+
+                        Spacer(minLength: 4)
+
+                        Button {
+                            UINotificationFeedbackGenerator().notificationOccurred(.success)
+                            let item = pending
+                            withAnimation(.snappy(duration: 0.22)) {
+                                store.pendingClipboardMutasi = nil
+                            }
+                            _ = store.ingestParsedMutasi(item.parsed, rawText: item.rawText, source: .autoDetect, immediateSave: true)
+                        } label: {
+                            Text("Catat")
+                                .font(FraxFont.bold(11.5))
+                                .foregroundStyle(FraxTheme.obsidian)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(FraxTheme.goldLight, in: Capsule())
+                        }
+                        .buttonStyle(FraxTactileButtonStyle())
+
+                        Button {
+                            withAnimation(.snappy(duration: 0.20)) {
+                                store.pendingClipboardMutasi = nil
+                            }
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(FraxTheme.darkInkSecondary)
+                                .frame(width: 24, height: 24)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .background(FraxTheme.darkCard.opacity(0.97), in: Capsule())
+                    .overlay(Capsule().stroke(FraxTheme.goldLight.opacity(0.45), lineWidth: 1))
+                    .shadow(color: .black.opacity(0.28), radius: 14, y: 7)
+                    .padding(.top, 8)
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .zIndex(92)
             }
 
             if let toast = store.lastCapturedToast {
@@ -228,6 +297,10 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background {
                 store.lockIfProtected()
+            } else if newPhase == .active {
+                // Immediately pull background AppIntent / Shortcuts writes made during Silent/DND/Locked Screen!
+                store.refreshFromDiskIfNewer()
+                store.inspectClipboardForPendingMutasi()
             }
         }
     }

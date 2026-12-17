@@ -16,7 +16,7 @@ struct FraxGuideSheet: View {
 
     @State private var selectedTopic: GuideTopic = .all
     @State private var copiedBanner: String?
-    @State private var sampleInput: String = "BCA: Transfer masuk Rp 1.250.000,00 dari PT Nusantara ke rek ****4821 berhasil (CR)."
+    @State private var sampleInput: String = "DANA: Transfer Rp 50.000 ke ShopeePay berhasil (Ref: DN9021). Sisa saldo Rp 250.000"
     @State private var parsedPreview: ParsedMutasi?
 
     private let shortcutURL = "frax://ingest?source=email&text="
@@ -126,20 +126,23 @@ struct FraxGuideSheet: View {
                         if selectedTopic == .all || selectedTopic == .autoSync {
                             guideSectionCard(
                                 number: "03",
-                                title: "Setup Baca Otomatis Email & Notif Bank",
-                                icon: "envelope.badge.shield.half.filled.fill",
+                                title: "Auto-Catat Jalan di Mode Hening & DND",
+                                icon: "moon.stars.fill",
                                 steps: [
-                                    "Pastikan email notifikasi dari bank/e-wallet (BCA, Mandiri Livin', BRImo, BNI, BSI, GoPay, ShopeePay) masuk ke akun email yang kamu pakai di Frax (\(store.currentUser?.email ?? "email akunmu")).",
-                                    "Buka aplikasi Pintasan (Shortcuts) bawaan iPhone → tab Automasi → tombol '+' → pilih 'Email' (atau Notifikasi) → isi pengirim bank → pilih 'Jalankan Langsung'.",
-                                    "Tambahkan aksi 'Buka URL' dan tempel awalan URL automasi Frax di bawah diikuti variabel 'Isi Email'.",
-                                    "Parser Frax otomatis membedakan Pemasukan (CR / Dana Masuk / +Rp) vs Pengeluaran (DB / QRIS / Kartu Kredit / -Rp) dan mencegah pencatatan ganda via hash SHA-256."
+                                    "iOS memblokir app membaca banner push app lain secara langsung — jadi gunakan Pintasan (Shortcuts) bawaan iPhone agar jalan 100% di background tanpa buka Frax (tetap mencatat saat layar terkunci, Hening, & Jangan Ganggu!).",
+                                    "Opsi 1 (Otomatis Email/SMS): Buka Pintasan → Automasi → '+' → Email / Pesan → isi pengirim (DANA / ShopeePay / BCA / Mandiri) → pilih 'Jalankan Langsung' → tambah aksi 'Catat Transaksi di Frax' lalu isi dengan Isi Email/Pesan.",
+                                    "Opsi 2 (Ketuk Belakang Struk): Buat Pintasan 'Ambil Tangkapan Layar' → 'Catat Bukti Transfer (Screenshot) di Frax', lalu pasang di Pengaturan → Aksesibilitas → Sentuh → Ketuk Bagian Belakang 2×.",
+                                    "Transfer lintas dompet (mis. DANA → ShopeePay Rp50.000) otomatis memotong saldo DANA & menambah saldo ShopeePay sekaligus, dengan proteksi anti double-count saat notifikasi kedua masuk."
                                 ],
-                                actionTitle: "Salin URL Automasi iOS Shortcuts",
-                                actionIcon: "doc.on.doc.fill"
+                                actionTitle: "Buka Aplikasi Pintasan (Shortcuts)",
+                                actionIcon: "wand.and.stars"
                             ) {
+                                if let url = URL(string: "shortcuts://create-automation") {
+                                    UIApplication.shared.open(url)
+                                }
                                 UIPasteboard.general.string = shortcutURL
                                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                                withAnimation { copiedBanner = "URL '\(shortcutURL)' disalin! Tempel di iOS Shortcuts → Buka URL." }
+                                withAnimation { copiedBanner = "Membuka Shortcuts! Pilih aksi 'Catat Transaksi di Frax' dan 'Jalankan Langsung'." }
                             }
 
                             // Interactive Live Mutasi Accuracy Tester
@@ -153,9 +156,17 @@ struct FraxGuideSheet: View {
                                         .foregroundStyle(FraxTheme.darkInkPrimary)
                                 }
 
-                                // 3 Realistic Bank Format Quick Presets
+                                // Realistic Bank & E-Wallet Format Quick Presets
                                 ScrollView(.horizontal, showsIndicators: false) {
                                     HStack(spacing: 7) {
+                                        sampleChip("DANA → ShopeePay") {
+                                            sampleInput = "DANA: Transfer Rp 50.000 ke ShopeePay berhasil (Ref: DN9021). Sisa saldo Rp 250.000"
+                                            parsedPreview = EmailMutasiParser.parse(sampleInput)
+                                        }
+                                        sampleChip("ShopeePay ← DANA") {
+                                            sampleInput = "ShopeePay: Dana masuk Rp 50.000 dari DANA berhasil."
+                                            parsedPreview = EmailMutasiParser.parse(sampleInput)
+                                        }
                                         sampleChip("BCA Masuk (CR)") {
                                             sampleInput = "BCA: Transfer masuk Rp 1.250.000,00 dari PT Nusantara ke rek ****4821 berhasil (CR)."
                                             parsedPreview = EmailMutasiParser.parse(sampleInput)
@@ -164,7 +175,7 @@ struct FraxGuideSheet: View {
                                             sampleInput = "Livin' by Mandiri: Pembayaran QRIS di Kopi Kenangan sebesar Rp 45.000,00 berhasil (DB)."
                                             parsedPreview = EmailMutasiParser.parse(sampleInput)
                                         }
-                                        sampleChip("Kartu Kredit (Anti-Salah)") {
+                                        sampleChip("Kartu Kredit") {
                                             sampleInput = "BCA Kartu Kredit ****8842: Pembayaran berhasil di Tokopedia IDR 850,000.00."
                                             parsedPreview = EmailMutasiParser.parse(sampleInput)
                                         }
@@ -188,7 +199,7 @@ struct FraxGuideSheet: View {
                                                 .font(FraxFont.bold(17))
                                                 .monospacedDigit()
                                                 .foregroundStyle(FraxTheme.darkInkPrimary)
-                                            Text("\(p.institution) • \(p.merchant) • \(p.matchedSignal)")
+                                            Text(p.counterpartyInstitution != nil ? "\(p.institution) ↔ \(p.counterpartyInstitution!) • \(p.matchedSignal)" : "\(p.institution) • \(p.merchant) • \(p.matchedSignal)")
                                                 .font(FraxFont.regular(10.5))
                                                 .foregroundStyle(FraxTheme.darkInkSecondary)
                                                 .lineLimit(2)

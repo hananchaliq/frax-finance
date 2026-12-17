@@ -21,6 +21,7 @@ private struct FraxPersistedVault: Codable {
     var streak: FraxStreakData?
     var savedAt: Date?
     var processedMutasiHashes: [String]?
+    var recentTransferTwins: [String: Date]?
 }
 
 struct AccountCardMetrics {
@@ -64,7 +65,10 @@ final class FraxStore: ObservableObject {
     @Published var needsOnboarding: Bool = false
     @Published var isSyncingVault: Bool = false
     @Published var lastSyncBanner: String?
+    @Published var pendingClipboardMutasi: (parsed: ParsedMutasi, rawText: String)? = nil
     private var processedMutasiHashes: Set<String> = []
+    private var recentTransferTwins: [String: Date] = [:]
+    private var lastCheckedClipboardHash: String = ""
     private var lastLoadedVaultDate: Date = .distantPast
 
     private var vaultURL: URL {
@@ -290,6 +294,7 @@ final class FraxStore: ObservableObject {
         profilePhotoData = nil
         streak = .defaultInitial
         processedMutasiHashes = []
+        recentTransferTwins = [:]
         lastLoadedVaultDate = .distantPast
     }
 
@@ -334,6 +339,7 @@ final class FraxStore: ObservableObject {
         profilePhotoData = decoded.profilePhotoData
         if let st = decoded.streak { streak = st }
         processedMutasiHashes = Set(decoded.processedMutasiHashes ?? [])
+        recentTransferTwins = decoded.recentTransferTwins ?? [:]
         lastLoadedVaultDate = decoded.savedAt ?? Date()
     }
 
@@ -767,69 +773,176 @@ final class FraxStore: ObservableObject {
         saveVault()
     }
 
-    /// Ensures vault & accounts are loaded even when iOS wakes Frax headless in the background via Shortcuts AppIntent!
+    /// Ensures vault & accounts are ALWAYS freshly loaded when iOS wakes Frax headless in background (Shortcuts / DND / Locked Screen!)
     func ensureVaultLoadedForBackgroundIntent() {
         if currentUser == nil, let session = AuthSyncService.shared.currentSession() {
             currentUser = session
-            loadVault()
-        } else if accounts.isEmpty && currentUser != nil {
+        }
+        guard currentUser != nil else { return }
+        if let data = try? Data(contentsOf: vaultURL) {
+            applyDecodedVaultIfNewer(from: data)
+        }
+        if accounts.isEmpty {
             loadVault()
         }
     }
 
-    private func normalizedBrandKey(_ text: String) -> String {
-        let lower = text.lowercased().replacingOccurrences(of: " ", with: "")
-        let families = [
-            "blu", "bca", "mandiri", "livin", "bri", "bni", "bsi", "ntt",
-            "jago", "seabank", "cimb", "jenius", "ocbc", "permata",
-            "gopay", "ovo", "dana", "shopee", "linkaja", "astrapay", "dki", "bjb"
-        ]
-        for f in families where lower.contains(f) {
-            if f == "livin" { return "mandiri" }
-            return f
+    /// Refreshes in-memory state when app returns to foreground so headless background Shortcut updates appear instantly!
+    func refreshFromDiskIfNewer() {
+        guard !ProcessInfo.processInfo.arguments.contains("-UITestShowcase"), currentUser != nil else { return }
+        if let data = try? Data(contentsOf: vaultURL) {
+            applyDecodedVaultIfNewer(from: data)
         }
-        return lower
     }
 
+    /// Smart Foreground Clipboard Check: offers 1-tap banner if user copied a fresh DANA/ShopeePay/Bank notification!
+    func inspectClipboardForPendingMutasi() {
+        guard autoDetectEnabled, currentUser != nil,
+              !ProcessInfo.processInfo.arguments.contains("-UITestShowcase") else { return }
+        guard UIPasteboard.general.hasStrings,
+              let raw = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+              raw.count >= 12, raw.count <= 600 else { return }
+        guard raw != lastCheckedClipboardHash else { return }
+        lastCheckedClipboardHash = raw
+        if let parsed = EmailMutasiParser.parse(raw),
+           !processedMutasiHashes.contains(parsed.dedupHash) {
+            let now = Date()
+            if let twin = parsed.transferTwinKey {
+                let expectedKey = "expect|\(parsed.type.rawValue)|\(twin)"
+                if let ts = recentTransferTwins[expectedKey], now.timeIntervalSince(ts) < 300 {
+                    return
+                }
+            }
+            pendingClipboardMutasi = (parsed, raw)
+        }
+    }
+
+    private func findAccountIndex(matching institutionName: String, last4: String? = nil, excluding excludedIdx: Int? = nil) -> Int? {
+        if let last4 {
+            if let idx = accounts.enumerated().first(where: { $0.offset != excludedIdx && $0.element.last4 == last4 })?.offset {
+                return idx
+            }
+        }
+        let targetFamily = EmailMutasiParser.canonicalFamily(institutionName)
+        guard !targetFamily.isEmpty, targetFamily != "akun" else { return nil }
+        for (i, acc) in accounts.enumerated() where i != excludedIdx {
+            let instFam = EmailMutasiParser.canonicalFamily(acc.institution)
+            let nameFam = EmailMutasiParser.canonicalFamily(acc.name)
+            if (!instFam.isEmpty && (instFam == targetFamily || instFam.contains(targetFamily) || targetFamily.contains(instFam)))
+                || (!nameFam.isEmpty && (nameFam == targetFamily || nameFam.contains(targetFamily) || targetFamily.contains(nameFam))) {
+                return i
+            }
+        }
+        return nil
+    }
+
+    /// Dual-Wallet Aware Mutation Ingestion (Handles DANA -> ShopeePay in 1 OR 2 Notifications, ZERO Double-Count, Safe in Silent/DND!)
     @discardableResult
-    func ingestParsedMutasi(_ parsed: ParsedMutasi, rawText: String, source: TransactionSource = .autoDetect) -> Bool {
+    func ingestParsedMutasi(_ parsed: ParsedMutasi, rawText: String, source: TransactionSource = .autoDetect, immediateSave: Bool = false) -> Bool {
         ensureVaultLoadedForBackgroundIntent()
         guard autoDetectEnabled else { return false }
-        // Prevent duplicate recording from simultaneous push+email alerts within 2-min window
+
+        let now = Date()
+        recentTransferTwins = recentTransferTwins.filter { now.timeIntervalSince($0.value) < 300 }
+
         if !parsed.dedupHash.isEmpty && processedMutasiHashes.contains(parsed.dedupHash) {
             return false
         }
-
-        // Priority 1: Exact Last-4 digit match on user's cards
-        var targetIdx: Int? = nil
-        if let last4 = parsed.accountLast4 {
-            targetIdx = accounts.firstIndex { $0.last4 == last4 }
-        }
-        // Priority 2: Normalized Indonesian bank/e-wallet brand family alias match (e.g. "ShopeePay" <-> "Shopee Pay", "myBCA" <-> "BCA Prioritas")
-        if targetIdx == nil {
-            let parsedFamily = normalizedBrandKey(parsed.institution)
-            targetIdx = accounts.firstIndex {
-                let accFamily = normalizedBrandKey($0.institution)
-                let nameFamily = normalizedBrandKey($0.name)
-                return accFamily == parsedFamily || nameFamily == parsedFamily
-                    || accFamily.contains(parsedFamily) || parsedFamily.contains(accFamily)
+        // 1-to-1 Directional Twin Dedup:
+        // If DANA outgoing already updated BOTH DANA (-50k) & ShopeePay (+50k), we recorded `expect|income|xfr|dana|shopee|50000`.
+        // When ShopeePay's matching `.income` notif arrives, consume it (zero double-count!), while a 2nd independent DANA `.expense` STILL records!
+        if let twinKey = parsed.transferTwinKey {
+            let incomingExpectKey = "expect|\(parsed.type.rawValue)|\(twinKey)"
+            if recentTransferTwins[incomingExpectKey] != nil {
+                recentTransferTwins.removeValue(forKey: incomingExpectKey)
+                if !parsed.dedupHash.isEmpty { processedMutasiHashes.insert(parsed.dedupHash) }
+                if immediateSave { saveVault(immediate: true) }
+                return false
             }
         }
-        // Priority 3: Fallback to primary account
-        if targetIdx == nil && !accounts.isEmpty { targetIdx = 0 }
-        guard let idx = targetIdx else { return false }
+
+        // Priority 1: Match primary institution (by last4 or canonical brand family)
+        let matchedPrimaryIdx = findAccountIndex(matching: parsed.institution, last4: parsed.accountLast4)
+        // Priority 2: Match counterparty institution (e.g. "Shopee Pay" in "DANA: Transfer ke ShopeePay Rp50.000")
+        let matchedCounterpartyIdx: Int? = parsed.counterpartyInstitution.flatMap { cp in
+            findAccountIndex(matching: cp, excluding: matchedPrimaryIdx)
+        }
 
         if !parsed.dedupHash.isEmpty { processedMutasiHashes.insert(parsed.dedupHash) }
+
+        // CASE A — DUAL-WALLET TRANSFER: User owns BOTH source & destination wallets (e.g. DANA & ShopeePay!)
+        if let idx = matchedPrimaryIdx, let cpIdx = matchedCounterpartyIdx, cpIdx != idx {
+            let fromIdx = parsed.type == .expense ? idx : cpIdx
+            let toIdx = parsed.type == .expense ? cpIdx : idx
+            let fromAcc = accounts[fromIdx]
+            let toAcc = accounts[toIdx]
+
+            accounts[fromIdx].balance = max(0, accounts[fromIdx].balance - parsed.amount)
+            accounts[fromIdx].lastSyncedAt = now
+            accounts[toIdx].balance += parsed.amount
+            accounts[toIdx].lastSyncedAt = now
+
+            // Record both sides cleanly so BOTH DANA & ShopeePay activity feeds & 30-day charts reflect the real move!
+            transactions.insert(
+                FinanceTransaction(
+                    id: UUID(), accountId: fromAcc.id,
+                    title: "Transfer ke \(toAcc.institution)", merchant: "Ke \(toAcc.institution)",
+                    amount: parsed.amount, type: .expense, category: "Transfer",
+                    timestamp: now, source: source, rawNotification: rawText
+                ),
+                at: 0
+            )
+            transactions.insert(
+                FinanceTransaction(
+                    id: UUID(), accountId: toAcc.id,
+                    title: "Masuk dari \(fromAcc.institution)", merchant: "Dari \(fromAcc.institution)",
+                    amount: parsed.amount, type: .income, category: "Transfer",
+                    timestamp: now, source: source, rawNotification: rawText
+                ),
+                at: 0
+            )
+
+            if let twinKey = parsed.transferTwinKey {
+                let oppositeType: TransactionType = parsed.type == .expense ? .income : .expense
+                recentTransferTwins["expect|\(oppositeType.rawValue)|\(twinKey)"] = now
+            }
+            recordDailyStreakActivity(xpBonus: 25)
+            saveVault(immediate: immediateSave)
+
+            let toastMsg = "\(fromAcc.institution) → \(toAcc.institution) · \(formatIDR(parsed.amount)) tercatat"
+            showToast(toastMsg)
+            return true
+        }
+
+        // CASE B — ONLY COUNTERPARTY WALLET IS OWNED (e.g. "BRI: Transfer Rp50.000 ke ShopeePay", user only tracks ShopeePay, not BRI)
+        if matchedPrimaryIdx == nil, let cpIdx = matchedCounterpartyIdx {
+            let invertedType: TransactionType = parsed.type == .expense ? .income : .expense
+            let merchantLabel = invertedType == .income ? "Dari \(parsed.institution)" : "Ke \(parsed.institution)"
+            addTransaction(accountId: accounts[cpIdx].id, merchant: merchantLabel, amount: parsed.amount, type: invertedType, category: "Transfer", source: source, note: rawText)
+            if immediateSave { saveVault(immediate: true) }
+            let sign = invertedType == .income ? "+" : "-"
+            showToast("\(merchantLabel) · \(sign)\(formatIDR(parsed.amount)) (\(accounts[cpIdx].institution))")
+            return true
+        }
+
+        // CASE C — SINGLE-WALLET TRANSACTION (primary wallet matched, or fallback to first wallet if unrecognized institution)
+        guard let idx = matchedPrimaryIdx ?? (accounts.isEmpty ? nil : 0) else { return false }
         addTransaction(accountId: accounts[idx].id, merchant: parsed.merchant, amount: parsed.amount, type: parsed.type, category: parsed.category, source: source, note: rawText)
+        if immediateSave {
+            saveVault(immediate: true)
+        }
         let sign = parsed.type == .income ? "+" : "-"
-        let toastMsg = "\(parsed.merchant) • \(sign)\(formatIDR(parsed.amount)) (\(accounts[idx].institution))"
-        lastCapturedToast = toastMsg
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.6) { [weak self] in
-            if self?.lastCapturedToast == toastMsg {
+        showToast("\(parsed.merchant) · \(sign)\(formatIDR(parsed.amount)) (\(accounts[idx].institution))")
+        return true
+    }
+
+    private func showToast(_ msg: String) {
+        lastCapturedToast = msg
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.8) { [weak self] in
+            if self?.lastCapturedToast == msg {
                 self?.lastCapturedToast = nil
             }
         }
-        return true
     }
 
     func addSubscription(name: String, provider: String, category: SubscriptionCategory, amount: Double, billingDay: Int, accountId: UUID, isAutoRenew: Bool) {
@@ -888,7 +1001,8 @@ final class FraxStore: ObservableObject {
             budgets: budgets, debts: debts, installments: installments, faceIDEnabled: faceIDEnabled,
             pinEnabled: pinEnabled, autoDetectEnabled: autoDetectEnabled, hideBalances: hideBalances,
             userProfile: userProfile, profilePhotoData: profilePhotoData, streak: streak,
-            savedAt: Date(), processedMutasiHashes: Array(processedMutasiHashes.suffix(300))
+            savedAt: Date(), processedMutasiHashes: Array(processedMutasiHashes.suffix(300)),
+            recentTransferTwins: recentTransferTwins
         ))
     }
 
@@ -901,7 +1015,9 @@ final class FraxStore: ObservableObject {
         let txCount = transactions.count
 
         let persistBlock = {
-            try? data.write(to: url, options: [.atomic, .completeFileProtection])
+            // completeFileProtectionUntilFirstUserAuthentication keeps hardware encryption at rest
+            // while ALLOWING background iOS Shortcuts AppIntents to read/write in Silent Mode, DND & Locked Screen!
+            try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             if let session {
                 AuthSyncService.shared.saveAccountSummary(
                     email: session.email,
