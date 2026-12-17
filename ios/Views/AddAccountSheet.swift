@@ -693,9 +693,9 @@ struct FullCardDesignGallerySheet: View {
                     ScrollView(showsIndicators: false) {
                         VStack(alignment: .leading, spacing: 22) {
                             if searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && selectedCat == .all {
-                                // Section A: Cocok dengan <Bank> (Exact Video 2 00:02!)
+                                // Section A: Cocok dengan <Bank> (Top 4 crisp matches!)
                                 if !matchingBankCards.isEmpty {
-                                    gallerySection(title: "Cocok dengan \(preferredBankQuery)", items: Array(matchingBankCards.prefix(8)))
+                                    gallerySection(title: "Cocok dengan \(preferredBankQuery)", items: Array(matchingBankCards.prefix(4)))
                                 }
 
                                 // Section B: Desain Frax Studio Artworks (Dither, Halftone, Grainy, Waves, Bauhaus, Dunes, Horizon Sun, Terrazzo!)
@@ -772,7 +772,7 @@ struct FullCardDesignGallerySheet: View {
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 ZStack(alignment: .topTrailing) {
-                    FraxCardArtworkView(assetId: design.id, useBitmapCache: true, showWatermark: true)
+                    FraxCardArtworkView(assetId: design.id, useBitmapCache: true, showWatermark: true, watermarkPosition: .bottomRight)
                         .frame(height: 102)
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
 

@@ -295,14 +295,16 @@ struct HomeView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.top, 10)
 
-                        HStack(spacing: 10) {
-                            Text("Aktivitas Terbaru")
+                        HStack(spacing: 8) {
+                            Text("Aktivitas")
                                 .font(FraxFont.displaySemi(17))
                                 .foregroundStyle(FraxTheme.inkPrimary)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
 
-                            Spacer()
+                            Spacer(minLength: 4)
 
-                            // Compact inline pill filter (Semua · Keluar · Masuk)
+                            // Compact inline pill filter (Semua · Keluar · Masuk — strict single-line!)
                             HStack(spacing: 2) {
                                 filterChip("Semua", idx: 0)
                                 filterChip("Keluar", idx: 1)
@@ -416,6 +418,8 @@ struct HomeView: View {
             Text(title)
                 .font(active ? FraxFont.semiBold(11) : FraxFont.medium(11))
                 .foregroundStyle(active ? .white : FraxTheme.inkSecondary)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 5)
                 .background(active ? FraxTheme.darkCard : Color.clear, in: Capsule())

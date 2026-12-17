@@ -284,11 +284,17 @@ enum FraxCardDesignCatalog {
     }
 }
 
+enum FraxWatermarkPosition {
+    case centerMiddle   // Clean quiet zone centered between EMV chip & VISA badge on live cards!
+    case bottomRight    // Clean micro-hallmark corner on Gallery thumbnails!
+}
+
 /// High-Craft 120fps Card Artwork Renderer with Subtle Engraved `frax.` Hallmark + NSCache GPU Bitmap Acceleration!
 struct FraxCardArtworkView: View {
     let assetId: String
     var useBitmapCache: Bool = false
     var showWatermark: Bool = true
+    var watermarkPosition: FraxWatermarkPosition = .centerMiddle
 
     @State private var cachedImage: UIImage? = nil
 
@@ -328,24 +334,41 @@ struct FraxCardArtworkView: View {
                     .scaledToFill()
             }
 
-            // Tasteful, Subtle Engraved `frax.` Hallmark (Exact Video 2 Micro-Hallmark Restraint!)
+            // Tasteful, Subtle Engraved `frax.` Hallmark — ZERO Overlap with VISA, EMV Chip, or Edit Icon!
             if showWatermark {
-                VStack {
-                    Spacer()
-                    HStack {
-                        Spacer()
-                        HStack(spacing: 0) {
-                            Text("frax")
-                                .font(FraxFont.display(8.5))
-                                .tracking(0.3)
-                                .foregroundStyle(isLight ? Color.black.opacity(0.34) : Color.white.opacity(0.38))
-                            Text(".")
-                                .font(FraxFont.display(9.5))
-                                .foregroundStyle(FraxTheme.goldLight.opacity(isLight ? 0.72 : 0.78))
+                let mark = HStack(spacing: 0) {
+                    Text("frax")
+                        .font(FraxFont.display(8.5))
+                        .tracking(0.35)
+                        .foregroundStyle(isLight ? Color.black.opacity(0.36) : Color.white.opacity(0.38))
+                    Text(".")
+                        .font(FraxFont.display(9.5))
+                        .foregroundStyle(FraxTheme.goldLight.opacity(isLight ? 0.78 : 0.82))
+                }
+
+                Group {
+                    switch watermarkPosition {
+                    case .centerMiddle:
+                        VStack {
+                            Spacer()
+                            HStack {
+                                Spacer()
+                                mark
+                                Spacer()
+                            }
+                            .padding(.bottom, 16)
                         }
-                        .padding(.trailing, 11)
+                    case .bottomRight:
+                        VStack {
+                            Spacer()
+                            HStack {
+                                Spacer()
+                                mark
+                            }
+                            .padding(.trailing, 10)
+                            .padding(.bottom, 8)
+                        }
                     }
-                    Spacer()
                 }
                 .allowsHitTesting(false)
             }
