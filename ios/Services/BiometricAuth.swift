@@ -5,9 +5,11 @@ import LocalAuthentication
 struct BiometricResult {
     let success: Bool
     let message: String?
+    let cancelled: Bool
 }
 
-/// Real Working Biometric (Face ID / Touch ID / Device Passcode) & Salted SHA-256 6-Digit PIN Vault!
+/// Strictly Biometric-Only Authentication (Face ID / Touch ID ONLY — NEVER prompts iPhone Device Passcode!)
+/// Plus Salted SHA-256 6-Digit Frax In-App PIN Vault.
 final class BiometricAuth {
     static var biometryLabel: String {
         let ctx = LAContext()
@@ -17,7 +19,7 @@ final class BiometricAuth {
         case .faceID: return "Face ID"
         case .touchID: return "Touch ID"
         case .opticID: return "Optic ID"
-        default: return "Biometrik / Passcode"
+        default: return "Face ID"
         }
     }
 
@@ -31,37 +33,53 @@ final class BiometricAuth {
         }
     }
 
-    static func canUseBiometricsOrPasscode() -> Bool {
+    static func canUseBiometricsOnly() -> Bool {
         let ctx = LAContext()
         var error: NSError?
         return ctx.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
-            || ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error)
     }
 
-    static func authenticate(reason: String = "Buka Brankas Frax dengan Face ID") async -> BiometricResult {
+    /// Evaluates ONLY Face ID / Touch ID (`deviceOwnerAuthenticationWithBiometrics`) with `localizedFallbackTitle = ""`
+    /// so iOS NEVER asks for the user's iPhone Passcode — any cancel/fallback returns straight to Frax's in-app 6-digit PIN!
+    static func authenticate(reason: String = "Buka Frax dengan Face ID") async -> BiometricResult {
         let context = LAContext()
-        context.localizedCancelTitle = "Pakai PIN"
-        var error: NSError?
+        // Empty fallback title hides Apple's "Enter Password" button so system passcode is NEVER triggered!
+        context.localizedFallbackTitle = ""
+        context.localizedCancelTitle = "Pakai PIN Frax"
 
-        let policy: LAPolicy
-        if context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) {
-            policy = .deviceOwnerAuthenticationWithBiometrics
-        } else if context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) {
-            policy = .deviceOwnerAuthentication
-        } else {
-            return BiometricResult(
-                success: false,
-                message: "Face ID / Touch ID belum diatur di Pengaturan iPhone ini."
-            )
+        var error: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) else {
+            let laCode = (error as? LAError)?.code
+            let msg: String
+            switch laCode {
+            case .biometryNotEnrolled:
+                msg = "Face ID belum diaktifkan di Pengaturan iPhone. Gunakan PIN Frax."
+            case .biometryLockout:
+                msg = "Face ID terkunci sementara. Silakan masukkan PIN Frax."
+            case .biometryNotAvailable:
+                msg = "Izinkan akses Face ID untuk Frax di Pengaturan iPhone."
+            default:
+                msg = "Biometrik tidak tersedia. Gunakan PIN Frax."
+            }
+            return BiometricResult(success: false, message: msg, cancelled: false)
         }
 
         return await withCheckedContinuation { continuation in
-            context.evaluatePolicy(policy, localizedReason: reason) { success, evalError in
+            context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { success, evalError in
                 if success {
-                    continuation.resume(returning: BiometricResult(success: true, message: nil))
+                    continuation.resume(returning: BiometricResult(success: true, message: nil, cancelled: false))
                 } else {
-                    let msg = evalError?.localizedDescription ?? "Verifikasi biometrik dibatalkan."
-                    continuation.resume(returning: BiometricResult(success: false, message: msg))
+                    let laErr = evalError as? LAError
+                    switch laErr?.code {
+                    case .userCancel, .appCancel, .systemCancel, .userFallback:
+                        continuation.resume(returning: BiometricResult(success: false, message: nil, cancelled: true))
+                    case .biometryLockout:
+                        continuation.resume(returning: BiometricResult(success: false, message: "Face ID terlalu banyak percobaan. Masukkan PIN Frax.", cancelled: false))
+                    case .authenticationFailed:
+                        continuation.resume(returning: BiometricResult(success: false, message: "Wajah tidak cocok. Coba lagi atau pakai PIN Frax.", cancelled: false))
+                    default:
+                        continuation.resume(returning: BiometricResult(success: false, message: "Gunakan PIN Frax untuk membuka.", cancelled: false))
+                    }
                 }
             }
         }

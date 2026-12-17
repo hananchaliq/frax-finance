@@ -59,15 +59,29 @@ struct FraxUserProfile: Codable {
     var discoverySource: String?
 }
 
-/// Live Rupiah Input Formula: converts any typed string immediately into "Rp 1.250.000"
-func formatLiveRupiahInput(_ raw: String) -> String {
-    let digits = raw.filter(\.isNumber)
-    guard !digits.isEmpty, let num = Double(digits) else { return "" }
+private let fraxDecimalFormatter: NumberFormatter = {
     let f = NumberFormatter()
     f.numberStyle = .decimal
     f.groupingSeparator = "."
     f.maximumFractionDigits = 0
-    return "Rp \(f.string(from: NSNumber(value: num)) ?? digits)"
+    return f
+}()
+
+private let fraxIDRFormatter: NumberFormatter = {
+    let f = NumberFormatter()
+    f.numberStyle = .currency
+    f.currencyCode = "IDR"
+    f.currencySymbol = "Rp"
+    f.maximumFractionDigits = 0
+    f.locale = Locale(identifier: "id_ID")
+    return f
+}()
+
+/// Live Rupiah Input Formula: converts any typed string immediately into "Rp 1.250.000" (Zero per-frame allocation!)
+func formatLiveRupiahInput(_ raw: String) -> String {
+    let digits = raw.filter(\.isNumber)
+    guard !digits.isEmpty, let num = Double(digits) else { return "" }
+    return "Rp \(fraxDecimalFormatter.string(from: NSNumber(value: num)) ?? digits)"
 }
 
 func parseRupiahDigits(_ formatted: String) -> Double {
@@ -75,13 +89,13 @@ func parseRupiahDigits(_ formatted: String) -> Double {
     return Double(digits) ?? 0
 }
 
-/// Swiss Fintech Typography: Outfit with aligned tabular numerals
+/// SAVVR-Matched Typography: Space Grotesk with aligned tabular numerals
 enum FraxFont {
-    static func regular(_ size: CGFloat) -> Font { .custom("Geist-Regular", size: size) }
-    static func medium(_ size: CGFloat) -> Font { .custom("Geist-Medium", size: size) }
-    static func semiBold(_ size: CGFloat) -> Font { .custom("Geist-SemiBold", size: size) }
-    static func bold(_ size: CGFloat) -> Font { .custom("Geist-Bold", size: size) }
-    static func extraBold(_ size: CGFloat) -> Font { .custom("Geist-ExtraBold", size: size) }
+    static func regular(_ size: CGFloat) -> Font { .custom("SpaceGrotesk-Regular", size: size) }
+    static func medium(_ size: CGFloat) -> Font { .custom("SpaceGrotesk-Medium", size: size) }
+    static func semiBold(_ size: CGFloat) -> Font { .custom("SpaceGroteskLight-SemiBold", size: size) }
+    static func bold(_ size: CGFloat) -> Font { .custom("SpaceGrotesk-Bold", size: size) }
+    static func extraBold(_ size: CGFloat) -> Font { .custom("SpaceGrotesk-Bold", size: size) }
 }
 
 enum AccountType: String, Codable, CaseIterable {
@@ -440,13 +454,7 @@ extension Color {
 
 func formatIDR(_ value: Double, masked: Bool = false) -> String {
     if masked { return "Rp ••••••" }
-    let formatter = NumberFormatter()
-    formatter.numberStyle = .currency
-    formatter.currencyCode = "IDR"
-    formatter.currencySymbol = "Rp"
-    formatter.maximumFractionDigits = 0
-    formatter.locale = Locale(identifier: "id_ID")
-    return formatter.string(from: NSNumber(value: value)) ?? "Rp0"
+    return fraxIDRFormatter.string(from: NSNumber(value: value)) ?? "Rp0"
 }
 
 func formatCompactIDR(_ value: Double, masked: Bool = false) -> String {

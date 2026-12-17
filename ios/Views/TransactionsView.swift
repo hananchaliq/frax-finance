@@ -29,11 +29,16 @@ struct TransactionsView: View {
         }
     }
 
+    private static let dayHeaderFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "id_ID")
+        f.dateFormat = "EEEE, d MMM"
+        return f
+    }()
+
     private var groupedByDay: [(title: String, items: [FinanceTransaction])] {
         let cal = Calendar.current
-        let fmt = DateFormatter()
-        fmt.locale = Locale(identifier: "id_ID")
-        fmt.dateFormat = "EEEE, d MMM"
+        let fmt = Self.dayHeaderFormatter
 
         let dict = Dictionary(grouping: filteredTransactions) { cal.startOfDay(for: $0.timestamp) }
         return dict.keys.sorted(by: >).map { day in

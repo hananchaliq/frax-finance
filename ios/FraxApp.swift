@@ -7,8 +7,8 @@ struct FraxApp: App {
     @StateObject private var store = FraxStore.shared
 
     init() {
-        // Bulletproof runtime font registration for Geist (Swiss neo-grotesk with crisp tabular numerals)
-        let fontNames = ["Geist-Regular", "Geist-Medium", "Geist-SemiBold", "Geist-Bold", "Geist-ExtraBold"]
+        // Bulletproof runtime font registration for Space Grotesk (Savvr signature fintech typeface)
+        let fontNames = ["SpaceGrotesk-Light", "SpaceGrotesk-Regular", "SpaceGrotesk-Medium", "SpaceGrotesk-SemiBold", "SpaceGrotesk-Bold"]
         for name in fontNames {
             if let url = Bundle.main.url(forResource: name, withExtension: "ttf") {
                 CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)

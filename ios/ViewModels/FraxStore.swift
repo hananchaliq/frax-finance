@@ -84,8 +84,13 @@ final class FraxStore: ObservableObject {
         }
     }
 
+    private let vaultIOQueue = DispatchQueue(label: "com.frax.vault.io", qos: .utility)
+
     func lockIfProtected() {
         guard !ProcessInfo.processInfo.arguments.contains("-UITestShowcase") else { return }
+        if currentUser != nil {
+            saveVault(immediate: true)
+        }
         if currentUser != nil && (faceIDEnabled || (pinEnabled && FraxPinVault.hasPin)) {
             isBiometricUnlocked = false
         }
@@ -238,7 +243,7 @@ final class FraxStore: ObservableObject {
     /// Application Support + Documents Encrypted Mirror + iCloud KV BEFORE ending the session!
     func logout() {
         if let session = currentUser {
-            saveVault()
+            saveVault(immediate: true)
             AuthSyncService.shared.saveAccountSummary(
                 email: session.email,
                 displayName: session.displayName,
@@ -349,13 +354,25 @@ final class FraxStore: ObservableObject {
         return Int((saved / totalIncome) * 100)
     }
 
-    /// Real 7-day cashflow buckets computed directly from `transactions` (ZERO dummy hardcoded arrays!)
+    private static let weekdayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "id_ID")
+        f.dateFormat = "EEE"
+        return f
+    }()
+
+    private static let shortDayMonthFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "id_ID")
+        f.dateFormat = "d/M"
+        return f
+    }()
+
+    /// Real 7-day cashflow buckets computed directly from `transactions` (Zero per-frame DateFormatter allocation!)
     func cashflowBuckets(days: Int = 7) -> [CashflowBucket] {
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
-        let fmt = DateFormatter()
-        fmt.locale = Locale(identifier: "id_ID")
-        fmt.dateFormat = days <= 7 ? "EEE" : "d/M"
+        let fmt = days <= 7 ? Self.weekdayFormatter : Self.shortDayMonthFormatter
 
         return (0..<days).reversed().map { offset in
             let dayDate = cal.date(byAdding: .day, value: -offset, to: today) ?? today
@@ -585,9 +602,7 @@ final class FraxStore: ObservableObject {
         let exp = cardTxs.filter { $0.type == .expense }.reduce(0) { $0 + $1.amount }
 
         let cal = Calendar.current
-        let fmt = DateFormatter()
-        fmt.locale = Locale(identifier: "id_ID")
-        fmt.dateFormat = "EEE"
+        let fmt = Self.weekdayFormatter
         let today = cal.startOfDay(for: Date())
         let buckets: [CashflowBucket] = (0..<7).reversed().map { offset in
             let day = cal.date(byAdding: .day, value: -offset, to: today) ?? today
@@ -773,19 +788,42 @@ final class FraxStore: ObservableObject {
         ))
     }
 
-    private func saveVault() {
+    private func saveVault(immediate: Bool = false) {
         guard !ProcessInfo.processInfo.arguments.contains("-UITestShowcase"), let data = encodeVault() else { return }
         lastLoadedVaultDate = Date()
-        try? data.write(to: vaultURL, options: [.atomic, .completeFileProtection])
-        if let session = currentUser {
-            AuthSyncService.shared.saveAccountSummary(
-                email: session.email,
-                displayName: session.displayName,
-                accountCount: accounts.count,
-                txCount: transactions.count
-            )
-            _ = AuthSyncService.shared.syncAccountCloudVault(data, session: session)
-            Task { lastSyncBanner = await AuthSyncService.shared.pushCloudBackup(data, session: session) }
+        let url = vaultURL
+        let session = currentUser
+        let accCount = accounts.count
+        let txCount = transactions.count
+
+        let persistBlock = {
+            try? data.write(to: url, options: [.atomic, .completeFileProtection])
+            if let session {
+                AuthSyncService.shared.saveAccountSummary(
+                    email: session.email,
+                    displayName: session.displayName,
+                    accountCount: accCount,
+                    txCount: txCount
+                )
+                _ = AuthSyncService.shared.syncAccountCloudVault(data, session: session)
+            }
+        }
+
+        if immediate {
+            // Synchronous zero-loss flush on logout or app background
+            vaultIOQueue.sync { persistBlock() }
+        } else {
+            // Off-main serial background persistence — ZERO UI frame drops on tap/toggle!
+            vaultIOQueue.async { persistBlock() }
+        }
+
+        if let session {
+            Task.detached(priority: .utility) {
+                let banner = await AuthSyncService.shared.pushCloudBackup(data, session: session)
+                await MainActor.run { [weak self] in
+                    self?.lastSyncBanner = banner
+                }
+            }
         }
     }
 

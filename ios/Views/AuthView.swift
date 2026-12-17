@@ -36,10 +36,15 @@ struct AuthView: View {
                             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(FraxTheme.gold.opacity(0.35), lineWidth: 0.85))
                             .shadow(color: FraxTheme.obsidian.opacity(0.14), radius: 12, x: 0, y: 6)
 
-                        Text("Frax")
-                            .font(FraxFont.semiBold(28))
-                            .tracking(-0.6)
-                            .foregroundStyle(FraxTheme.inkPrimary)
+                        HStack(spacing: 0) {
+                            Text("frax")
+                                .font(FraxFont.bold(30))
+                                .tracking(-1.0)
+                                .foregroundStyle(FraxTheme.inkPrimary)
+                            Text(".")
+                                .font(FraxFont.bold(30))
+                                .foregroundStyle(FraxTheme.gold)
+                        }
                     }
                     .frame(width: geo.size.width)
 

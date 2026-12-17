@@ -42,10 +42,10 @@ struct WalletView: View {
                 }
                 .padding(.bottom, 120)
             }
-            // ZERO GHOST TOUCHES: Lock underlying wallet cleanly while a card is popped out (subtle soft blur, no dark wall)
+            // ZERO GHOST TOUCHES & ZERO BLUR LAG: Lock underlying wallet with zero-cost opacity dim while card pops out!
             .allowsHitTesting(floatingAccountId == nil)
-            .blur(radius: floatingAccountId != nil ? 3.5 : 0)
-            .animation(.spring(response: 0.30, dampingFraction: 0.86), value: floatingAccountId != nil)
+            .opacity(floatingAccountId != nil ? 0.42 : 1.0)
+            .animation(.easeOut(duration: 0.22), value: floatingAccountId != nil)
 
             // Floating True SceneKit PBR 3D Pop-Out Card Overlay (+ Live Card Switcher ‹ 1/4 › + 180° ATM Back Flip!)
             if floatingAccountId != nil, !store.accounts.isEmpty {

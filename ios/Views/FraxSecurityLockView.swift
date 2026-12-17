@@ -1,11 +1,36 @@
 import SwiftUI
 
-// MARK: - 1. Full-Screen Working Vault Security Lock Gate (Real 6-Digit PIN + Face ID / Touch ID!)
+/// Native iOS Lock-Screen Tactile Keypad Style (instant press bloom, zero lag, zero bordered AI slop!)
+private struct FraxKeypadPressStyle: ButtonStyle {
+    var darkSurface: Bool = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(
+                Circle()
+                    .fill(
+                        darkSurface
+                            ? Color.white.opacity(configuration.isPressed ? 0.22 : 0.065)
+                            : FraxTheme.obsidian.opacity(configuration.isPressed ? 0.12 : 0.045)
+                    )
+            )
+            .scaleEffect(configuration.isPressed ? 0.94 : 1.0)
+            .animation(.easeOut(duration: 0.10), value: configuration.isPressed)
+    }
+}
+
+private let FRAX_KEYPAD_LETTERS: [String: String] = [
+    "2": "ABC", "3": "DEF", "4": "GHI",
+    "5": "JKL", "6": "MNO", "7": "PQRS",
+    "8": "TUV", "9": "WXYZ"
+]
+
+// MARK: - 1. Swiss Private-Banking Minimalist PIN & Face ID Lock Screen (Zero AI Slop!)
 struct FraxSecurityLockView: View {
     @EnvironmentObject var store: FraxStore
     @State private var enteredPin: String = ""
     @State private var errorMsg: String?
-    @State private var shakePhase: CGFloat = 0
+    @State private var shakeOffset: CGFloat = 0
     @State private var isPromptingBio: Bool = false
 
     private var requiresPin: Bool {
@@ -18,94 +43,88 @@ struct FraxSecurityLockView: View {
 
     var body: some View {
         ZStack {
-            FraxTheme.darkCard.ignoresSafeArea()
+            // Pure calm matte obsidian canvas — zero cheesy radial glow!
+            Color(hex: "0C0E12").ignoresSafeArea()
 
-            // Subtle luxury gold glow behind emblem
-            RadialGradient(
-                colors: [FraxTheme.goldLight.opacity(0.14), Color.clear],
-                center: .top,
-                startRadius: 20,
-                endRadius: 340
-            )
-            .ignoresSafeArea()
+            VStack(spacing: 0) {
+                Spacer(minLength: 48)
 
-            VStack(spacing: 24) {
-                Spacer()
-
-                // Sculpted Brand Emblem + Status
-                VStack(spacing: 12) {
+                // Clean Minimal Brand Mark & Account Context
+                VStack(spacing: 14) {
                     Image("frax_brand_icon")
                         .resizable()
                         .scaledToFill()
-                        .frame(width: 68, height: 68)
-                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(FraxTheme.goldLight.opacity(0.4), lineWidth: 0.9))
-                        .shadow(color: Color.black.opacity(0.5), radius: 14, y: 8)
+                        .frame(width: 48, height: 48)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-                    Text("Brankas Frax Terkunci")
-                        .font(FraxFont.extraBold(22))
-                        .foregroundStyle(FraxTheme.darkInkPrimary)
+                    VStack(spacing: 5) {
+                        Text(requiresPin ? "Masukkan PIN" : "Verifikasi \(BiometricAuth.biometryLabel)")
+                            .font(FraxFont.semiBold(21))
+                            .tracking(-0.4)
+                            .foregroundStyle(FraxTheme.darkInkPrimary)
 
-                    Text(requiresPin
-                         ? "Masukkan PIN 6 digit atau gunakan \(BiometricAuth.biometryLabel)"
-                         : "Verifikasi dengan \(BiometricAuth.biometryLabel) untuk membuka brankas")
-                        .font(FraxFont.regular(13))
-                        .foregroundStyle(FraxTheme.darkInkSecondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 32)
+                        Text(store.currentUser?.email ?? "Frax")
+                            .font(FraxFont.regular(13))
+                            .foregroundStyle(Color.white.opacity(0.46))
+                    }
                 }
 
+                Spacer(minLength: 28)
+
                 if requiresPin {
-                    // 6 Animated Gold PIN Dots
-                    HStack(spacing: 16) {
+                    // Precision 6-Dot Indicator (Crisp Hairline Rings -> Instant Gold Fill)
+                    HStack(spacing: 18) {
                         ForEach(0..<6, id: \.self) { idx in
                             let filled = idx < enteredPin.count
                             Circle()
-                                .fill(filled ? FraxTheme.goldLight : Color.white.opacity(0.12))
-                                .frame(width: 15, height: 15)
-                                .overlay(Circle().stroke(filled ? FraxTheme.goldLight : Color.white.opacity(0.28), lineWidth: 1.2))
-                                .scaleEffect(filled ? 1.15 : 1.0)
-                                .animation(.spring(response: 0.22, dampingFraction: 0.65), value: enteredPin.count)
+                                .fill(filled ? FraxTheme.goldLight : Color.clear)
+                                .frame(width: 11, height: 11)
+                                .overlay(
+                                    Circle().stroke(
+                                        filled ? FraxTheme.goldLight : Color.white.opacity(0.32),
+                                        lineWidth: 1.25
+                                    )
+                                )
+                                .scaleEffect(filled ? 1.16 : 1.0)
+                                .animation(.spring(response: 0.20, dampingFraction: 0.62), value: enteredPin.count)
                         }
                     }
-                    .offset(x: shakePhase)
-                    .padding(.vertical, 8)
+                    .offset(x: shakeOffset)
+                    .padding(.bottom, 14)
                 }
 
-                if let errorMsg {
-                    Text(errorMsg)
-                        .font(FraxFont.semiBold(12.5))
-                        .foregroundStyle(FraxTheme.coralBright)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 28)
-                } else {
-                    Text(" ").font(FraxFont.semiBold(12.5))
-                }
+                // Reserved Single-Line Error Slot (prevents layout jump!)
+                Text(errorMsg ?? " ")
+                    .font(FraxFont.medium(12.5))
+                    .foregroundStyle(FraxTheme.coralBright)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+                    .frame(minHeight: 20)
+
+                Spacer(minLength: 24)
 
                 if requiresPin {
-                    // Crisp Tactile 0-9 Numeric Vault Keypad
                     pinKeypad
-                        .padding(.horizontal, 36)
+                        .padding(.horizontal, 34)
                 } else {
                     Button {
                         triggerBiometrics()
                     } label: {
                         HStack(spacing: 10) {
                             Image(systemName: BiometricAuth.biometryIcon)
-                                .font(.system(size: 20, weight: .bold))
+                                .font(.system(size: 19, weight: .medium))
                             Text("Buka dengan \(BiometricAuth.biometryLabel)")
-                                .font(FraxFont.bold(16))
+                                .font(FraxFont.semiBold(15.5))
                         }
                         .foregroundStyle(FraxTheme.obsidian)
-                        .padding(.horizontal, 32)
-                        .padding(.vertical, 16)
+                        .padding(.horizontal, 28)
+                        .padding(.vertical, 15)
                         .background(FraxTheme.goldLight, in: Capsule())
-                        .shadow(color: FraxTheme.goldLight.opacity(0.28), radius: 14, y: 6)
                     }
                     .buttonStyle(FraxTactileButtonStyle())
                 }
 
-                Spacer()
+                Spacer(minLength: 42)
             }
         }
         .onAppear {
@@ -122,24 +141,24 @@ struct FraxSecurityLockView: View {
             ["7", "8", "9"],
             [showBioKey ? "BIO" : "", "0", "DEL"]
         ]
-        return VStack(spacing: 14) {
+        return VStack(spacing: 16) {
             ForEach(rows, id: \.self) { row in
-                HStack(spacing: 22) {
+                HStack(spacing: 24) {
                     ForEach(row, id: \.self) { key in
                         if key.isEmpty {
-                            Color.clear.frame(width: 72, height: 72)
+                            Color.clear.frame(width: 76, height: 76)
                         } else if key == "BIO" {
                             Button {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
                                 triggerBiometrics()
                             } label: {
                                 Image(systemName: BiometricAuth.biometryIcon)
-                                    .font(.system(size: 24, weight: .semibold))
+                                    .font(.system(size: 24, weight: .regular))
                                     .foregroundStyle(FraxTheme.goldLight)
-                                    .frame(width: 72, height: 72)
-                                    .background(FraxTheme.goldLight.opacity(0.14), in: Circle())
-                                    .overlay(Circle().stroke(FraxTheme.goldLight.opacity(0.38), lineWidth: 0.9))
+                                    .frame(width: 76, height: 76)
                             }
-                            .buttonStyle(FraxTactileButtonStyle())
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(BiometricAuth.biometryLabel)
                         } else if key == "DEL" {
                             Button {
                                 if !enteredPin.isEmpty {
@@ -148,26 +167,31 @@ struct FraxSecurityLockView: View {
                                     errorMsg = nil
                                 }
                             } label: {
-                                Image(systemName: "delete.left.fill")
-                                    .font(.system(size: 20, weight: .semibold))
-                                    .foregroundStyle(FraxTheme.darkInkSecondary)
-                                    .frame(width: 72, height: 72)
-                                    .background(Color.white.opacity(0.06), in: Circle())
+                                Image(systemName: "delete.left")
+                                    .font(.system(size: 21, weight: .regular))
+                                    .foregroundStyle(Color.white.opacity(enteredPin.isEmpty ? 0.20 : 0.85))
+                                    .frame(width: 76, height: 76)
                             }
-                            .buttonStyle(FraxTactileButtonStyle())
+                            .buttonStyle(.plain)
+                            .disabled(enteredPin.isEmpty)
+                            .accessibilityLabel("Hapus")
                         } else {
                             Button {
                                 handleDigit(key)
                             } label: {
-                                Text(key)
-                                    .font(FraxFont.bold(26))
-                                    .monospacedDigit()
-                                    .foregroundStyle(FraxTheme.darkInkPrimary)
-                                    .frame(width: 72, height: 72)
-                                    .background(FraxTheme.darkCardElevated, in: Circle())
-                                    .overlay(Circle().stroke(FraxTheme.darkHairlineStrong, lineWidth: 0.85))
+                                VStack(spacing: 1) {
+                                    Text(key)
+                                        .font(FraxFont.medium(29))
+                                        .monospacedDigit()
+                                        .foregroundStyle(FraxTheme.darkInkPrimary)
+                                    Text(FRAX_KEYPAD_LETTERS[key] ?? " ")
+                                        .font(FraxFont.medium(8.5))
+                                        .tracking(1.4)
+                                        .foregroundStyle(Color.white.opacity(0.32))
+                                }
+                                .frame(width: 76, height: 76)
                             }
-                            .buttonStyle(FraxTactileButtonStyle())
+                            .buttonStyle(FraxKeypadPressStyle(darkSurface: true))
                         }
                     }
                 }
@@ -184,18 +208,18 @@ struct FraxSecurityLockView: View {
         if enteredPin.count == 6 {
             if FraxPinVault.verifyPin(enteredPin) {
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                withAnimation(.easeOut(duration: 0.22)) {
+                withAnimation(.easeOut(duration: 0.20)) {
                     store.isBiometricUnlocked = true
                 }
             } else {
                 UINotificationFeedbackGenerator().notificationOccurred(.error)
-                errorMsg = "PIN salah. Coba masukkan PIN 6 digit yang benar."
-                withAnimation(.spring(response: 0.08, dampingFraction: 0.2)) { shakePhase = 14 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-                    withAnimation(.spring(response: 0.08, dampingFraction: 0.2)) { shakePhase = -14 }
+                errorMsg = "PIN tidak cocok"
+                withAnimation(.spring(response: 0.07, dampingFraction: 0.25)) { shakeOffset = 12 }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.07) {
+                    withAnimation(.spring(response: 0.07, dampingFraction: 0.25)) { shakeOffset = -12 }
                 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
-                    withAnimation(.spring(response: 0.12, dampingFraction: 0.6)) { shakePhase = 0 }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                    withAnimation(.spring(response: 0.10, dampingFraction: 0.65)) { shakeOffset = 0 }
                     enteredPin = ""
                 }
             }
@@ -206,15 +230,15 @@ struct FraxSecurityLockView: View {
         guard !isPromptingBio else { return }
         isPromptingBio = true
         Task {
-            let res = await BiometricAuth.authenticate(reason: "Buka kunci Brankas Frax")
+            let res = await BiometricAuth.authenticate(reason: "Buka Frax dengan \(BiometricAuth.biometryLabel)")
             await MainActor.run {
                 isPromptingBio = false
                 if res.success {
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    withAnimation(.easeOut(duration: 0.22)) {
+                    withAnimation(.easeOut(duration: 0.20)) {
                         store.isBiometricUnlocked = true
                     }
-                } else if let msg = res.message {
+                } else if !res.cancelled, let msg = res.message {
                     errorMsg = msg
                 }
             }
@@ -222,7 +246,7 @@ struct FraxSecurityLockView: View {
     }
 }
 
-// MARK: - 2. Real 6-Digit PIN Setup & Confirmation Sheet (Called from Settings & Onboarding!)
+// MARK: - 2. Minimalist Pro 6-Digit PIN Setup Sheet (Matched Borderless Native Tactile Keypad)
 struct FraxPinSetupSheet: View {
     @Environment(\.dismiss) private var dismiss
     var onComplete: (String) -> Void
@@ -237,94 +261,100 @@ struct FraxPinSetupSheet: View {
             ZStack {
                 FraxTheme.canvas.ignoresSafeArea()
 
-                VStack(spacing: 22) {
-                    Spacer()
+                VStack(spacing: 0) {
+                    Spacer(minLength: 32)
 
-                    VStack(spacing: 8) {
-                        Image(systemName: "lock.shield.fill")
-                            .font(.system(size: 32, weight: .bold))
-                            .foregroundStyle(FraxTheme.goldDeep)
-                        Text(step == 0 ? "Buat PIN 6 Digit" : "Konfirmasi PIN 6 Digit")
-                            .font(FraxFont.extraBold(22))
+                    VStack(spacing: 6) {
+                        Text(step == 0 ? "Buat PIN 6 Digit" : "Konfirmasi PIN")
+                            .font(FraxFont.semiBold(22))
+                            .tracking(-0.4)
                             .foregroundStyle(FraxTheme.inkPrimary)
                         Text(step == 0
-                             ? "PIN ini akan mengunci brankas setiap kali aplikasi dibuka kembali."
-                             : "Masukkan ulang 6 digit PIN yang baru saja kamu buat.")
-                            .font(FraxFont.regular(13))
+                             ? "Gunakan 6 angka untuk mengunci Frax"
+                             : "Masukkan ulang PIN yang baru kamu buat")
+                            .font(FraxFont.regular(13.5))
                             .foregroundStyle(FraxTheme.inkSecondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 32)
                     }
 
-                    // 6 Dots
-                    HStack(spacing: 14) {
+                    Spacer(minLength: 26)
+
+                    HStack(spacing: 18) {
                         ForEach(0..<6, id: \.self) { idx in
                             let filled = idx < currentInput.count
                             Circle()
-                                .fill(filled ? FraxTheme.darkCard : FraxTheme.surface)
-                                .frame(width: 16, height: 16)
-                                .overlay(Circle().stroke(filled ? FraxTheme.gold : FraxTheme.hairlineStrong, lineWidth: 1.5))
-                                .scaleEffect(filled ? 1.12 : 1.0)
-                                .animation(.spring(response: 0.2, dampingFraction: 0.65), value: currentInput.count)
+                                .fill(filled ? FraxTheme.obsidian : Color.clear)
+                                .frame(width: 11, height: 11)
+                                .overlay(
+                                    Circle().stroke(
+                                        filled ? FraxTheme.obsidian : FraxTheme.hairlineStrong,
+                                        lineWidth: 1.25
+                                    )
+                                )
+                                .scaleEffect(filled ? 1.15 : 1.0)
+                                .animation(.spring(response: 0.20, dampingFraction: 0.65), value: currentInput.count)
                         }
                     }
-                    .padding(.vertical, 6)
+                    .padding(.bottom, 12)
 
-                    if let errorMsg {
-                        Text(errorMsg)
-                            .font(FraxFont.semiBold(12.5))
-                            .foregroundStyle(FraxTheme.coral)
-                    } else {
-                        Text(" ").font(FraxFont.semiBold(12.5))
-                    }
+                    Text(errorMsg ?? " ")
+                        .font(FraxFont.medium(12.5))
+                        .foregroundStyle(FraxTheme.coral)
+                        .frame(minHeight: 20)
 
-                    // 0-9 Keypad (60% Pearl / 30% Obsidian)
+                    Spacer(minLength: 20)
+
                     let rows: [[String]] = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["", "0", "DEL"]]
-                    VStack(spacing: 12) {
+                    VStack(spacing: 14) {
                         ForEach(rows, id: \.self) { row in
-                            HStack(spacing: 20) {
+                            HStack(spacing: 22) {
                                 ForEach(row, id: \.self) { key in
                                     if key.isEmpty {
-                                        Color.clear.frame(width: 72, height: 72)
+                                        Color.clear.frame(width: 74, height: 74)
                                     } else if key == "DEL" {
                                         Button {
-                                            if !currentInput.isEmpty { currentInput.removeLast() }
+                                            if !currentInput.isEmpty {
+                                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                                currentInput.removeLast()
+                                            }
                                         } label: {
-                                            Image(systemName: "delete.left.fill")
-                                                .font(.system(size: 19, weight: .semibold))
-                                                .foregroundStyle(FraxTheme.inkSecondary)
-                                                .frame(width: 72, height: 72)
-                                                .background(FraxTheme.surfaceElevated, in: Circle())
+                                            Image(systemName: "delete.left")
+                                                .font(.system(size: 20, weight: .regular))
+                                                .foregroundStyle(FraxTheme.inkPrimary.opacity(currentInput.isEmpty ? 0.25 : 0.85))
+                                                .frame(width: 74, height: 74)
                                         }
-                                        .buttonStyle(FraxTactileButtonStyle())
+                                        .buttonStyle(.plain)
+                                        .disabled(currentInput.isEmpty)
                                     } else {
                                         Button {
                                             appendDigit(key)
                                         } label: {
-                                            Text(key)
-                                                .font(FraxFont.bold(24))
-                                                .monospacedDigit()
-                                                .foregroundStyle(FraxTheme.inkPrimary)
-                                                .frame(width: 72, height: 72)
-                                                .background(FraxTheme.surface, in: Circle())
-                                                .overlay(Circle().stroke(FraxTheme.hairlineStrong, lineWidth: 0.9))
-                                                .shadow(color: FraxTheme.obsidian.opacity(0.05), radius: 5, y: 2)
+                                            VStack(spacing: 1) {
+                                                Text(key)
+                                                    .font(FraxFont.medium(28))
+                                                    .monospacedDigit()
+                                                    .foregroundStyle(FraxTheme.inkPrimary)
+                                                Text(FRAX_KEYPAD_LETTERS[key] ?? " ")
+                                                    .font(FraxFont.medium(8.5))
+                                                    .tracking(1.4)
+                                                    .foregroundStyle(FraxTheme.inkSecondary.opacity(0.6))
+                                            }
+                                            .frame(width: 74, height: 74)
                                         }
-                                        .buttonStyle(FraxTactileButtonStyle())
+                                        .buttonStyle(FraxKeypadPressStyle(darkSurface: false))
                                     }
                                 }
                             }
                         }
                     }
 
-                    Spacer()
+                    Spacer(minLength: 36)
                 }
             }
-            .navigationTitle("Atur PIN Brankas")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Batal") { dismiss() }
+                        .font(FraxFont.medium(15))
                         .foregroundStyle(FraxTheme.goldDeep)
                 }
             }
@@ -342,7 +372,7 @@ struct FraxPinSetupSheet: View {
             if step == 0 {
                 firstPin = currentInput
                 currentInput = ""
-                withAnimation(.snappy) { step = 1 }
+                withAnimation(.snappy(duration: 0.26)) { step = 1 }
             } else {
                 if currentInput == firstPin {
                     FraxPinVault.savePin(currentInput)
@@ -351,7 +381,7 @@ struct FraxPinSetupSheet: View {
                     dismiss()
                 } else {
                     UINotificationFeedbackGenerator().notificationOccurred(.error)
-                    errorMsg = "Konfirmasi PIN tidak cocok. Ulangi lagi."
+                    errorMsg = "PIN tidak cocok, ulangi lagi"
                     currentInput = ""
                     step = 0
                     firstPin = ""

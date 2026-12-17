@@ -87,6 +87,7 @@ struct FraxLyingCardWallView: View {
                 lyingMiniCard(assetId: card.0, title: card.1, badge: card.2)
             }
         }
+        .drawingGroup(opaque: false)
         .offset(x: baseOffset + shift)
     }
 
@@ -125,64 +126,83 @@ struct FraxLyingCardWallView: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(Color.white.opacity(0.42), lineWidth: 0.7))
-        .shadow(color: FraxTheme.obsidian.opacity(0.16), radius: 8, x: 0, y: 5)
+        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(Color.white.opacity(0.36), lineWidth: 0.65))
     }
 }
 
+/// SAVVR-Inspired Minimalist Frax Loading Screen (60% Pearl / 30% Obsidian / 20% 24K Gold, Zero Lag 120Hz!)
+/// - Clean centered breathing Savvr-inspired geometric arrow-F emblem + iconic "frax." wordmark + sleek gold shimmer progress bar!
 struct FraxLaunchSplashView: View {
     var onFinished: () -> Void
 
-    @State private var brandVisible = false
+    @State private var logoRevealed = false
+    @State private var barProgress: CGFloat = 0.0
+    @State private var breathe = false
     @State private var dismissOpacity: Double = 1.0
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                FraxTheme.canvas.ignoresSafeArea()
+        ZStack {
+            FraxTheme.canvas.ignoresSafeArea()
 
-                VStack(spacing: 0) {
-                    // Top to middle: Multiple neatly aligned rows of lying-down gliding bank cards
-                    FraxLyingCardWallView(width: geo.size.width, height: geo.size.height * 0.52)
+            VStack(spacing: 0) {
+                Spacer()
 
-                    Spacer(minLength: 18)
+                VStack(spacing: 18) {
+                    Image("frax_brand_icon")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 82, height: 82)
+                        .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
+                        .shadow(color: FraxTheme.obsidian.opacity(0.16), radius: 18, x: 0, y: 8)
+                        .scaleEffect(logoRevealed ? (breathe ? 1.03 : 0.99) : 0.84)
 
-                    // Slightly below center (NOT pinned at bottom!) — PURE App Icon + "Frax" ONLY!
-                    VStack(spacing: 14) {
-                        Image("frax_brand_icon")
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 72, height: 72)
-                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(FraxTheme.gold.opacity(0.35), lineWidth: 0.85))
-                            .shadow(color: FraxTheme.obsidian.opacity(0.16), radius: 14, x: 0, y: 7)
-
-                        Text("Frax")
-                            .font(FraxFont.semiBold(30))
-                            .tracking(-0.6)
+                    HStack(spacing: 0) {
+                        Text("frax")
+                            .font(FraxFont.bold(32))
+                            .tracking(-1.2)
                             .foregroundStyle(FraxTheme.inkPrimary)
+                        Text(".")
+                            .font(FraxFont.bold(32))
+                            .foregroundStyle(FraxTheme.gold)
                     }
-                    .frame(width: geo.size.width)
-                    .scaleEffect(brandVisible ? 1.0 : 0.92)
-                    .opacity(brandVisible ? 1.0 : 0)
 
-                    // Generous calm bottom space so brand sits cleanly in middle-lower zone (NOT bottom edge!)
-                    Spacer(minLength: geo.size.height * 0.22)
+                    // Sleek Savvr-inspired ultra-thin animated loading progress bar
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(FraxTheme.hairlineStrong)
+                            .frame(width: 88, height: 3.5)
+                        Capsule()
+                            .fill(FraxTheme.darkCard)
+                            .frame(width: max(18, 88 * barProgress), height: 3.5)
+                    }
+                    .padding(.top, 4)
                 }
-                .frame(width: geo.size.width, height: geo.size.height)
+                .opacity(logoRevealed ? 1.0 : 0)
+
+                Spacer()
             }
-            .opacity(dismissOpacity)
         }
+        .opacity(dismissOpacity)
         .onAppear {
-            withAnimation(.spring(response: 0.56, dampingFraction: 0.84)) {
-                brandVisible = true
-            }
-            if !ProcessInfo.processInfo.arguments.contains("-UITestSplash") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.45) {
-                    withAnimation(.easeInOut(duration: 0.28)) {
+            let isCISplash = ProcessInfo.processInfo.arguments.contains("-UITestSplash")
+            if isCISplash {
+                logoRevealed = true
+                barProgress = 0.68
+            } else {
+                withAnimation(.spring(response: 0.48, dampingFraction: 0.82)) {
+                    logoRevealed = true
+                }
+                withAnimation(.easeInOut(duration: 1.05)) {
+                    barProgress = 1.0
+                }
+                withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) {
+                    breathe = true
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.15) {
+                    withAnimation(.easeOut(duration: 0.24)) {
                         dismissOpacity = 0
                     }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
                         onFinished()
                     }
                 }

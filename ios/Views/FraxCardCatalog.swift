@@ -461,5 +461,7 @@ struct FraxCardArtworkView: View {
                 endPoint: .bottom
             )
         }
+        // Metal GPU rasterization cache — eliminates CPU Canvas vector redraw lag while scrolling!
+        .drawingGroup(opaque: true)
     }
 }
