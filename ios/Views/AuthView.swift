@@ -22,8 +22,7 @@ struct AuthView: View {
 
                 VStack(spacing: 0) {
                     // Top-to-middle: Gliding horizontal rows of lying-down bank cards
-                    FraxLyingCardWallView(height: geo.size.height * 0.45)
-                        .padding(.top, 8)
+                    FraxLyingCardWallView(width: geo.size.width, height: geo.size.height * 0.45)
 
                     Spacer(minLength: 10)
 
@@ -42,6 +41,7 @@ struct AuthView: View {
                             .tracking(-0.6)
                             .foregroundStyle(FraxTheme.inkPrimary)
                     }
+                    .frame(width: geo.size.width)
 
                     Spacer(minLength: 24)
 
@@ -106,6 +106,7 @@ struct AuthView: View {
                     .padding(.horizontal, 20)
                     .padding(.bottom, 18)
                 }
+                .frame(width: geo.size.width, height: geo.size.height)
             }
         }
         .sheet(isPresented: $showAuthSheet) {

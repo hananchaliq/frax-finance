@@ -3,6 +3,7 @@ import SwiftUI
 
 // MARK: - 1. Iconic Gliding Lying-Down Card Wall Launch Splash (Top-to-Mid Moving Cards + Pure Icon & "Frax" Slightly Below Center!)
 struct FraxLyingCardWallView: View {
+    var width: CGFloat
     var height: CGFloat = 380
     @State private var drift: Bool = false
 
@@ -33,40 +34,51 @@ struct FraxLyingCardWallView: View {
         ("card_permatame", "Permata", "VISA")
     ]
 
+    private let row4: [(String, String, String)] = [
+        ("card_ocbc_nyala", "OCBC Nyala", "VISA"),
+        ("card_mandiri_platinum", "Mandiri Plat", "VISA"),
+        ("card_bni_emerald", "BNI Emerald", "MC"),
+        ("card_jago_syariah", "Jago Syariah", "VISA"),
+        ("card_linkaja", "LinkAja", "QRIS"),
+        ("card_astrapay", "AstraPay", "QRIS")
+    ]
+
     var body: some View {
-        ZStack(alignment: .top) {
-            VStack(spacing: 10) {
-                cardLane(cards: row1, baseOffset: -42, shift: drift ? 54 : -26)
-                cardLane(cards: row2, baseOffset: -18, shift: drift ? -58 : 28)
-                cardLane(cards: row3, baseOffset: -36, shift: drift ? 48 : -32)
+        // Color.clear anchors exact screen width so the wide drifting card lanes NEVER expand the parent VStack!
+        Color.clear
+            .frame(width: width, height: height)
+            .overlay(alignment: .center) {
+                VStack(spacing: 10) {
+                    cardLane(cards: row1, baseOffset: -30, shift: drift ? 46 : -26)
+                    cardLane(cards: row2, baseOffset: 10, shift: drift ? -50 : 24)
+                    cardLane(cards: row3, baseOffset: -20, shift: drift ? 42 : -30)
+                    cardLane(cards: row4, baseOffset: 16, shift: drift ? -44 : 26)
+                }
+                .fixedSize()
+                // Lying-down perspective tilt (subtle architectural tabletop angle, clean & lightweight!)
+                .rotation3DEffect(.degrees(26), axis: (x: 1, y: 0, z: 0), perspective: 0.45)
+                .rotationEffect(.degrees(-4.0))
+                .scaleEffect(1.04)
             }
-            // Lying-down perspective tilt (subtle architectural tabletop angle, clean & lightweight!)
-            .rotation3DEffect(.degrees(28), axis: (x: 1, y: 0, z: 0), perspective: 0.45)
-            .rotationEffect(.degrees(-4.5))
-            .scaleEffect(1.06)
-            .padding(.top, 14)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: height)
-        .clipped()
-        // Silky feather mask melting smoothly into Warm Pearl canvas at top & bottom edges
-        .mask(
-            LinearGradient(
-                stops: [
-                    .init(color: .clear, location: 0.0),
-                    .init(color: .black, location: 0.14),
-                    .init(color: .black, location: 0.72),
-                    .init(color: .clear, location: 1.0)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
+            .clipped()
+            // Silky feather mask melting smoothly into Warm Pearl canvas at top & bottom edges
+            .mask(
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0.0),
+                        .init(color: .black, location: 0.14),
+                        .init(color: .black, location: 0.74),
+                        .init(color: .clear, location: 1.0)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
             )
-        )
-        .onAppear {
-            withAnimation(.easeInOut(duration: 11.0).repeatForever(autoreverses: true)) {
-                drift = true
+            .onAppear {
+                withAnimation(.easeInOut(duration: 11.0).repeatForever(autoreverses: true)) {
+                    drift = true
+                }
             }
-        }
     }
 
     private func cardLane(cards: [(String, String, String)], baseOffset: CGFloat, shift: CGFloat) -> some View {
@@ -131,10 +143,9 @@ struct FraxLaunchSplashView: View {
 
                 VStack(spacing: 0) {
                     // Top to middle: Multiple neatly aligned rows of lying-down gliding bank cards
-                    FraxLyingCardWallView(height: geo.size.height * 0.50)
-                        .padding(.top, 12)
+                    FraxLyingCardWallView(width: geo.size.width, height: geo.size.height * 0.52)
 
-                    Spacer(minLength: 16)
+                    Spacer(minLength: 18)
 
                     // Slightly below center (NOT pinned at bottom!) — PURE App Icon + "Frax" ONLY!
                     VStack(spacing: 14) {
@@ -151,12 +162,14 @@ struct FraxLaunchSplashView: View {
                             .tracking(-0.6)
                             .foregroundStyle(FraxTheme.inkPrimary)
                     }
+                    .frame(width: geo.size.width)
                     .scaleEffect(brandVisible ? 1.0 : 0.92)
                     .opacity(brandVisible ? 1.0 : 0)
 
                     // Generous calm bottom space so brand sits cleanly in middle-lower zone (NOT bottom edge!)
                     Spacer(minLength: geo.size.height * 0.22)
                 }
+                .frame(width: geo.size.width, height: geo.size.height)
             }
             .opacity(dismissOpacity)
         }
