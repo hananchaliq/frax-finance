@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Decoupled Visual Card Style Categories — ANY wallet/bank/e-money/cash account can freely wear ANY of the 98 designs!
+/// Decoupled Visual Card Style Categories — ANY wallet, bank, e-money, or cash account can freely wear ANY of 200+ designs!
 enum CardStyleCategory: String, CaseIterable, Identifiable {
     case all = "Semua"
-    case bankWallet = "Bank & Wallet"
+    case fraxStudio = "Desain Frax"
+    case bankWallet = "Semua desain IDR"
     case nusantara = "Nusantara"
     case metalCarbon = "Metal & Carbon"
     case stoneMarble = "Marmer & Batu"
@@ -14,6 +15,7 @@ enum CardStyleCategory: String, CaseIterable, Identifiable {
 }
 
 enum ProceduralPatternKind: String, Codable {
+    // Classic Heritage & Architectural Patterns
     case batikKawung
     case batikParang
     case tenunIkat
@@ -30,10 +32,21 @@ enum ProceduralPatternKind: String, Codable {
     case hexLattice
     case minimalLinen
     case bankOfficial
+
+    // Frax v14.0 Studio Generative Artworks (Video 2 Inspired!)
+    case ditherGlow
+    case halftoneGrid
+    case grainyMesh
+    case silkWaves
+    case bauhausGeo
+    case duskDunes
+    case horizonSun
+    case terrazzo
+    case reefWaves
 }
 
 struct FraxCardDesignItem: Identifiable, Hashable {
-    let id: String // "card_..." for bundled PNG/JPG or "proc_..." for crisp 3x vector/procedural artwork
+    let id: String // "card_..." for bundled JPG or "proc_..." / "bank_..." for crisp 3x Retina procedural artwork
     let name: String
     let badgeCode: String
     let category: CardStyleCategory
@@ -44,12 +57,16 @@ struct FraxCardDesignItem: Identifiable, Hashable {
     let isBundledAsset: Bool
 }
 
-/// Complete 98-Design Card Visual Library (32 Official Bank/E-Wallet + 6 Luxury Foil Skins + 60 Diverse Curated Procedural Artworks!)
+/// Complete 200+ Card Visual Library:
+/// - 59 Official Base Indonesian Banks, BPD Daerah, Digital Banks & E-Wallets
+/// - 50 Multi-Tier Official Indonesian Bank Editions (BCA AMEX/Black/Paspor/Solitaire/Xpresi, BNI Emerald/Garuda, BRI Prioritas/World, Mandiri Prioritas/World Elite, BSI, Jago, Jenius, blu, CIMB, OCBC, Permata, UOB, HSBC, DBS...)
+/// - 32 Curated "Desain Frax" Studio Artworks (Dither, Halftone, Grainy, Waves, Citrus Bauhaus, Dusk Dunes, Horizon Sun, Sky Terrazzo, Reef Waves, Gold Arcs, Amber Weave...)
+/// - 6 Luxury Foil Skins + 60 Diverse Heritage, Metal, Marble, Geometric & Minimal Editions!
 enum FraxCardDesignCatalog {
     static let allDesigns: [FraxCardDesignItem] = {
         var list: [FraxCardDesignItem] = []
 
-        // 1. All 59 Official Indonesian National, Regional (BPD), Digital, Global Banks & E-Wallets
+        // 1. All 59 Base Official Indonesian National, Regional (BPD), Digital, Global Banks & E-Wallets
         for p in ALL_ACCOUNT_PRESETS {
             let isBundled = p.assetName.hasPrefix("card_")
             list.append(FraxCardDesignItem(
@@ -65,7 +82,132 @@ enum FraxCardDesignCatalog {
             ))
         }
 
-        // 2. Existing 6 Luxury Foil Bundled Skins
+        // 2. 50 Multi-Tier Official Indonesian Bank & E-Wallet Card Editions (Video 2 "Semua desain IDR" Parity!)
+        let officialMultiEditions: [(String, String, String, String, String, String, ProceduralPatternKind)] = [
+            // BCA Editions
+            ("bank_bca_amex_platinum", "BCA AMEX Platinum", "AMEX", "1B1E26", "4B5263", "E5E7EB", .guilloche),
+            ("bank_bca_black_visa", "BCA Black", "BCA", "0A0B0F", "1E222B", "D8B460", .brushedMetal),
+            ("bank_bca_paspor_blue", "BCA Paspor Blue", "BCA", "003B7E", "0070C9", "93C5FD", .bankOfficial),
+            ("bank_bca_paspor_gold", "BCA Paspor Gold", "BCA", "5E4414", "C79B3B", "FBF0C4", .bankOfficial),
+            ("bank_bca_paspor_platinum", "BCA Paspor Platinum", "BCA", "1C2029", "4B5563", "E2E8F0", .bankOfficial),
+            ("bank_bca_batik", "BCA Batik Nusantara", "BCA", "1D140E", "5B3A1E", "E8C372", .batikKawung),
+            ("bank_bca_solitaire", "BCA Solitaire", "SOL", "090A0D", "1A1C22", "E6C571", .guilloche),
+            ("bank_bca_xpresi_grafis", "BCA Xpresi Grafis", "XPR", "11204A", "2563EB", "F472B6", .bauhausGeo),
+            ("bank_bca_xpresi_green", "BCA Xpresi Emerald", "XPR", "06382E", "10B981", "A7F3D0", .silkWaves),
+            ("bank_bca_mc_world", "BCA Mastercard World", "WLD", "0F1117", "2D3342", "E2C478", .carbonWeave),
+            ("bank_bca_jcb_black", "BCA JCB Black", "JCB", "0C0E13", "272A35", "C9A24D", .brushedMetal),
+            ("bank_bca_unionpay", "BCA UnionPay", "UPY", "0A244D", "0E7490", "67E8F9", .bankOfficial),
+
+            // BNI Editions
+            ("bank_bni_gpn_blue", "BNI GPN Biru", "BNI", "004E59", "0284C7", "FDBA74", .bankOfficial),
+            ("bank_bni_gold", "BNI Gold Mastercard", "BNI", "6B4612", "D99B26", "FEF08A", .brushedMetal),
+            ("bank_bni_garuda_sig", "BNI Garuda Signature", "GA", "06283D", "0B6E7F", "7DD3FC", .silkWaves),
+            ("bank_bni_private", "BNI Private Black", "PRV", "0B0D11", "1F2937", "E2C478", .guilloche),
+            ("bank_bni_taplus_muda", "BNI Taplus Muda", "BNI", "7C2D12", "F97316", "FED7AA", .ditherGlow),
+            ("bank_bni_platinum", "BNI Visa Platinum", "BNI", "1E2430", "475569", "F8FAFC", .bankOfficial),
+            ("bank_bni_jcb_precious", "BNI JCB Precious", "JCB", "1C1917", "57534E", "E5C370", .artDeco),
+
+            // BRI Editions
+            ("bank_bri_britama_black", "BRI BritAma Black", "BRI", "090D16", "1E293B", "93C5FD", .brushedMetal),
+            ("bank_bri_britama_x", "BRI BritAma X", "BRX", "0A1E46", "0284C7", "F97316", .prismGeo),
+            ("bank_bri_prioritas", "BRI Prioritas World", "PRI", "0B0C10", "1E2330", "E6C571", .guilloche),
+            ("bank_bri_private", "BRI Private Signature", "PRV", "111319", "2C2820", "F0D084", .marbleVein),
+            ("bank_bri_wonderful", "BRI Wonderful ID", "BRI", "062E4F", "0D9488", "FDE047", .megaMendung),
+            ("bank_bri_touch", "BRI Touch Visa", "BRI", "00296B", "2563EB", "BAE6FD", .halftoneGrid),
+
+            // Mandiri Editions
+            ("bank_mandiri_debit_gold", "Mandiri Debit Gold", "MDR", "5C3D0E", "CA8A04", "FEF08A", .bankOfficial),
+            ("bank_mandiri_debit_plat", "Mandiri Debit Platinum", "MDR", "172033", "334155", "E2E8F0", .bankOfficial),
+            ("bank_mandiri_prioritas", "Mandiri Prioritas", "PRI", "080A0F", "1A1F2E", "E2C478", .guilloche),
+            ("bank_mandiri_world_elite", "Mandiri World Elite", "WLD", "0A0B0E", "22201C", "DFBE6F", .carbonWeave),
+            ("bank_mandiri_private", "Mandiri Private Metal", "PRV", "14151A", "363842", "F3D38C", .brushedMetal),
+            ("bank_mandiri_pertamina", "Mandiri Pertamina", "MDR", "0A244D", "DC2626", "93C5FD", .bankOfficial),
+            ("bank_mandiri_shopee", "Mandiri Shopee Card", "MDR", "7C1D12", "EA580C", "FED7AA", .grainyMesh),
+
+            // BSI, Digital Banks, Regional & Global ID Editions
+            ("bank_bsi_hasanah_gold", "BSI Hasanah Gold", "BSI", "04382E", "B4832C", "FBF0C4", .batikKawung),
+            ("bank_bsi_hasanah_plat", "BSI Hasanah Platinum", "BSI", "062925", "115E59", "99F6E4", .guilloche),
+            ("bank_bsi_prioritas", "BSI Prioritas", "BSI", "0A1412", "134E4A", "E5C370", .artDeco),
+            ("bank_jago_pro", "Bank Jago Pro", "JGO", "1F160A", "D97706", "FDE68A", .grainyMesh),
+            ("bank_jago_pocket", "Bank Jago Pocket", "JGO", "3B174D", "A855F7", "FDE047", .bauhausGeo),
+            ("bank_jenius_green", "Jenius m-Card Hijau", "JNS", "064E3B", "10B981", "A7F3D0", .ditherGlow),
+            ("bank_jenius_orange", "Jenius x-Card Oranye", "JNS", "7C2D12", "F97316", "FED7AA", .halftoneGrid),
+            ("bank_jenius_yellow", "Jenius e-Card Kuning", "JNS", "5C3D0A", "EAB308", "FEF08A", .silkWaves),
+            ("bank_blu_garuda", "blu x Garuda Indonesia", "blu", "062845", "06B6D4", "E0F2FE", .silkWaves),
+            ("bank_blu_platinum", "blu Platinum", "blu", "0B192C", "0E7490", "67E8F9", .brushedMetal),
+            ("bank_cimb_preferred", "CIMB Preferred", "CIMB", "2B070C", "7F1D1D", "E2C478", .guilloche),
+            ("bank_cimb_jcb", "CIMB JCB Ultimate", "CIMB", "121218", "450A0A", "F87171", .brushedMetal),
+            ("bank_ocbc_voyage", "OCBC Voyage Metal", "OCBC", "0B0D12", "292524", "E6C571", .carbonWeave),
+            ("bank_permata_priority", "Permata Priority", "PRM", "111827", "3730A3", "E2C478", .guilloche),
+            ("bank_uob_zenith", "UOB Zenith", "UOB", "0A1326", "1E3A8A", "E5C370", .artDeco),
+            ("bank_dbs_treasures", "DBS Treasures", "DBS", "0F0F13", "7F1D1D", "F3D38C", .brushedMetal),
+            ("bank_kredivo_metal", "Kredivo Infinite", "KRD", "0A244D", "0284C7", "F97316", .prismGeo),
+            ("bank_spaylater_gold", "SPayLater Gold", "SPL", "6B230B", "EA580C", "FDE047", .grainyMesh)
+        ]
+        for b in officialMultiEditions {
+            list.append(FraxCardDesignItem(
+                id: b.0,
+                name: b.1,
+                badgeCode: b.2,
+                category: .bankWallet,
+                startHex: b.3,
+                endHex: b.4,
+                accentHex: b.5,
+                pattern: b.6,
+                isBundledAsset: false
+            ))
+        }
+
+        // 3. 32 Curated "Desain Frax" Studio Generative Artworks (Video 2 Studio Collection!)
+        let fraxStudio32: [(String, String, String, String, String, String, ProceduralPatternKind)] = [
+            ("studio_amber_weave", "Amber Weave", "FRX", "291C0E", "8C5B1A", "F3D38C", .tenunIkat),
+            ("studio_citrus_bauhaus", "Citrus Bauhaus", "BHS", "1F2937", "D97706", "FDE047", .bauhausGeo),
+            ("studio_noir_bauhaus", "Noir Gold Bauhaus", "BHS", "0E1015", "242834", "E2C478", .bauhausGeo),
+            ("studio_coral_bauhaus", "Terracotta Bauhaus", "BHS", "3B1818", "9A3412", "FDBA74", .bauhausGeo),
+            ("studio_dither_gold", "Dither Champagne", "DTH", "12110E", "6E5422", "F5E1A4", .ditherGlow),
+            ("studio_dither_horizon", "Dither Horizon", "DTH", "0D1B3E", "3B82F6", "FDBA74", .ditherGlow),
+            ("studio_dither_lagoon", "Dither Lagoon", "DTH", "052E2B", "0D9488", "67E8F9", .ditherGlow),
+            ("studio_dither_sunset", "Dither Sunset", "DTH", "3B0E24", "EA580C", "FDE047", .ditherGlow),
+            ("studio_dither_ultra", "Dither Ultraviolet", "DTH", "180D36", "7C3AED", "F0ABFC", .ditherGlow),
+            ("studio_dither_obsidian", "Dither Obsidian", "DTH", "0B0C10", "252A36", "E2C478", .ditherGlow),
+            ("studio_dusk_dunes", "Dusk Dunes", "DUN", "261426", "9A3412", "FDBA74", .duskDunes),
+            ("studio_sahara_dunes", "Gold Sahara Dunes", "DUN", "2E2111", "A16207", "FEF08A", .duskDunes),
+            ("studio_obsidian_dunes", "Obsidian Dunes", "DUN", "0C0E14", "262B38", "E2C478", .duskDunes),
+            ("studio_ember_silk", "Ember Silk", "SLK", "2A0B0E", "B91C1C", "FDBA74", .silkWaves),
+            ("studio_grainy_ember", "Grainy Ember", "GRN", "1F0D10", "C2410C", "FDE68A", .grainyMesh),
+            ("studio_grainy_horizon", "Grainy Horizon", "GRN", "0C1A38", "0284C7", "F5E1A4", .grainyMesh),
+            ("studio_grainy_lagoon", "Grainy Lagoon", "GRN", "062E27", "059669", "99F6E4", .grainyMesh),
+            ("studio_grainy_sunset", "Grainy Sunset", "GRN", "3B1028", "DB2777", "FDBA74", .grainyMesh),
+            ("studio_grainy_gold", "Grainy 24K Mist", "GRN", "171510", "7A5B1F", "F5E1A4", .grainyMesh),
+            ("studio_halftone_gold", "Halftone Gold", "HLF", "111216", "5C4618", "E6C571", .halftoneGrid),
+            ("studio_halftone_horizon", "Halftone Horizon", "HLF", "0A1D3D", "2563EB", "93C5FD", .halftoneGrid),
+            ("studio_halftone_lagoon", "Halftone Lagoon", "HLF", "062925", "0D9488", "5EEAD4", .halftoneGrid),
+            ("studio_halftone_sunset", "Halftone Sunset", "HLF", "3D1020", "EA580C", "FED7AA", .halftoneGrid),
+            ("studio_horizon_sun", "Horizon Sun", "SUN", "1B1226", "C2410C", "FDE047", .horizonSun),
+            ("studio_gold_eclipse", "Champagne Eclipse", "ECL", "0E1016", "2E2617", "F3D38C", .horizonSun),
+            ("studio_gold_arcs", "Gold Arcs", "ARC", "111318", "24211A", "E5C472", .artDeco),
+            ("studio_sky_terrazzo", "Sky Terrazzo", "TRZ", "1E293B", "3B82F6", "FDE68A", .terrazzo),
+            ("studio_pearl_terrazzo", "Pearl Gold Terrazzo", "TRZ", "2B2926", "57534E", "E6C571", .terrazzo),
+            ("studio_reef_waves", "Reef Waves", "RWF", "06263A", "0284C7", "FDBA74", .reefWaves),
+            ("studio_waves_gold", "Waves Champagne", "WVS", "14120E", "6E521F", "F3D38C", .silkWaves),
+            ("studio_waves_horizon", "Waves Horizon", "WVS", "0B1C3A", "1D4ED8", "7DD3FC", .silkWaves),
+            ("studio_waves_lagoon", "Waves Lagoon", "WVS", "052B27", "0F766E", "6EE7B7", .silkWaves)
+        ]
+        for s in fraxStudio32 {
+            list.append(FraxCardDesignItem(
+                id: s.0,
+                name: s.1,
+                badgeCode: s.2,
+                category: .fraxStudio,
+                startHex: s.3,
+                endHex: s.4,
+                accentHex: s.5,
+                pattern: s.6,
+                isBundledAsset: false
+            ))
+        }
+
+        // 4. Existing 6 Luxury Foil Bundled Skins
         let bundledSkins: [(String, String, String, CardStyleCategory, String, String)] = [
             ("card_frax_obsidian", "Carbon Obsidian", "OBS", .metalCarbon, "0C0E12", "232732"),
             ("card_frax_bullion", "24K Gold Bullion", "24K", .metalCarbon, "8C6317", "E8C973"),
@@ -78,7 +220,7 @@ enum FraxCardDesignCatalog {
             list.append(FraxCardDesignItem(id: s.0, name: s.1, badgeCode: s.2, category: s.3, startHex: s.4, endHex: s.5, accentHex: "E2C478", pattern: nil, isBundledAsset: true))
         }
 
-        // 3. 60 BRAND-NEW Curated Diverse Procedural Patterns (Razor-sharp 3x Retina vector Canvas, zero IPA bloat!)
+        // 5. 60 Curated Heritage, Metal, Marble, Geometric & Minimal Artworks (Razor-sharp 3x Retina vector, zero IPA bloat!)
         let procedural60: [(String, String, String, CardStyleCategory, String, String, String, ProceduralPatternKind)] = [
             // Nusantara & Batik Heritage (10)
             ("proc_kawung_gold", "Batik Kawung Emas", "KWG", .nusantara, "171411", "2D2418", "E2C478", .batikKawung),
@@ -167,35 +309,80 @@ enum FraxCardDesignCatalog {
         return list
     }()
 
+    static let byId: [String: FraxCardDesignItem] = {
+        Dictionary(uniqueKeysWithValues: allDesigns.map { ($0.id, $0) })
+    }()
+
     static func item(for id: String) -> FraxCardDesignItem? {
-        allDesigns.first(where: { $0.id == id })
+        byId[id]
     }
 
     static func designs(in category: CardStyleCategory) -> [FraxCardDesignItem] {
         category == .all ? allDesigns : allDesigns.filter { $0.category == category }
     }
+
+    static func matchingDesigns(for bankQuery: String) -> [FraxCardDesignItem] {
+        let q = bankQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return [] }
+        let keyword = q.split(separator: " ").first.map(String.init) ?? q
+        let target = keyword.count >= 2 ? keyword : q
+        return allDesigns.filter {
+            $0.name.localizedCaseInsensitiveContains(target) || $0.badgeCode.localizedCaseInsensitiveContains(target)
+        }
+    }
 }
 
-/// High-Craft 3x Retina Procedural Card Background Renderer (60 diverse patterns with zero IPA bloat!)
+/// High-Craft 120fps Retina Procedural Card Renderer with NSCache GPU Bitmap Acceleration!
 struct FraxCardArtworkView: View {
     let assetId: String
+    var useBitmapCache: Bool = false
+
+    @State private var cachedImage: UIImage? = nil
 
     var body: some View {
         if let item = FraxCardDesignCatalog.item(for: assetId), !item.isBundledAsset, let kind = item.pattern {
-            proceduralCanvas(item: item, kind: kind)
+            if useBitmapCache, let img = cachedImage ?? FraxPerformanceEngine.cachedCardImage(for: assetId) {
+                Image(uiImage: img)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                FraxProceduralCardCanvas(item: item, kind: kind)
+                    .drawingGroup(opaque: true)
+                    .task(id: assetId) {
+                        guard useBitmapCache else { return }
+                        if let existing = FraxPerformanceEngine.cachedCardImage(for: assetId) {
+                            cachedImage = existing
+                            return
+                        }
+                        let renderer = ImageRenderer(
+                            content: FraxProceduralCardCanvas(item: item, kind: kind)
+                                .frame(width: 240, height: 152)
+                        )
+                        renderer.scale = 2.0
+                        if let uiImg = renderer.uiImage {
+                            FraxPerformanceEngine.storeCardImage(uiImg, for: assetId)
+                            cachedImage = uiImg
+                        }
+                    }
+            }
         } else {
             Image(assetId)
                 .resizable()
                 .scaledToFill()
         }
     }
+}
 
-    private func proceduralCanvas(item: FraxCardDesignItem, kind: ProceduralPatternKind) -> some View {
+private struct FraxProceduralCardCanvas: View {
+    let item: FraxCardDesignItem
+    let kind: ProceduralPatternKind
+
+    var body: some View {
         let c1 = Color(hex: item.startHex)
         let c2 = Color(hex: item.endHex)
         let accent = Color(hex: item.accentHex)
 
-        return ZStack {
+        ZStack {
             LinearGradient(colors: [c1, c2, c1.opacity(0.92)], startPoint: .topLeading, endPoint: .bottomTrailing)
 
             Canvas { ctx, size in
@@ -203,6 +390,157 @@ struct FraxCardArtworkView: View {
                 let h = size.height
 
                 switch kind {
+                case .ditherGlow:
+                    // Video 2 Dither Artwork: luminous radial bloom + crisp rhythmic Bayer dot matrix
+                    let glowCenter = CGPoint(x: w * 0.72, y: h * 0.28)
+                    let glowRect = CGRect(x: glowCenter.x - w * 0.52, y: glowCenter.y - h * 0.65, width: w * 1.04, height: h * 1.30)
+                    ctx.fill(Path(ellipseIn: glowRect), with: .color(accent.opacity(0.28)))
+                    let step: CGFloat = 8
+                    for row in 0...Int(h / step) {
+                        for col in 0...Int(w / step) {
+                            let x = CGFloat(col) * step
+                            let y = CGFloat(row) * step
+                            let dx = (x - glowCenter.x) / w
+                            let dy = (y - glowCenter.y) / h
+                            let dist = sqrt(dx * dx + dy * dy)
+                            let intensity = max(0, 1.0 - dist * 1.35)
+                            if intensity > 0.08 && ((row + col) % 2 == 0 || intensity > 0.45) {
+                                let r = CGFloat(0.9 + intensity * 1.9)
+                                let dot = Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
+                                ctx.fill(dot, with: .color(accent.opacity(0.14 + intensity * 0.44)))
+                            }
+                        }
+                    }
+
+                case .halftoneGrid:
+                    // Video 2 Halftone Artwork: diagonal graduated pop-editorial dot gradient
+                    let step: CGFloat = 11
+                    for row in 0...Int(h / step) + 1 {
+                        for col in 0...Int(w / step) + 1 {
+                            let x = CGFloat(col) * step + (row % 2 == 0 ? 0 : step * 0.5)
+                            let y = CGFloat(row) * step
+                            let wave = (sin(Double(x / w) * 3.4 + Double(y / h) * 2.2) + 1.0) * 0.5
+                            let r = CGFloat(0.9 + wave * 3.2)
+                            let dot = Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
+                            ctx.fill(dot, with: .color(accent.opacity(0.12 + wave * 0.34)))
+                        }
+                    }
+
+                case .grainyMesh:
+                    // Video 2 Grainy Mesh: soft overlapping chromatic orbs + subtle tactile studio film grain
+                    let orb1 = Path(ellipseIn: CGRect(x: -w * 0.15, y: -h * 0.25, width: w * 0.85, height: h * 1.15))
+                    let orb2 = Path(ellipseIn: CGRect(x: w * 0.45, y: h * 0.12, width: w * 0.72, height: h * 1.05))
+                    let orb3 = Path(ellipseIn: CGRect(x: w * 0.18, y: h * 0.42, width: w * 0.65, height: h * 0.85))
+                    ctx.fill(orb1, with: .color(c2.opacity(0.55)))
+                    ctx.fill(orb2, with: .color(accent.opacity(0.32)))
+                    ctx.fill(orb3, with: .color(Color.white.opacity(0.08)))
+                    // Deterministic fine studio grain speckles (zero random flicker!)
+                    for i in 0..<180 {
+                        let gx = CGFloat((i * 73 + 17) % Int(max(1, w)))
+                        let gy = CGFloat((i * 41 + 29) % Int(max(1, h)))
+                        ctx.fill(Path(CGRect(x: gx, y: gy, width: 1.3, height: 1.3)), with: .color(Color.white.opacity(i % 3 == 0 ? 0.14 : 0.06)))
+                    }
+
+                case .silkWaves:
+                    // Video 2 Waves Artwork: layered luminous sculptural ribbon folds
+                    for idx in 0..<6 {
+                        var p = Path()
+                        let yBase = h * (0.14 + CGFloat(idx) * 0.15)
+                        p.move(to: CGPoint(x: -12, y: yBase + 16))
+                        p.addCurve(to: CGPoint(x: w + 12, y: yBase - 14),
+                                   control1: CGPoint(x: w * 0.32, y: yBase - 38),
+                                   control2: CGPoint(x: w * 0.68, y: yBase + 42))
+                        p.addLine(to: CGPoint(x: w + 12, y: h + 10))
+                        p.addLine(to: CGPoint(x: -12, y: h + 10))
+                        p.closeSubpath()
+                        ctx.fill(p, with: .color(accent.opacity(0.08 + Double(idx) * 0.032)))
+                        ctx.stroke(p, with: .color(accent.opacity(0.30 - Double(idx) * 0.02)), lineWidth: 1.1)
+                    }
+
+                case .bauhausGeo:
+                    // Video 2 Citrus Bauhaus: bold geometric architectural arcs, half-moons & bars
+                    let bigCircle = Path(ellipseIn: CGRect(x: w * 0.48, y: -h * 0.18, width: h * 1.15, height: h * 1.15))
+                    ctx.fill(bigCircle, with: .color(accent.opacity(0.36)))
+                    let midSquare = Path(CGRect(x: w * 0.08, y: h * 0.45, width: w * 0.34, height: h * 0.62))
+                    ctx.fill(midSquare, with: .color(c2.opacity(0.60)))
+                    var quarter = Path()
+                    quarter.move(to: CGPoint(x: w * 0.42, y: h))
+                    quarter.addArc(center: CGPoint(x: w * 0.42, y: h), radius: h * 0.56, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
+                    quarter.closeSubpath()
+                    ctx.fill(quarter, with: .color(Color.white.opacity(0.14)))
+                    let accentDot = Path(ellipseIn: CGRect(x: w * 0.70, y: h * 0.54, width: 32, height: 32))
+                    ctx.fill(accentDot, with: .color(accent.opacity(0.75)))
+
+                case .duskDunes:
+                    // Video 2 Dusk Dunes: layered glowing desert ridge silhouettes + sunset sun orb
+                    let sun = Path(ellipseIn: CGRect(x: w * 0.62, y: h * 0.10, width: 54, height: 54))
+                    ctx.fill(sun, with: .color(accent.opacity(0.55)))
+                    for i in 0..<4 {
+                        var dune = Path()
+                        let base = h * (0.42 + CGFloat(i) * 0.15)
+                        dune.move(to: CGPoint(x: -10, y: base + 14))
+                        dune.addQuadCurve(to: CGPoint(x: w * 0.52, y: base - 10), control: CGPoint(x: w * 0.22, y: base - 26))
+                        dune.addQuadCurve(to: CGPoint(x: w + 10, y: base + 6), control: CGPoint(x: w * 0.78, y: base + 18))
+                        dune.addLine(to: CGPoint(x: w + 10, y: h + 10))
+                        dune.addLine(to: CGPoint(x: -10, y: h + 10))
+                        dune.closeSubpath()
+                        ctx.fill(dune, with: .color(i % 2 == 0 ? c1.opacity(0.68) : c2.opacity(0.54)))
+                        ctx.stroke(dune, with: .color(accent.opacity(0.28)), lineWidth: 0.9)
+                    }
+
+                case .horizonSun:
+                    // Video 2 Horizon Sun: sculptural radiating solar rings over calm dark horizon
+                    let cx = w * 0.50
+                    let cy = h * 0.56
+                    for ring in stride(from: 5, through: 1, by: -1) {
+                        let r = CGFloat(ring) * 26
+                        let circle = Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2))
+                        ctx.fill(circle, with: .color(accent.opacity(0.08 + Double(6 - ring) * 0.07)))
+                    }
+                    let horizon = Path(CGRect(x: 0, y: h * 0.60, width: w, height: h * 0.40))
+                    ctx.fill(horizon, with: .color(c1.opacity(0.76)))
+                    for row in 0..<5 {
+                        let y = h * (0.64 + CGFloat(row) * 0.07)
+                        let rw = w * (0.42 - CGFloat(row) * 0.06)
+                        let bar = Path(roundedRect: CGRect(x: cx - rw / 2, y: y, width: rw, height: 2.2), cornerRadius: 2)
+                        ctx.fill(bar, with: .color(accent.opacity(0.45 - Double(row) * 0.07)))
+                    }
+
+                case .terrazzo:
+                    // Video 2 Sky Terrazzo: artisan geometric terrazzo chips in balanced palette
+                    let chips: [(CGFloat, CGFloat, CGFloat, CGFloat, Bool)] = [
+                        (0.12, 0.20, 26, 16, true), (0.34, 0.14, 18, 22, false), (0.62, 0.22, 30, 18, true),
+                        (0.84, 0.18, 20, 24, false), (0.22, 0.58, 28, 20, false), (0.48, 0.52, 22, 16, true),
+                        (0.74, 0.64, 34, 20, true), (0.14, 0.84, 24, 15, true), (0.56, 0.82, 26, 18, false),
+                        (0.88, 0.78, 18, 16, true), (0.38, 0.34, 14, 14, false), (0.78, 0.40, 20, 14, false)
+                    ]
+                    for (idx, chip) in chips.enumerated() {
+                        let cx = w * chip.0
+                        let cy = h * chip.1
+                        var p = Path()
+                        p.move(to: CGPoint(x: cx - chip.2 * 0.5, y: cy - chip.3 * 0.25))
+                        p.addLine(to: CGPoint(x: cx + chip.2 * 0.35, y: cy - chip.3 * 0.5))
+                        p.addLine(to: CGPoint(x: cx + chip.2 * 0.5, y: cy + chip.3 * 0.35))
+                        p.addLine(to: CGPoint(x: cx - chip.2 * 0.25, y: cy + chip.3 * 0.5))
+                        p.closeSubpath()
+                        let fillCol = chip.4 ? accent.opacity(0.42) : (idx % 3 == 0 ? Color.white.opacity(0.22) : c2.opacity(0.55))
+                        ctx.fill(p, with: .color(fillCol))
+                    }
+
+                case .reefWaves:
+                    // Video 2 Reef Waves: concentric sculpted ocean crest contours
+                    for i in 0..<9 {
+                        var p = Path()
+                        let y = h * (0.08 + CGFloat(i) * 0.12)
+                        p.move(to: CGPoint(x: -8, y: y))
+                        for seg in 0..<6 {
+                            let sx = CGFloat(seg) * (w / 5)
+                            p.addQuadCurve(to: CGPoint(x: sx + w / 5, y: y),
+                                           control: CGPoint(x: sx + w / 10, y: y + (seg % 2 == 0 ? -16 : 16)))
+                        }
+                        ctx.stroke(p, with: .color(accent.opacity(0.32 - Double(i) * 0.022)), style: StrokeStyle(lineWidth: 2.0, lineCap: .round))
+                    }
+
                 case .batikKawung:
                     let step: CGFloat = 28
                     for row in 0...Int(h / step) + 1 {
@@ -247,7 +585,6 @@ struct FraxCardArtworkView: View {
                         }
                         ctx.stroke(zig, with: .color(accent.opacity(row % 2 == 0 ? 0.30 : 0.14)), lineWidth: row % 2 == 0 ? 1.4 : 0.9)
                     }
-                    // Woven horizontal ikat threads
                     for y in stride(from: CGFloat(0), to: h, by: 6) {
                         var line = Path()
                         line.move(to: CGPoint(x: 0, y: y)); line.addLine(to: CGPoint(x: w, y: y))
@@ -339,7 +676,6 @@ struct FraxCardArtworkView: View {
                             ctx.fill(Path(rect), with: .color(isDark ? Color.white.opacity(0.055) : Color.black.opacity(0.14)))
                         }
                     }
-                    // Subtle metallic diagonal sheen
                     var beam = Path()
                     beam.move(to: CGPoint(x: w * 0.2, y: 0)); beam.addLine(to: CGPoint(x: w * 0.55, y: 0))
                     beam.addLine(to: CGPoint(x: w * 0.25, y: h)); beam.addLine(to: CGPoint(x: -w * 0.1, y: h))
@@ -353,7 +689,6 @@ struct FraxCardArtworkView: View {
                         line.move(to: CGPoint(x: 0, y: y)); line.addLine(to: CGPoint(x: w, y: y))
                         ctx.stroke(line, with: .color(Color.white.opacity(alpha)), lineWidth: 0.7)
                     }
-                    // Specular satin band
                     let band = Path(CGRect(x: w * 0.56, y: 0, width: w * 0.18, height: h))
                     ctx.fill(band, with: .color(accent.opacity(0.08)))
 
@@ -427,7 +762,6 @@ struct FraxCardArtworkView: View {
                     ctx.stroke(frame, with: .color(accent.opacity(0.24)), lineWidth: 0.85)
 
                 case .bankOfficial:
-                    // Official issued-bank metallic ribbon waves + micro security guilloche + circular emblem sheen
                     for i in 0..<5 {
                         var wave = Path()
                         let yOff = h * (0.18 + CGFloat(i) * 0.16)
@@ -439,14 +773,12 @@ struct FraxCardArtworkView: View {
                         )
                         ctx.stroke(wave, with: .color(accent.opacity(i == 2 ? 0.32 : 0.14)), lineWidth: i == 2 ? 2.2 : 1.0)
                     }
-                    // Subtle metallic diagonal gloss sweep across upper right
                     var gloss = Path()
                     gloss.move(to: CGPoint(x: w * 0.42, y: 0))
                     gloss.addLine(to: CGPoint(x: w, y: 0))
                     gloss.addLine(to: CGPoint(x: w, y: h * 0.72))
                     gloss.closeSubpath()
                     ctx.fill(gloss, with: .color(Color.white.opacity(0.07)))
-                    // Large subtle institutional security ring watermark on right side
                     let ring1 = Path(ellipseIn: CGRect(x: w * 0.56, y: h * 0.08, width: h * 0.88, height: h * 0.88))
                     let ring2 = Path(ellipseIn: CGRect(x: w * 0.62, y: h * 0.18, width: h * 0.68, height: h * 0.68))
                     ctx.stroke(ring1, with: .color(accent.opacity(0.22)), lineWidth: 1.4)
@@ -456,12 +788,10 @@ struct FraxCardArtworkView: View {
 
             // Subtle dark scrim top/bottom so white card typography is ALWAYS >= 7:1 legible
             LinearGradient(
-                colors: [Color.black.opacity(0.28), Color.clear, Color.black.opacity(0.36)],
+                colors: [Color.black.opacity(0.24), Color.clear, Color.black.opacity(0.32)],
                 startPoint: .top,
                 endPoint: .bottom
             )
         }
-        // Metal GPU rasterization cache — eliminates CPU Canvas vector redraw lag while scrolling!
-        .drawingGroup(opaque: true)
     }
 }

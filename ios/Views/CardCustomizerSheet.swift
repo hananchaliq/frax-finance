@@ -84,7 +84,7 @@ struct CardCustomizerSheet: View {
                                 } label: {
                                     VStack(alignment: .leading, spacing: 6) {
                                         ZStack(alignment: .bottomLeading) {
-                                            FraxCardArtworkView(assetId: design.id)
+                                            FraxCardArtworkView(assetId: design.id, useBitmapCache: true)
                                                 .frame(height: 94)
                                                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                                             Text(design.badgeCode)

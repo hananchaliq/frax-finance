@@ -32,6 +32,11 @@ enum FraxModalRoute: Identifiable {
         case .guide: return "guide"
         }
     }
+
+    var isDarkSheet: Bool {
+        if case .quickEntry = self { return true }
+        return false
+    }
 }
 
 struct ContentView: View {
@@ -78,13 +83,15 @@ struct ContentView: View {
                                     onOpenNotifications: { activeModal = .kalender },
                                     onOpenSettings: { activeModal = .settings },
                                     onOpenLaporan: { activeModal = .laporan },
-                                    onOpenAssets: { activeModal = .assets }
+                                    onOpenAssets: { activeModal = .assets },
+                                    onOpenQuickEntry: { activeModal = .quickEntry(.manual) }
                                 )
                             case 1:
                                 WalletView(
                                     initialSubTab: walletInitialSubTab,
                                     isCardPopupOpen: $isCardPopupOpen,
-                                    onOpenCalendar: { activeModal = .kalender }
+                                    onOpenCalendar: { activeModal = .kalender },
+                                    onOpenLaporan: { activeModal = .laporan }
                                 )
                             default:
                                 TransactionsView(
@@ -153,7 +160,7 @@ struct ContentView: View {
                             case .guide: FraxGuideSheet()
                             }
                         }
-                        .preferredColorScheme(.light)
+                        .preferredColorScheme(route.isDarkSheet ? .dark : .light)
                     }
                     .onAppear {
                         let args = ProcessInfo.processInfo.arguments
@@ -213,7 +220,10 @@ struct ContentView: View {
                 .zIndex(100)
             }
         }
-        .preferredColorScheme(shouldShowLockGate ? .dark : .light)
+        .preferredColorScheme(
+            (shouldShowLockGate || (!showLaunchSplash && store.currentUser != nil && !ciForceOnboarding && !store.needsOnboarding && (selectedTab == 0 || selectedTab == 1)))
+                ? .dark : .light
+        )
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background {
                 store.lockIfProtected()

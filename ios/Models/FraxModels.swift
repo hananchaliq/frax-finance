@@ -143,6 +143,9 @@ struct WalletAccount: Identifiable, Codable {
     var customImageData: Data?
     var isConnected: Bool
     var lastSyncedAt: Date
+    var includeInTotal: Bool? = true
+
+    var isIncludedInTotal: Bool { includeInTotal ?? true }
 }
 
 struct CreditCardAccount: Identifiable, Codable {

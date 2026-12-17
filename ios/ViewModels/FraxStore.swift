@@ -316,7 +316,7 @@ final class FraxStore: ObservableObject {
     }
 
     // MARK: - Live Computed Wealth & Forecasting Metrics (Zero Hardcoded Numbers!)
-    var totalBalance: Double { accounts.reduce(0) { $0 + $1.balance } }
+    var totalBalance: Double { accounts.filter(\.isIncludedInTotal).reduce(0) { $0 + $1.balance } }
     var totalAssetsValue: Double { assets.reduce(0) { $0 + $1.currentValue } }
     var totalAssetsInvested: Double { assets.reduce(0) { $0 + $1.investedAmount } }
     var totalAssetsROI: Double { totalAssetsInvested > 0 ? ((totalAssetsValue - totalAssetsInvested) / totalAssetsInvested) * 100.0 : 0 }
@@ -443,7 +443,7 @@ final class FraxStore: ObservableObject {
     // MARK: - Actions (Accounts, Cards, Assets, Goals, Budgets, Debts, Installments, Subs)
     func toggleHideBalances() { withAnimation(.easeInOut(duration: 0.2)) { hideBalances.toggle() }; saveVault() }
 
-    func addAccount(name: String, preset: BankBrandPreset, finish: CardFinish, last4: String, balance: Double, designAssetId: String? = nil, customImageData: Data? = nil) {
+    func addAccount(name: String, preset: BankBrandPreset, finish: CardFinish, last4: String, balance: Double, designAssetId: String? = nil, customImageData: Data? = nil, includeInTotal: Bool = true) {
         let chosenAsset = designAssetId ?? preset.assetName
         let designMeta = FraxCardDesignCatalog.item(for: chosenAsset)
         let acc = WalletAccount(
@@ -453,7 +453,8 @@ final class FraxStore: ObservableObject {
             endHex: designMeta?.endHex ?? preset.endHex,
             assetName: chosenAsset,
             networkBadge: preset.networkBadge, hasEmvChip: preset.hasEmvChip,
-            customImageData: customImageData, isConnected: true, lastSyncedAt: Date()
+            customImageData: customImageData, isConnected: true, lastSyncedAt: Date(),
+            includeInTotal: includeInTotal
         )
         withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) { accounts.append(acc) }
         saveVault()
@@ -592,6 +593,25 @@ final class FraxStore: ObservableObject {
     /// Delete Card (ONLY exposed inside Edit Card Mode!)
     func deleteAccount(id: UUID) {
         accounts.removeAll { $0.id == id }
+        saveVault()
+    }
+
+    /// Toggle whether a card's balance counts toward Total Saldo (Kelola Dompet eye button!)
+    func toggleIncludeInTotal(accountId: UUID) {
+        guard let idx = accounts.firstIndex(where: { $0.id == accountId }) else { return }
+        let nextVal = !accounts[idx].isIncludedInTotal
+        accounts[idx].includeInTotal = nextVal
+        saveVault()
+        let msg = nextVal ? "Saldo dimasukkan ke total" : "Saldo dikecualikan dari total"
+        lastCapturedToast = msg
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) { [weak self] in
+            if self?.lastCapturedToast == msg { self?.lastCapturedToast = nil }
+        }
+    }
+
+    /// Reorder stacked wallet cards (Kelola Dompet drag-to-reorder!)
+    func moveAccounts(from source: IndexSet, to destination: Int) {
+        accounts.move(fromOffsets: source, toOffset: destination)
         saveVault()
     }
 

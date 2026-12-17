@@ -13,7 +13,7 @@ struct FraxAnimatedWeatherSticker: View {
     @State private var burstPhase: CGFloat = 0
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { context in
+        TimelineView(.animation(minimumInterval: FraxPerformanceEngine.frameInterval)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             ZStack {
                 // Subtle golden tap reaction sparkle ring (Telegram-style burst!)
