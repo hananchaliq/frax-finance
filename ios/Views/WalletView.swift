@@ -77,7 +77,7 @@ struct WalletView: View {
         .sheet(isPresented: $showKelolaDompet) { KelolaDompetSheet() }
         .sheet(isPresented: $showAddAccount) { AddAccountSheet() }
         .sheet(isPresented: $showQuickEntry) { QuickEntrySheet(mode: .manual) }
-        .sheet(item: $selectedTx) { tx in TransactionDetailSheet(tx: tx).preferredColorScheme(.light) }
+        .sheet(item: $selectedTx) { tx in TransactionDetailSheet(transaction: tx).preferredColorScheme(.light) }
         .sheet(item: $editingAccount) { acc in
             EditAccountSheet(account: acc) {
                 isCardFlipped = false

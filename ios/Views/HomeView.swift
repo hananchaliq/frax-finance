@@ -344,7 +344,7 @@ struct HomeView: View {
             weather.refreshIfNeeded(force: false)
         }
         .sheet(item: $selectedTx) { tx in
-            TransactionDetailSheet(tx: tx)
+            TransactionDetailSheet(transaction: tx)
                 .preferredColorScheme(.light)
         }
     }
