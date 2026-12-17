@@ -58,6 +58,10 @@ struct ContentView: View {
         return hasActiveLock && !store.isBiometricUnlocked
     }
 
+    private var isUnlockedActiveSession: Bool {
+        store.currentUser != nil && !ciForceOnboarding && !store.needsOnboarding && !shouldShowLockGate && !showLaunchSplash
+    }
+
     var body: some View {
         ZStack {
             Group {
@@ -189,7 +193,7 @@ struct ContentView: View {
                 }
             }
 
-            if let pending = store.pendingClipboardMutasi, store.lastCapturedToast == nil, !showLaunchSplash {
+            if isUnlockedActiveSession, let pending = store.pendingClipboardMutasi, store.lastCapturedToast == nil {
                 VStack {
                     HStack(spacing: 10) {
                         Image(systemName: "bolt.badge.checkmark.fill")
@@ -257,7 +261,7 @@ struct ContentView: View {
                 .zIndex(92)
             }
 
-            if let toast = store.lastCapturedToast {
+            if isUnlockedActiveSession, let toast = store.lastCapturedToast {
                 VStack {
                     HStack(spacing: 8) {
                         Image(systemName: "checkmark.circle.fill")
@@ -300,7 +304,9 @@ struct ContentView: View {
             } else if newPhase == .active {
                 // Immediately pull background AppIntent / Shortcuts writes made during Silent/DND/Locked Screen!
                 store.refreshFromDiskIfNewer()
-                store.inspectClipboardForPendingMutasi()
+                if isUnlockedActiveSession {
+                    store.inspectClipboardForPendingMutasi()
+                }
             }
         }
     }

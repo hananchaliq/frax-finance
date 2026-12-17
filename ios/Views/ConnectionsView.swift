@@ -19,11 +19,11 @@ struct ConnectionsView: View {
     @State private var showGuide = false
 
     private var hasDanaAccount: Bool {
-        store.accounts.contains { EmailMutasiParser.canonicalFamily($0.institution) == "dana" || EmailMutasiParser.canonicalFamily($0.name) == "dana" }
+        store.accounts.contains { EmailMutasiParser.canonicalFamily($0.institution) == "dana" }
     }
 
     private var hasShopeeAccount: Bool {
-        store.accounts.contains { EmailMutasiParser.canonicalFamily($0.institution) == "shopee" || EmailMutasiParser.canonicalFamily($0.name) == "shopee" }
+        store.accounts.contains { EmailMutasiParser.canonicalFamily($0.institution) == "shopee" }
     }
 
     var body: some View {
@@ -100,7 +100,7 @@ struct ConnectionsView: View {
                         Text("Aktifkan Auto-Catat & Dual-Wallet Sync")
                             .font(FraxFont.medium(14))
                         Spacer()
-                        FraxLiquidToggle(isOn: $store.autoDetectEnabled)
+                        FraxLiquidToggle(isOn: Binding(get: { store.autoDetectEnabled }, set: { store.setAutoDetectEnabled($0) }))
                     }
 
                     Button {
@@ -241,7 +241,11 @@ struct ConnectionsView: View {
     }
 
     private func runLiveDanaToShopeePaySimulation() {
-        let refSuffix = String(Int(Date().timeIntervalSince1970) % 100000)
+        guard store.autoDetectEnabled else {
+            dualTestReport = "Aktifkan toggle 'Auto-Catat & Dual-Wallet Sync' di atas terlebih dahulu."
+            return
+        }
+        let refSuffix = String(UUID().uuidString.prefix(6))
         let notif1 = "DANA: Transfer Rp 50.000 ke ShopeePay berhasil (Ref: DN\(refSuffix)). Sisa saldo Rp 150.000"
         let notif2 = "ShopeePay: Dana masuk Rp 50.000 dari DANA berhasil (Ref: SP\(refSuffix))."
 
@@ -259,12 +263,15 @@ struct ConnectionsView: View {
         let danaAfter = store.accounts.first(where: { EmailMutasiParser.canonicalFamily($0.institution) == "dana" })?.balance
         let shopeeAfter = store.accounts.first(where: { EmailMutasiParser.canonicalFamily($0.institution) == "shopee" })?.balance
 
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        UINotificationFeedbackGenerator().notificationOccurred((r1 && !r2) ? .success : .warning)
         if let db = danaBefore, let da = danaAfter, let sb = shopeeBefore, let sa = shopeeAfter {
+            let statusHeader = (r1 && !r2)
+                ? "✓ LULUS! Dual-Wallet Transfer & Anti Double-Count:"
+                : "⚠ Cek hasil simulasi (pastikan saldo DANA cukup):"
             dualTestReport = """
-            ✓ LULUS! Dual-Wallet Transfer & Anti Double-Count:
+            \(statusHeader)
             • Notif 1 (DANA → ShopeePay): \(r1 ? "TERCATAT" : "DILEWATI")
-            • Notif 2 (ShopeePay ← DANA): \(r2 ? "TERCATAT" : "DEDUP OTOMATIS ✓")
+            • Notif 2 (ShopeePay ← DANA): \(r2 ? "TERCATAT (GANDA)" : "DEDUP OTOMATIS ✓")
             • DANA: \(formatIDR(db)) → \(formatIDR(da))
             • ShopeePay: \(formatIDR(sb)) → \(formatIDR(sa))
             """

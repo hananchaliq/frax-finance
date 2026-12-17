@@ -47,10 +47,10 @@ enum EmailMutasiParser {
         ("krom", "Krom Bank", true), ("bank saqu", "Bank Saqu", false),
         ("line bank", "LINE Bank", false), ("digibank", "DBS Digibank", false), ("dbs", "DBS Digibank", true),
         ("tmrw", "UOB TMRW", false), ("uob", "UOB TMRW", true), ("hsbc", "HSBC", false),
-        ("gopay", "GoPay", false), ("go-pay", "GoPay", false), ("gojek", "GoPay", false),
+        ("gopay", "GoPay", false), ("go-pay", "GoPay", false),
         ("ovo", "OVO", true),
         ("shopeepay", "Shopee Pay", false), ("shopee pay", "Shopee Pay", false),
-        ("spaylater", "SPayLater", false), ("spay", "Shopee Pay", true), ("shopee", "Shopee Pay", false),
+        ("spaylater", "SPayLater", false), ("spay", "Shopee Pay", true),
         ("linkaja", "LinkAja", false), ("astrapay", "AstraPay", false), ("isaku", "iSaku", false),
         ("doku", "DOKU Wallet", true), ("flip", "Flip", true),
         ("kredivo", "Kredivo", false), ("akulaku", "Akulaku", false),
@@ -125,17 +125,25 @@ enum EmailMutasiParser {
 
     static func canonicalFamily(_ text: String) -> String {
         let lower = text.lowercased().replacingOccurrences(of: " ", with: "")
-        let families = [
-            "blu", "bcasyariah", "bca", "mandiri", "livin", "bri", "bni", "bsi", "ntt",
-            "jago", "seabank", "cimb", "jenius", "ocbc", "permata", "danamon", "maybank",
-            "mega", "btn", "panin", "sinarmas", "muamalat", "dki", "bjb", "jateng", "jatim",
-            "krom", "allo", "superbank", "saqu", "line", "dbs", "uob", "hsbc",
-            "gopay", "ovo", "dana", "shopee", "spay", "linkaja", "astrapay", "isaku", "doku", "flip", "wise", "paypal"
+        // Order matters: more specific sub-brands BEFORE parent brands so "blubybca", "bcasyariah", "spaylater", "danamon" NEVER collide!
+        let families: [(String, String)] = [
+            ("blubybca", "blu"), ("blubca", "blu"), ("bcasyariah", "bcasyariah"), ("sakuku", "sakuku"),
+            ("spaylater", "spaylater"), ("shopeepay", "shopee"), ("spay", "shopee"),
+            ("danamon", "danamon"), ("danadarurat", ""),
+            ("bca", "bca"), ("mandiri", "mandiri"), ("livin", "mandiri"),
+            ("bri", "bri"), ("bni", "bni"), ("bsi", "bsi"), ("ntt", "ntt"),
+            ("jagosyariah", "jagosyariah"), ("jago", "jago"), ("seabank", "seabank"),
+            ("cimb", "cimb"), ("jenius", "jenius"), ("ocbc", "ocbc"), ("permata", "permata"),
+            ("maybank", "maybank"), ("mega", "mega"), ("btn", "btn"), ("panin", "panin"),
+            ("sinarmas", "sinarmas"), ("muamalat", "muamalat"), ("dki", "dki"), ("bjb", "bjb"),
+            ("jateng", "jateng"), ("jatim", "jatim"), ("krom", "krom"), ("allo", "allo"),
+            ("superbank", "superbank"), ("saqu", "saqu"), ("line", "line"), ("dbs", "dbs"),
+            ("uob", "uob"), ("hsbc", "hsbc"), ("gopay", "gopay"), ("ovo", "ovo"),
+            ("dana", "dana"), ("linkaja", "linkaja"), ("astrapay", "astrapay"),
+            ("isaku", "isaku"), ("doku", "doku"), ("flip", "flip"), ("wise", "wise"), ("paypal", "paypal")
         ]
-        for f in families where lower.contains(f) {
-            if f == "livin" { return "mandiri" }
-            if f == "spay" { return "shopee" }
-            return f
+        for (needle, canonical) in families where lower.contains(needle) {
+            return canonical
         }
         return lower
     }
@@ -154,9 +162,10 @@ enum EmailMutasiParser {
         let fullRange = NSRange(location: 0, length: nsText.length)
 
         let explicitPatterns: [(String, Int)] = [
-            (#"(?:[+\-]\s*)?(?:Rp\.?|IDR)\s*([0-9][0-9\.,\s]*[0-9]|[0-9]+)(?:\s*,\-)?"#, 1),
-            (#"([0-9][0-9\.,]*)\s*(?:IDR|Rupiah)\b"#, 2),
-            (#"(?:nominal|jumlah|total|sebesar|senilai|amount|transaksi|bayar|transfer|terima|kirim)\s*[:=]?\s*(?:Rp\.?|IDR)?\s*([0-9][0-9\.,]{2,})(?:\s*,\-)?"#, 3)
+            // Structured digit groups WITHOUT interior whitespace so multiline OCR ("Rp 50.000\n17 Des 2026") NEVER merges date digits into the amount!
+            (#"(?:[+\-]\s*)?(?:Rp\.?|IDR)\s*([0-9]{1,3}(?:[.,][0-9]{3})+(?:[.,][0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)(?:\s*,\-)?"#, 1),
+            (#"([0-9]{1,3}(?:[.,][0-9]{3})+(?:[.,][0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)\s*(?:IDR|Rupiah)\b"#, 2),
+            (#"(?:nominal|jumlah|total|sebesar|senilai|amount|transaksi|bayar|transfer|terima|kirim)\s*[:=]?\s*(?:Rp\.?|IDR)?\s*([0-9]{1,3}(?:[.,][0-9]{3})+(?:[.,][0-9]{1,2})?|[0-9]{3,})(?:\s*,\-)?"#, 3)
         ]
 
         let balanceKeywords = ["saldo akhir", "sisa saldo", "saldo anda", "saldo sekarang", "saldo tersedia", "saldo saat ini", "saldo kamu", "balance", "sisa limit", "limit tersedia"]
@@ -253,12 +262,21 @@ enum EmailMutasiParser {
             return (isTo, isFrom)
         }
 
-        // 1. Scan all non-DANA institutions by exact match position in text
-        for entry in institutionCatalog {
+        // 1. Scan all non-DANA institutions longest-keyword-first with occupied character-range masking
+        //    so "blu by BCA", "BCA Syariah", "Sakuku BCA", "Jago Syariah", "SPayLater" NEVER double-match "BCA"/"Jago"/"SPay"!
+        var occupiedRanges: [NSRange] = []
+        func overlapsOccupied(_ r: NSRange) -> Bool {
+            occupiedRanges.contains { NSIntersectionRange($0, r).length > 0 }
+        }
+
+        let longestFirstCatalog = institutionCatalog.sorted { $0.keyword.count > $1.keyword.count }
+        for entry in longestFirstCatalog {
             let escaped = NSRegularExpression.escapedPattern(for: entry.keyword)
             let pattern = entry.requireWordBoundary ? "\\b\(escaped)\\b" : escaped
             guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { continue }
             for m in regex.matches(in: lower, range: fullRange) {
+                guard !overlapsOccupied(m.range) else { continue }
+                occupiedRanges.append(m.range)
                 let flags = prepositionFlags(at: m.range.location)
                 hits.append(Hit(
                     name: entry.name,
@@ -270,12 +288,14 @@ enum EmailMutasiParser {
             }
         }
 
-        // 2. Context-aware DANA e-wallet detector (NEVER fooled by Indonesian noun "dana masuk" / "menerima dana" / "transfer dana"!)
+        // 2. Context-aware DANA e-wallet detector (NEVER fooled by Indonesian noun "DANA MASUK" / "TRANSFER DANA" / "ke dana darurat" — even in ALL-CAPS!)
         if let danaRegex = try? NSRegularExpression(pattern: #"\bdana\b"#, options: .caseInsensitive) {
-            let genericNounAfter = ["masuk", "keluar", "dikembalikan", "diterima", "telah", "anda", "kamu", "sudah", "berhasil", "sebesar", "senilai", "rp", "idr", "dari", "ke rekening", "darurat", "tunai"]
+            let strictNounAfter = ["masuk", "keluar", "dikembalikan", "diterima", "telah", "darurat", "tunai", "sebesar", "senilai", "rp", "idr", "ke rekening"]
+            let softNounAfter = ["anda", "kamu", "sudah", "berhasil", "dari"]
             let genericNounBefore = ["terima", "menerima", "penerimaan", "transfer", "kirim", "pengiriman", "tarik", "penarikan", "sumber", "isi", "pencairan", "pengembalian", "alokasi", "mutasi"]
 
             for m in danaRegex.matches(in: normalized, range: fullRange) {
+                guard !overlapsOccupied(m.range) else { continue }
                 let exactToken = nsOrig.substring(with: m.range)
                 let afterStart = m.range.location + m.range.length
                 let afterLen = min(22, nsLower.length - afterStart)
@@ -284,7 +304,6 @@ enum EmailMutasiParser {
                 let beforeStr = nsLower.substring(with: NSRange(location: beforeStart, length: m.range.location - beforeStart)).trimmingCharacters(in: .whitespaces)
 
                 let hasHeaderPunct = afterStr.hasPrefix(":") || afterStr.hasPrefix("-") || afterStr.hasPrefix("•") || afterStr.hasPrefix("|")
-                let startsHeader = hasHeaderPunct || (m.range.location <= 3 && exactToken == "DANA")
                 let hasWalletPrefix = beforeStr.hasSuffix("saldo")
                     || beforeStr.hasSuffix("akun")
                     || beforeStr.hasSuffix("aplikasi")
@@ -297,22 +316,18 @@ enum EmailMutasiParser {
                     || afterStr.hasPrefix("premium")
                     || afterStr.hasPrefix("plus")
 
+                // Even in ALL-CAPS, "DANA MASUK" / "TRANSFER DANA" / "ke dana darurat" is the Indonesian noun "dana", NOT the DANA e-wallet!
+                let isStrictNounPhrase = !hasHeaderPunct && !hasWalletSuffix && (
+                    strictNounAfter.contains { afterStr.hasPrefix($0) }
+                    || genericNounBefore.contains { beforeStr.hasSuffix($0) }
+                )
+                let isSoftNounPhrase = !hasHeaderPunct && !hasWalletPrefix && !hasWalletSuffix && exactToken != "DANA" && softNounAfter.contains { afterStr.hasPrefix($0) }
+
+                let startsHeader = hasHeaderPunct || (m.range.location <= 3 && exactToken == "DANA" && !isStrictNounPhrase)
                 let explicitDanaBrand = exactToken == "DANA" || startsHeader || hasWalletPrefix || hasWalletSuffix
 
-                // "Dana masuk ..." / "terima dana ..." / "transfer dana ..." are Indonesian common nouns, NOT the DANA e-wallet!
-                let looksGenericNoun = !startsHeader
-                    && exactToken != "DANA"
-                    && !hasWalletPrefix
-                    && !hasWalletSuffix
-                    && (genericNounAfter.contains { afterStr.hasPrefix($0) } || genericNounBefore.contains { beforeStr.hasSuffix($0) })
-
-                // Also reject lowercase/TitleCase "Dana masuk ..." even at index 0 unless followed by ":" / "-" / "•"
-                let leadingNounPhrase = !hasHeaderPunct
-                    && exactToken != "DANA"
-                    && !hasWalletPrefix
-                    && genericNounAfter.contains { afterStr.hasPrefix($0) }
-
-                if explicitDanaBrand && !looksGenericNoun && !leadingNounPhrase {
+                if explicitDanaBrand && !isStrictNounPhrase && !isSoftNounPhrase {
+                    occupiedRanges.append(m.range)
                     let flags = prepositionFlags(at: m.range.location)
                     hits.append(Hit(
                         name: "DANA",
@@ -389,6 +404,9 @@ enum EmailMutasiParser {
             ("berhasil diterima", "Dana Diterima"),
             ("berhasil masuk", "Dana Masuk"),
             ("diterima dari", "Diterima dari Pengirim"),
+            ("terima transfer", "Transfer Diterima"),
+            ("terima saldo", "Saldo Diterima"),
+            ("terima dari", "Diterima dari Pengirim"),
             ("terima uang", "Terima Uang"),
             ("terima dana", "Terima Dana"),
             ("penerimaan dana", "Penerimaan Dana"),
@@ -472,7 +490,7 @@ enum EmailMutasiParser {
         // Smart Top-Up / Isi Saldo Disambiguation
         if sanitized.contains("top up") || sanitized.contains("topup") || sanitized.contains("top-up") || sanitized.contains("isi saldo") {
             let hasTarget = sanitized.contains(" ke ")
-            let hasSender = sanitized.contains(" dari ")
+            let hasSender = sanitized.contains(" dari ") || sanitized.contains(" via ") || sanitized.contains(" melalui ") || sanitized.contains(" lewat ") || sanitized.contains(" from ")
             if hasSender && !hasTarget {
                 return (.income, 0.95, "Isi Saldo / Top Up Masuk")
             }
@@ -510,11 +528,15 @@ enum EmailMutasiParser {
     }
 
     private static func extractReferenceId(from text: String) -> String? {
+        // Must contain at least one digit so plain Indonesian words like "berhasil" are never mistaken for a Ref ID!
         let pat = #"(?:no\.?\s*ref(?:erensi)?|ref(?:erence)?\s*(?:no|id)?|trx\s*id|id\s*transaksi)\s*[:#=\-]?\s*([A-Za-z0-9\-]{5,24})"#
         guard let regex = try? NSRegularExpression(pattern: pat, options: .caseInsensitive) else { return nil }
         let range = NSRange(text.startIndex..., in: text)
         if let m = regex.firstMatch(in: text, range: range), let r = Range(m.range(at: 1), in: text) {
-            return String(text[r])
+            let cand = String(text[r])
+            if cand.rangeOfCharacter(from: .decimalDigits) != nil {
+                return cand
+            }
         }
         return nil
     }

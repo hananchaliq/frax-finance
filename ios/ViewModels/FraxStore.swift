@@ -21,7 +21,8 @@ private struct FraxPersistedVault: Codable {
     var streak: FraxStreakData?
     var savedAt: Date?
     var processedMutasiHashes: [String]?
-    var recentTransferTwins: [String: Date]?
+    var recentTransferTwins: [String: [Date]]?
+    var legacyTransferTwins: [String: Date]?
 }
 
 struct AccountCardMetrics {
@@ -66,8 +67,9 @@ final class FraxStore: ObservableObject {
     @Published var isSyncingVault: Bool = false
     @Published var lastSyncBanner: String?
     @Published var pendingClipboardMutasi: (parsed: ParsedMutasi, rawText: String)? = nil
+    private var processedMutasiHashOrder: [String] = []
     private var processedMutasiHashes: Set<String> = []
-    private var recentTransferTwins: [String: Date] = [:]
+    private var recentTransferTwins: [String: [Date]] = [:]
     private var lastCheckedClipboardHash: String = ""
     private var lastLoadedVaultDate: Date = .distantPast
 
@@ -293,6 +295,9 @@ final class FraxStore: ObservableObject {
         userProfile = nil
         profilePhotoData = nil
         streak = .defaultInitial
+        pendingClipboardMutasi = nil
+        lastCheckedClipboardHash = ""
+        processedMutasiHashOrder = []
         processedMutasiHashes = []
         recentTransferTwins = [:]
         lastLoadedVaultDate = .distantPast
@@ -314,7 +319,7 @@ final class FraxStore: ObservableObject {
         let candidateDate = decoded.savedAt ?? .distantPast
         let candidateHasData = !decoded.accounts.isEmpty || !decoded.transactions.isEmpty
         let localIsEmpty = accounts.isEmpty && transactions.isEmpty
-        if localIsEmpty || (candidateHasData && candidateDate >= lastLoadedVaultDate) {
+        if localIsEmpty || (candidateHasData && candidateDate > lastLoadedVaultDate) {
             applyDecodedVault(from: data)
         }
     }
@@ -338,8 +343,15 @@ final class FraxStore: ObservableObject {
         userProfile = decoded.userProfile
         profilePhotoData = decoded.profilePhotoData
         if let st = decoded.streak { streak = st }
-        processedMutasiHashes = Set(decoded.processedMutasiHashes ?? [])
-        recentTransferTwins = decoded.recentTransferTwins ?? [:]
+        processedMutasiHashOrder = decoded.processedMutasiHashes ?? []
+        processedMutasiHashes = Set(processedMutasiHashOrder)
+        if let twins = decoded.recentTransferTwins {
+            recentTransferTwins = twins
+        } else if let legacy = decoded.legacyTransferTwins {
+            recentTransferTwins = legacy.mapValues { [$0] }
+        } else {
+            recentTransferTwins = [:]
+        }
         lastLoadedVaultDate = decoded.savedAt ?? Date()
     }
 
@@ -663,7 +675,7 @@ final class FraxStore: ObservableObject {
     }
 
     /// Automatic Daily Streak Check-In & XP Level Progression!
-    func recordDailyStreakActivity(xpBonus: Int = 25) {
+    func recordDailyStreakActivity(xpBonus: Int = 25, deferSave: Bool = false) {
         guard !ProcessInfo.processInfo.arguments.contains("-UITestShowcase") else { return }
         let cal = Calendar.current
         let today = Date()
@@ -674,7 +686,7 @@ final class FraxStore: ObservableObject {
         if streak.lastActiveDayKey == todayKey {
             streak.xp += xpBonus
             if !streak.activeWeekdays.contains(mon1) { streak.activeWeekdays.append(mon1) }
-            saveVault()
+            if !deferSave { saveVault() }
             return
         }
 
@@ -697,7 +709,7 @@ final class FraxStore: ObservableObject {
         if !streak.activeWeekdays.contains(mon1) {
             streak.activeWeekdays.append(mon1)
         }
-        saveVault()
+        if !deferSave { saveVault() }
     }
 
     /// Detailed Per-Card Monthly (30-Day Dense!) Income & Expense Metrics — Powers 180° Flipped Card Back!
@@ -730,15 +742,15 @@ final class FraxStore: ObservableObject {
         )
     }
 
-    func addTransaction(accountId: UUID, merchant: String, amount: Double, type: TransactionType, category: String, source: TransactionSource, note: String? = nil, date: Date = Date()) {
+    func addTransaction(accountId: UUID, merchant: String, amount: Double, type: TransactionType, category: String, source: TransactionSource, note: String? = nil, date: Date = Date(), deferSave: Bool = false) {
         guard let idx = accounts.firstIndex(where: { $0.id == accountId }) else { return }
         let tx = FinanceTransaction(id: UUID(), accountId: accountId, title: merchant, merchant: merchant, amount: amount, type: type, category: category, timestamp: date, source: source, rawNotification: note)
         transactions.insert(tx, at: 0)
         let delta = type == .income ? amount : -amount
         accounts[idx].balance = max(0, accounts[idx].balance + delta)
         accounts[idx].lastSyncedAt = Date()
-        recordDailyStreakActivity(xpBonus: 25)
-        saveVault()
+        recordDailyStreakActivity(xpBonus: 25, deferSave: true)
+        if !deferSave { saveVault() }
     }
 
     func updateTransaction(id: UUID, newTitle: String, newCategory: String, newAmount: Double) {
@@ -795,9 +807,10 @@ final class FraxStore: ObservableObject {
         }
     }
 
-    /// Smart Foreground Clipboard Check: offers 1-tap banner if user copied a fresh DANA/ShopeePay/Bank notification!
+    /// Smart Foreground Clipboard Check: offers 1-tap banner ONLY when unlocked & onboarded!
     func inspectClipboardForPendingMutasi() {
-        guard autoDetectEnabled, currentUser != nil,
+        let isLocked = (faceIDEnabled || (pinEnabled && FraxPinVault.hasPin)) && !isBiometricUnlocked
+        guard autoDetectEnabled, currentUser != nil, !needsOnboarding, !isLocked,
               !ProcessInfo.processInfo.arguments.contains("-UITestShowcase") else { return }
         guard UIPasteboard.general.hasStrings,
               let raw = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -809,7 +822,7 @@ final class FraxStore: ObservableObject {
             let now = Date()
             if let twin = parsed.transferTwinKey {
                 let expectedKey = "expect|\(parsed.type.rawValue)|\(twin)"
-                if let ts = recentTransferTwins[expectedKey], now.timeIntervalSince(ts) < 300 {
+                if let timestamps = recentTransferTwins[expectedKey], timestamps.contains(where: { now.timeIntervalSince($0) < 300 }) {
                     return
                 }
             }
@@ -817,20 +830,62 @@ final class FraxStore: ObservableObject {
         }
     }
 
+    private func recordProcessedHash(_ hash: String) {
+        guard !hash.isEmpty, !processedMutasiHashes.contains(hash) else { return }
+        processedMutasiHashes.insert(hash)
+        processedMutasiHashOrder.append(hash)
+        if processedMutasiHashOrder.count > 300 {
+            let overflow = processedMutasiHashOrder.count - 300
+            let evicted = processedMutasiHashOrder.prefix(overflow)
+            processedMutasiHashOrder.removeFirst(overflow)
+            for h in evicted { processedMutasiHashes.remove(h) }
+        }
+    }
+
+    private func recordExpectedTwin(for parsed: ParsedMutasi, at now: Date) {
+        guard let twinKey = parsed.transferTwinKey else { return }
+        let oppositeType: TransactionType = parsed.type == .expense ? .income : .expense
+        let key = "expect|\(oppositeType.rawValue)|\(twinKey)"
+        var list = (recentTransferTwins[key] ?? []).filter { now.timeIntervalSince($0) < 300 }
+        list.append(now)
+        recentTransferTwins[key] = list
+    }
+
     private func findAccountIndex(matching institutionName: String, last4: String? = nil, excluding excludedIdx: Int? = nil) -> Int? {
+        let targetFamily = EmailMutasiParser.canonicalFamily(institutionName)
+        let hasValidTarget = !targetFamily.isEmpty && targetFamily != "akun"
+
         if let last4 {
-            if let idx = accounts.enumerated().first(where: { $0.offset != excludedIdx && $0.element.last4 == last4 })?.offset {
+            // Prefer exact last4 + institution family match so destination "ke rek ****3319" never collides with another bank's card
+            if hasValidTarget,
+               let exact = accounts.enumerated().first(where: {
+                   $0.offset != excludedIdx
+                       && $0.element.last4 == last4
+                       && EmailMutasiParser.canonicalFamily($0.element.institution) == targetFamily
+               })?.offset {
+                return exact
+            }
+            if !hasValidTarget,
+               let idx = accounts.enumerated().first(where: { $0.offset != excludedIdx && $0.element.last4 == last4 })?.offset {
                 return idx
             }
         }
-        let targetFamily = EmailMutasiParser.canonicalFamily(institutionName)
-        guard !targetFamily.isEmpty, targetFamily != "akun" else { return nil }
+
+        guard hasValidTarget else { return nil }
+        // Exact canonical family equality on institution first (NEVER .contains() so "danamon" NEVER matches "dana"!)
         for (i, acc) in accounts.enumerated() where i != excludedIdx {
             let instFam = EmailMutasiParser.canonicalFamily(acc.institution)
-            let nameFam = EmailMutasiParser.canonicalFamily(acc.name)
-            if (!instFam.isEmpty && (instFam == targetFamily || instFam.contains(targetFamily) || targetFamily.contains(instFam)))
-                || (!nameFam.isEmpty && (nameFam == targetFamily || nameFam.contains(targetFamily) || targetFamily.contains(nameFam))) {
+            if !instFam.isEmpty && instFam == targetFamily {
                 return i
+            }
+        }
+        // Fallback to card name exact family equality ONLY for non-"dana" targets (so custom wallet "Dana Darurat" never steals DANA!)
+        if targetFamily != "dana" {
+            for (i, acc) in accounts.enumerated() where i != excludedIdx {
+                let nameFam = EmailMutasiParser.canonicalFamily(acc.name)
+                if !nameFam.isEmpty && nameFam == targetFamily {
+                    return i
+                }
             }
         }
         return nil
@@ -840,38 +895,43 @@ final class FraxStore: ObservableObject {
     @discardableResult
     func ingestParsedMutasi(_ parsed: ParsedMutasi, rawText: String, source: TransactionSource = .autoDetect, immediateSave: Bool = false) -> Bool {
         ensureVaultLoadedForBackgroundIntent()
-        guard autoDetectEnabled else { return false }
+        guard autoDetectEnabled, !accounts.isEmpty else { return false }
 
         let now = Date()
-        recentTransferTwins = recentTransferTwins.filter { now.timeIntervalSince($0.value) < 300 }
+        recentTransferTwins = recentTransferTwins.compactMapValues { dates in
+            let fresh = dates.filter { now.timeIntervalSince($0) < 300 }
+            return fresh.isEmpty ? nil : fresh
+        }
 
         if !parsed.dedupHash.isEmpty && processedMutasiHashes.contains(parsed.dedupHash) {
             return false
         }
-        // 1-to-1 Directional Twin Dedup:
-        // If DANA outgoing already updated BOTH DANA (-50k) & ShopeePay (+50k), we recorded `expect|income|xfr|dana|shopee|50000`.
-        // When ShopeePay's matching `.income` notif arrives, consume it (zero double-count!), while a 2nd independent DANA `.expense` STILL records!
+        // 1-to-1 FIFO Directional Twin Dedup (supports rapid back-to-back identical transfers before twin alerts arrive!):
         if let twinKey = parsed.transferTwinKey {
             let incomingExpectKey = "expect|\(parsed.type.rawValue)|\(twinKey)"
-            if recentTransferTwins[incomingExpectKey] != nil {
-                recentTransferTwins.removeValue(forKey: incomingExpectKey)
-                if !parsed.dedupHash.isEmpty { processedMutasiHashes.insert(parsed.dedupHash) }
+            if var queue = recentTransferTwins[incomingExpectKey], !queue.isEmpty {
+                queue.removeFirst()
+                if queue.isEmpty {
+                    recentTransferTwins.removeValue(forKey: incomingExpectKey)
+                } else {
+                    recentTransferTwins[incomingExpectKey] = queue
+                }
+                recordProcessedHash(parsed.dedupHash)
                 if immediateSave { saveVault(immediate: true) }
                 return false
             }
         }
 
-        // Priority 1: Match primary institution (by last4 or canonical brand family)
+        // Priority 1: Match primary institution (by last4 or exact canonical brand family)
         let matchedPrimaryIdx = findAccountIndex(matching: parsed.institution, last4: parsed.accountLast4)
         // Priority 2: Match counterparty institution (e.g. "Shopee Pay" in "DANA: Transfer ke ShopeePay Rp50.000")
         let matchedCounterpartyIdx: Int? = parsed.counterpartyInstitution.flatMap { cp in
             findAccountIndex(matching: cp, excluding: matchedPrimaryIdx)
         }
 
-        if !parsed.dedupHash.isEmpty { processedMutasiHashes.insert(parsed.dedupHash) }
-
         // CASE A — DUAL-WALLET TRANSFER: User owns BOTH source & destination wallets (e.g. DANA & ShopeePay!)
         if let idx = matchedPrimaryIdx, let cpIdx = matchedCounterpartyIdx, cpIdx != idx {
+            recordProcessedHash(parsed.dedupHash)
             let fromIdx = parsed.type == .expense ? idx : cpIdx
             let toIdx = parsed.type == .expense ? cpIdx : idx
             let fromAcc = accounts[fromIdx]
@@ -902,11 +962,8 @@ final class FraxStore: ObservableObject {
                 at: 0
             )
 
-            if let twinKey = parsed.transferTwinKey {
-                let oppositeType: TransactionType = parsed.type == .expense ? .income : .expense
-                recentTransferTwins["expect|\(oppositeType.rawValue)|\(twinKey)"] = now
-            }
-            recordDailyStreakActivity(xpBonus: 25)
+            recordExpectedTwin(for: parsed, at: now)
+            recordDailyStreakActivity(xpBonus: 25, deferSave: true)
             saveVault(immediate: immediateSave)
 
             let toastMsg = "\(fromAcc.institution) → \(toAcc.institution) · \(formatIDR(parsed.amount)) tercatat"
@@ -914,12 +971,14 @@ final class FraxStore: ObservableObject {
             return true
         }
 
-        // CASE B — ONLY COUNTERPARTY WALLET IS OWNED (e.g. "BRI: Transfer Rp50.000 ke ShopeePay", user only tracks ShopeePay, not BRI)
+        // CASE B — ONLY COUNTERPARTY WALLET IS OWNED (e.g. "DANA: Transfer Rp50.000 ke ShopeePay", user only tracks ShopeePay)
         if matchedPrimaryIdx == nil, let cpIdx = matchedCounterpartyIdx {
+            recordProcessedHash(parsed.dedupHash)
             let invertedType: TransactionType = parsed.type == .expense ? .income : .expense
             let merchantLabel = invertedType == .income ? "Dari \(parsed.institution)" : "Ke \(parsed.institution)"
-            addTransaction(accountId: accounts[cpIdx].id, merchant: merchantLabel, amount: parsed.amount, type: invertedType, category: "Transfer", source: source, note: rawText)
-            if immediateSave { saveVault(immediate: true) }
+            addTransaction(accountId: accounts[cpIdx].id, merchant: merchantLabel, amount: parsed.amount, type: invertedType, category: "Transfer", source: source, note: rawText, deferSave: true)
+            recordExpectedTwin(for: parsed, at: now)
+            saveVault(immediate: immediateSave)
             let sign = invertedType == .income ? "+" : "-"
             showToast("\(merchantLabel) · \(sign)\(formatIDR(parsed.amount)) (\(accounts[cpIdx].institution))")
             return true
@@ -927,10 +986,10 @@ final class FraxStore: ObservableObject {
 
         // CASE C — SINGLE-WALLET TRANSACTION (primary wallet matched, or fallback to first wallet if unrecognized institution)
         guard let idx = matchedPrimaryIdx ?? (accounts.isEmpty ? nil : 0) else { return false }
-        addTransaction(accountId: accounts[idx].id, merchant: parsed.merchant, amount: parsed.amount, type: parsed.type, category: parsed.category, source: source, note: rawText)
-        if immediateSave {
-            saveVault(immediate: true)
-        }
+        recordProcessedHash(parsed.dedupHash)
+        addTransaction(accountId: accounts[idx].id, merchant: parsed.merchant, amount: parsed.amount, type: parsed.type, category: parsed.category, source: source, note: rawText, deferSave: true)
+        recordExpectedTwin(for: parsed, at: now)
+        saveVault(immediate: immediateSave)
         let sign = parsed.type == .income ? "+" : "-"
         showToast("\(parsed.merchant) · \(sign)\(formatIDR(parsed.amount)) (\(accounts[idx].institution))")
         return true
@@ -992,7 +1051,14 @@ final class FraxStore: ObservableObject {
 
     func setFaceIDEnabled(_ enabled: Bool) { faceIDEnabled = enabled; saveVault() }
     func setPinEnabled(_ enabled: Bool) { pinEnabled = enabled; saveVault() }
-    func resetAllData() { accounts = []; creditCards = []; transactions = []; subscriptions = []; assets = []; goals = []; budgets = []; debts = []; installments = []; saveVault() }
+    func setAutoDetectEnabled(_ enabled: Bool) { autoDetectEnabled = enabled; saveVault(immediate: true) }
+    func resetAllData() {
+        accounts = []; creditCards = []; transactions = []; subscriptions = []
+        assets = []; goals = []; budgets = []; debts = []; installments = []
+        pendingClipboardMutasi = nil; lastCheckedClipboardHash = ""
+        processedMutasiHashOrder = []; processedMutasiHashes = []; recentTransferTwins = [:]
+        saveVault(immediate: true)
+    }
 
     private func encodeVault() -> Data? {
         try? JSONEncoder().encode(FraxPersistedVault(
@@ -1001,15 +1067,15 @@ final class FraxStore: ObservableObject {
             budgets: budgets, debts: debts, installments: installments, faceIDEnabled: faceIDEnabled,
             pinEnabled: pinEnabled, autoDetectEnabled: autoDetectEnabled, hideBalances: hideBalances,
             userProfile: userProfile, profilePhotoData: profilePhotoData, streak: streak,
-            savedAt: Date(), processedMutasiHashes: Array(processedMutasiHashes.suffix(300)),
-            recentTransferTwins: recentTransferTwins
+            savedAt: Date(), processedMutasiHashes: Array(processedMutasiHashOrder.suffix(300)),
+            recentTransferTwins: recentTransferTwins, legacyTransferTwins: nil
         ))
     }
 
     private func saveVault(immediate: Bool = false) {
         guard !ProcessInfo.processInfo.arguments.contains("-UITestShowcase"), let data = encodeVault() else { return }
         lastLoadedVaultDate = Date()
-        let url = vaultURL
+        var url = vaultURL
         let session = currentUser
         let accCount = accounts.count
         let txCount = transactions.count
@@ -1018,6 +1084,9 @@ final class FraxStore: ObservableObject {
             // completeFileProtectionUntilFirstUserAuthentication keeps hardware encryption at rest
             // while ALLOWING background iOS Shortcuts AppIntents to read/write in Silent Mode, DND & Locked Screen!
             try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            var rv = URLResourceValues()
+            rv.isExcludedFromBackup = true
+            try? url.setResourceValues(rv)
             if let session {
                 AuthSyncService.shared.saveAccountSummary(
                     email: session.email,

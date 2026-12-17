@@ -1,18 +1,32 @@
+import CryptoKit
 import Foundation
 import Security
 
-/// Triple-Resilient Keychain Service:
-/// Primary storage in iOS Keychain, mirrored automatically to an encrypted Application Support file
-/// & UserDefaults fallback so sideloaded/unsigned IPAs (AltStore/SideStore/Sideloadly) NEVER lose
-/// registered accounts or session state if Keychain returns errSecMissingEntitlement (-34018).
+/// Thread-Safe Encrypted Keychain Service (Silent / DND / Locked-Screen & Sideload Resilient):
+/// - Primary storage in iOS Keychain (`kSecAttrAccessibleAfterFirstUnlock`)
+/// - Secondary AES-256-GCM encrypted Application Support mirror (`isExcludedFromBackup = true`) protected by NSLock
+///   so unsigned/sideloaded IPAs (AltStore/SideStore/Sideloadly) never lose sessions if Keychain returns -34018.
+/// - Read-only legacy migration fallback from old UserDefaults keys; never writes new secrets to UserDefaults!
 enum KeychainService {
     private static let service = "com.frax.finance"
     private static let mirrorPrefix = "frax_kc_mirror_v9_"
+    private static let mirrorLock = NSLock()
+    private static let mirrorKeyMaterial = "frax.local.mirror.v15.1.com.frax.finance.aes256"
 
     private static var mirrorFileURL: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("frax_secure_registry_mirror.enc")
+    }
+
+    private static var legacyPlainMirrorURL: URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         return dir.appendingPathComponent("frax_secure_registry_mirror.json")
+    }
+
+    private static var mirrorSymmetricKey: SymmetricKey {
+        let digest = SHA256.hash(data: Data(mirrorKeyMaterial.utf8))
+        return SymmetricKey(data: digest)
     }
 
     static func save(key: String, value: String) {
@@ -29,12 +43,14 @@ enum KeychainService {
             SecItemAdd(newItem as CFDictionary, nil)
         }
 
-        // Resilient disk + defaults mirror (survives sideload Keychain restrictions)
-        var mirror = readMirrorDict()
+        mirrorLock.lock()
+        var mirror = readMirrorDictLocked()
         mirror[key] = value
-        writeMirrorDict(mirror)
-        UserDefaults.standard.set(value, forKey: mirrorPrefix + key)
-        UserDefaults.standard.synchronize()
+        writeMirrorDictLocked(mirror)
+        mirrorLock.unlock()
+
+        // Clean any legacy plaintext UserDefaults copy so secrets aren't duplicated in plist
+        UserDefaults.standard.removeObject(forKey: mirrorPrefix + key)
     }
 
     static func read(key: String) -> String? {
@@ -52,10 +68,16 @@ enum KeychainService {
             return str
         }
 
-        if let diskVal = readMirrorDict()[key], !diskVal.isEmpty {
+        mirrorLock.lock()
+        let diskVal = readMirrorDictLocked()[key]
+        mirrorLock.unlock()
+        if let diskVal, !diskVal.isEmpty {
             return diskVal
         }
+
+        // One-way migration read for older Frax installs
         if let udVal = UserDefaults.standard.string(forKey: mirrorPrefix + key), !udVal.isEmpty {
+            save(key: key, value: udVal)
             return udVal
         }
         return nil
@@ -69,23 +91,40 @@ enum KeychainService {
         ]
         SecItemDelete(query as CFDictionary)
 
-        var mirror = readMirrorDict()
+        mirrorLock.lock()
+        var mirror = readMirrorDictLocked()
         mirror.removeValue(forKey: key)
-        writeMirrorDict(mirror)
+        writeMirrorDictLocked(mirror)
+        mirrorLock.unlock()
+
         UserDefaults.standard.removeObject(forKey: mirrorPrefix + key)
-        UserDefaults.standard.synchronize()
     }
 
-    private static func readMirrorDict() -> [String: String] {
-        guard let data = try? Data(contentsOf: mirrorFileURL),
-              let dict = try? JSONDecoder().decode([String: String].self, from: data) else {
-            return [:]
+    private static func readMirrorDictLocked() -> [String: String] {
+        if let sealedBytes = try? Data(contentsOf: mirrorFileURL),
+           let box = try? AES.GCM.SealedBox(combined: sealedBytes),
+           let plain = try? AES.GCM.open(box, using: mirrorSymmetricKey),
+           let dict = try? JSONDecoder().decode([String: String].self, from: plain) {
+            return dict
         }
-        return dict
+        // Seamless one-time migration from legacy plaintext JSON mirror
+        if let legacyData = try? Data(contentsOf: legacyPlainMirrorURL),
+           let dict = try? JSONDecoder().decode([String: String].self, from: legacyData) {
+            writeMirrorDictLocked(dict)
+            try? FileManager.default.removeItem(at: legacyPlainMirrorURL)
+            return dict
+        }
+        return [:]
     }
 
-    private static func writeMirrorDict(_ dict: [String: String]) {
-        guard let data = try? JSONEncoder().encode(dict) else { return }
-        try? data.write(to: mirrorFileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    private static func writeMirrorDictLocked(_ dict: [String: String]) {
+        guard let plain = try? JSONEncoder().encode(dict),
+              let sealed = try? AES.GCM.seal(plain, using: mirrorSymmetricKey),
+              let combined = sealed.combined else { return }
+        var url = mirrorFileURL
+        try? combined.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        var resourceValues = URLResourceValues()
+        resourceValues.isExcludedFromBackup = true
+        try? url.setResourceValues(resourceValues)
     }
 }

@@ -23,6 +23,12 @@ struct RecordFraxTransactionIntent: AppIntent {
             return .result(dialog: "Nominal Rp tidak ditemukan dalam teks notifikasi.")
         }
         FraxStore.shared.ensureVaultLoadedForBackgroundIntent()
+        if FraxStore.shared.currentUser == nil {
+            return .result(dialog: "Silakan login ke akun Frax terlebih dahulu agar mutasi otomatis tersimpan.")
+        }
+        if FraxStore.shared.accounts.isEmpty {
+            return .result(dialog: "Tambahkan minimal 1 dompet atau kartu di Frax terlebih dahulu.")
+        }
         let saved = FraxStore.shared.ingestParsedMutasi(parsed, rawText: notificationText, source: .autoDetect, immediateSave: true)
         if saved {
             if let cp = parsed.counterpartyInstitution, !cp.isEmpty {
@@ -43,7 +49,7 @@ struct RecordFraxReceiptIntent: AppIntent {
     static var description = IntentDescription("Membaca otomatis gambar screenshot bukti transfer DANA, ShopeePay, GoPay, atau m-banking lewat Apple Vision OCR lalu memperbarui saldo dompet di Frax.")
     static var openAppWhenRun: Bool = false
 
-    @Parameter(title: "Gambar Screenshot / Bukti Transfer", supportedContentTypes: [.image])
+    @Parameter(title: "Gambar Screenshot / Bukti Transfer", supportedTypeIdentifiers: ["public.image"])
     var receiptImage: IntentFile
 
     static var parameterSummary: some ParameterSummary {
@@ -59,6 +65,12 @@ struct RecordFraxReceiptIntent: AppIntent {
             return .result(dialog: "Nominal transaksi tidak terbaca dari screenshot ini.")
         }
         FraxStore.shared.ensureVaultLoadedForBackgroundIntent()
+        if FraxStore.shared.currentUser == nil {
+            return .result(dialog: "Silakan login ke akun Frax terlebih dahulu sebelum scan bukti transfer.")
+        }
+        if FraxStore.shared.accounts.isEmpty {
+            return .result(dialog: "Tambahkan minimal 1 dompet atau kartu di Frax terlebih dahulu.")
+        }
         let saved = FraxStore.shared.ingestParsedMutasi(parsed, rawText: ocrText, source: .ocr, immediateSave: true)
         if saved {
             if let cp = parsed.counterpartyInstitution, !cp.isEmpty {
