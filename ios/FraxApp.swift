@@ -49,8 +49,8 @@ struct FraxApp: App {
             let paramKeys = ["text", "body", "notif", "message", "msg", "q"]
             let rawText = items.first(where: { paramKeys.contains($0.name.lowercased()) })?.value
                 ?? url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-            if let raw = rawText?.trimmingCharacters(in: .whitespacesAndNewlines),
-               !raw.isEmpty,
+            let raw = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !raw.isEmpty,
                let parsed = EmailMutasiParser.parse(raw) {
                 store.ingestParsedMutasi(parsed, rawText: raw, source: .autoDetect, immediateSave: true)
             }
